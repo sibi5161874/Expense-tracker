@@ -38,8 +38,20 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
   });
   const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
 
+  const action = form.watch("action");
+  const assetType = form.watch("asset_type");
+  const isFund = assetType === "Mutual Fund";
+
   function handleSubmit(data: InvestmentLogInput) {
-    onSubmit(data);
+    const act = data.action;
+    const sanitized: InvestmentLogInput = {
+      ...data,
+      quantity: act === "DIVIDEND" ? 0 : (data.quantity ?? 0),
+      price: act === "BONUS" || act === "SPLIT" ? 0 : (data.price ?? 0),
+      fees: act === "BONUS" || act === "SPLIT" ? 0 : (data.fees ?? 0),
+      bonus_split_extra_units: act === "BONUS" || act === "SPLIT" ? (data.quantity ?? 0) : undefined,
+    };
+    onSubmit(sanitized);
     form.reset();
   }
 
@@ -133,59 +145,97 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
                 </View>
               </View>
 
-              <View className="flex-row gap-3">
-                <View className="flex-1">
-                  <Controller
-                    control={form.control}
-                    name="quantity"
-                    render={({ field, fieldState }) => (
-                      <TextField
-                        label="Quantity"
-                        keyboardType="decimal-pad"
-                        value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
-                        onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
-                        placeholder="0"
-                        error={fieldState.error?.message}
-                      />
-                    )}
-                  />
+              {action !== "DIVIDEND" && action !== "BONUS" && action !== "SPLIT" && (
+                <View className="flex-row gap-3">
+                  <View className="flex-1">
+                    <Controller
+                      control={form.control}
+                      name="quantity"
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          label={isFund ? "Units" : "Quantity"}
+                          keyboardType="decimal-pad"
+                          value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                          onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
+                          placeholder="0"
+                          error={fieldState.error?.message}
+                        />
+                      )}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Controller
+                      control={form.control}
+                      name="price"
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          label={isFund ? "NAV (₹)" : "Price (₹)"}
+                          keyboardType="decimal-pad"
+                          value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                          onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
+                          placeholder="0.00"
+                          error={fieldState.error?.message}
+                        />
+                      )}
+                    />
+                  </View>
                 </View>
-                <View className="flex-1">
-                  <Controller
-                    control={form.control}
-                    name="price"
-                    render={({ field, fieldState }) => (
-                      <TextField
-                        label="Price (₹)"
-                        keyboardType="decimal-pad"
-                        value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
-                        onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
-                        placeholder="0.00"
-                        error={fieldState.error?.message}
-                      />
-                    )}
-                  />
-                </View>
-              </View>
+              )}
 
-              <Controller
-                control={form.control}
-                name="fees"
-                render={({ field }) => (
-                  <View className="gap-1">
+              {action === "DIVIDEND" && (
+                <Controller
+                  control={form.control}
+                  name="price"
+                  render={({ field, fieldState }) => (
                     <TextField
-                      label="Charges / fees (₹)"
+                      label="Dividend Amount (₹)"
                       keyboardType="decimal-pad"
                       value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
-                      onChangeText={(t) => field.onChange(t ? Number(t) : 0)}
+                      onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
                       placeholder="0.00"
+                      error={fieldState.error?.message}
                     />
-                    <AppText className="text-[11px] text-muted-foreground px-1">
-                      Brokerage + STT + GST — included in cost basis (buy) / net proceeds (sell).
-                    </AppText>
-                  </View>
-                )}
-              />
+                  )}
+                />
+              )}
+
+              {(action === "BONUS" || action === "SPLIT") && (
+                <Controller
+                  control={form.control}
+                  name="quantity"
+                  render={({ field, fieldState }) => (
+                    <TextField
+                      label={action === "BONUS" ? "Bonus Shares Received" : "Extra Units (Split)"}
+                      keyboardType="decimal-pad"
+                      value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                      onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
+                      placeholder="0"
+                      error={fieldState.error?.message}
+                    />
+                  )}
+                />
+              )}
+
+              {action !== "BONUS" && action !== "SPLIT" && (
+                <Controller
+                  control={form.control}
+                  name="fees"
+                  render={({ field }) => (
+                    <View className="gap-1">
+                      <TextField
+                        label="Charges / fees (₹)"
+                        keyboardType="decimal-pad"
+                        value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                        onChangeText={(t) => field.onChange(t ? Number(t) : 0)}
+                        placeholder="0.00"
+                      />
+                      <AppText className="text-[11px] text-muted-foreground px-1">
+                        Brokerage + STT + GST — included in cost basis (buy) / net proceeds (sell).
+                      </AppText>
+                    </View>
+                  )}
+                />
+              )}
 
               <Controller
                 control={form.control}
