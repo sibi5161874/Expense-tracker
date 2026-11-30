@@ -6,6 +6,9 @@ const PAGE_SIZE = CASHBOOK_PAGE_SIZE;
 
 export interface GetCashbookOptions {
   counterparty?: string;
+  startDate?: string;
+  endDate?: string;
+  accountId?: string;
   page?: number;
   pageSize?: number;
   flow?: 'Gave' | 'Received';
@@ -57,6 +60,18 @@ export async function getCashbook(
     query = query.eq('flow', opts.flow);
   }
 
+  if (opts.startDate) {
+    query = query.gte('date', opts.startDate);
+  }
+
+  if (opts.endDate) {
+    query = query.lte('date', opts.endDate);
+  }
+
+  if (opts.accountId) {
+    query = query.eq('account_used_id', opts.accountId);
+  }
+
   const searchOr = buildSearchOrClause(opts);
   if (searchOr) {
     query = query.or(searchOr);
@@ -83,7 +98,7 @@ export async function getCashbook(
 export async function getCashbookCount(
   supabase: SupabaseClient<Database>,
   userId: string,
-  opts: Pick<GetCashbookOptions, 'counterparty' | 'flow' | 'search' | 'accountIds'> = {}
+  opts: Pick<GetCashbookOptions, 'counterparty' | 'startDate' | 'endDate' | 'accountId' | 'flow' | 'search' | 'accountIds'> = {}
 ) {
   let query = supabase
     .from('cashbook')
@@ -92,6 +107,9 @@ export async function getCashbookCount(
 
   if (opts.counterparty) query = query.eq('counterparty', opts.counterparty);
   if (opts.flow) query = query.eq('flow', opts.flow);
+  if (opts.startDate) query = query.gte('date', opts.startDate);
+  if (opts.endDate) query = query.lte('date', opts.endDate);
+  if (opts.accountId) query = query.eq('account_used_id', opts.accountId);
 
   const searchOr = buildSearchOrClause(opts);
   if (searchOr) {

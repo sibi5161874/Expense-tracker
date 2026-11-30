@@ -86,10 +86,10 @@ export function InvestmentActionFields({ control, action, assetType }: Investmen
       {(action === 'BONUS' || action === 'SPLIT') && (
         <FormField
           control={control}
-          name="bonus_split_extra_units"
+          name="quantity"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Extra Units</FormLabel>
+              <FormLabel>{action === 'BONUS' ? 'Bonus Shares Received' : 'Extra Units (Split)'}</FormLabel>
               <FormControl>
                 <Input
                   type="number"
@@ -112,7 +112,7 @@ export function InvestmentActionFields({ control, action, assetType }: Investmen
           name="fees"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Fees</FormLabel>
+              <FormLabel>Charges / fees (₹)</FormLabel>
               <FormControl>
                 <Input
                   type="number"
@@ -123,6 +123,9 @@ export function InvestmentActionFields({ control, action, assetType }: Investmen
                   value={field.value ?? ''}
                 />
               </FormControl>
+              <p className="text-muted-foreground text-xs">
+                Brokerage + STT + GST — included in cost basis (buy) / net proceeds (sell).
+              </p>
               <FormMessage />
             </FormItem>
           )}

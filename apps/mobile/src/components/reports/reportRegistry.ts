@@ -30,6 +30,7 @@ export interface ReportLink {
     | "/dividend-income-report"
     | "/best-worst-performers-report"
     | "/capital-gains-report"
+    | "/charges-and-fees-report"
     | "/xirr-report"
     | "/net-worth-report"
     | "/cashbook-net-position-report"
@@ -66,6 +67,7 @@ export const REPORT_SECTIONS: ReportSection[] = [
       { href: "/dividend-income-report", icon: Wallet, title: "Dividend Income", description: "Total dividends received." },
       { href: "/best-worst-performers-report", icon: Award, title: "Best/Worst Performers", description: "Holdings ranked by return %." },
       { href: "/capital-gains-report", icon: ReceiptText, title: "Capital Gains (STCG/LTCG)", description: "Realized gains & tax-season breakdown by FY." },
+      { href: "/charges-and-fees-report", icon: ReceiptText, title: "Charges & Fees", description: "Brokerage, STT, and taxes paid across trades." },
       { href: "/xirr-report", icon: Percent, title: "XIRR Return Analysis", description: "Annualized internal rate of return." },
     ],
   },

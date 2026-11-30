@@ -1,9 +1,13 @@
+import type { InvestmentAction } from '../types';
+
+export type InvestmentEntryAction = InvestmentAction | 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT' | 'FEE';
+
 /**
  * Calculate total cashflow for an investment log entry
  * Business rule from DATA_MODEL.md section 2
  */
 export function calculateTotalCashflow(
-  action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT',
+  action: InvestmentEntryAction,
   quantity: number,
   price: number,
   fees: number
@@ -19,6 +23,10 @@ export function calculateTotalCashflow(
   if (action === 'DIVIDEND') {
     return price; // price field holds dividend amount
   }
+
+  if (action === 'FEE') {
+    return -fees;
+  }
   
   // BUY or SIP
   return -(quantity * price + fees);
@@ -29,7 +37,7 @@ export function calculateTotalCashflow(
  * Business rule from DATA_MODEL.md section 3
  */
 export function calculateUnitsHeld(entries: Array<{
-  action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+  action: InvestmentEntryAction;
   quantity: number;
 }>): number {
   let units = 0;
@@ -51,16 +59,17 @@ export function calculateUnitsHeld(entries: Array<{
  * Business rule from DATA_MODEL.md section 3
  */
 export function calculateAvgBuyPrice(entries: Array<{
-  action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+  action: InvestmentEntryAction;
   quantity: number;
   price: number;
+  fees?: number;
 }>): number {
   let totalCost = 0;
   let totalUnits = 0;
   
   for (const entry of entries) {
     if (entry.action === 'BUY' || entry.action === 'SIP') {
-      totalCost += entry.quantity * entry.price;
+      totalCost += entry.quantity * entry.price + (entry.fees ?? 0);
       totalUnits += entry.quantity;
     }
     // BONUS/SPLIT are free units, excluded from avg cost
@@ -68,6 +77,21 @@ export function calculateAvgBuyPrice(entries: Array<{
   
   if (totalUnits === 0) return 0;
   return totalCost / totalUnits;
+}
+
+/**
+ * Calculate realized P&L on a SELL transaction, netting out sell-side brokerage/fees
+ * netProceeds = quantity * price - fees
+ * realizedPnl = netProceeds - (quantity * avgCost)
+ */
+export function calculateRealizedPnl(
+  quantity: number,
+  sellPrice: number,
+  avgCost: number,
+  sellFees: number = 0
+): number {
+  const netProceeds = quantity * sellPrice - sellFees;
+  return netProceeds - quantity * avgCost;
 }
 
 /**
@@ -86,9 +110,10 @@ export interface PortfolioHolding {
 
 export function calculatePortfolioHolding(
   entries: Array<{
-    action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+    action: InvestmentEntryAction;
     quantity: number;
     price: number;
+    fees?: number;
   }>,
   livePrice: number,
   totalPortfolioValue: number
@@ -129,6 +154,8 @@ export interface SymbolHolding {
   currentPrice: number;
   currentValue: number;
   invested: number;
+  investedCost: number;
+  feesPaid: number;
   unrealisedPnl: number;
   returnPct: number;
   /** Count of BUY/SIP entries that fed avgBuyPrice — >1 means it's a weighted average across multiple purchases, not a single buy price. */
@@ -148,9 +175,10 @@ export function groupInvestmentsBySymbol(
     exchange: string;
     asset_type: string;
     date: string;
-    action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+    action: InvestmentEntryAction;
     quantity: number;
     price: number;
+    fees?: number;
   }>,
   livePriceOverrides: Record<string, number> = {}
 ): SymbolHolding[] {
@@ -172,6 +200,8 @@ export function groupInvestmentsBySymbol(
     const currentPrice = livePriceOverrides[symbol] ?? mostRecent?.price ?? avgBuyPrice;
     const currentValue = unitsHeld * currentPrice;
     const invested = unitsHeld * avgBuyPrice;
+    const investedCost = invested;
+    const feesPaid = entries.reduce((sum, e) => sum + (e.fees ?? 0), 0);
     const unrealisedPnl = currentValue - invested;
     const returnPct = invested > 0 ? unrealisedPnl / invested : 0;
     const lotCount = entries.filter((e) => e.action === 'BUY' || e.action === 'SIP').length;
@@ -185,6 +215,8 @@ export function groupInvestmentsBySymbol(
       currentPrice,
       currentValue,
       invested,
+      investedCost,
+      feesPaid,
       unrealisedPnl,
       returnPct,
       lotCount,
@@ -201,6 +233,7 @@ export interface PortfolioSummary {
   currentValue: number;
   totalPnl: number;
   pnlPercentage: number;
+  totalFeesPaid: number;
 }
 
 export function calculatePortfolioSummary(
@@ -209,9 +242,10 @@ export function calculatePortfolioSummary(
     exchange: string;
     asset_type: string;
     date: string;
-    action: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+    action: InvestmentEntryAction;
     quantity: number;
     price: number;
+    fees?: number;
   }>
 ): PortfolioSummary {
   return summarizeHoldings(groupInvestmentsBySymbol(investments));
@@ -225,8 +259,9 @@ export function calculatePortfolioSummary(
 export function summarizeHoldings(holdings: SymbolHolding[]): PortfolioSummary {
   const totalInvested = holdings.reduce((sum, h) => sum + h.invested, 0);
   const currentValue = holdings.reduce((sum, h) => sum + h.currentValue, 0);
+  const totalFeesPaid = holdings.reduce((sum, h) => sum + (h.feesPaid ?? 0), 0);
   const totalPnl = currentValue - totalInvested;
   const pnlPercentage = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
 
-  return { totalInvested, currentValue, totalPnl, pnlPercentage };
+  return { totalInvested, currentValue, totalPnl, pnlPercentage, totalFeesPaid };
 }

@@ -29,6 +29,9 @@ function removeFromCashbookCache(old: unknown, ids: Set<string>) {
 export function useCashbook(
   opts: {
     counterparty?: string;
+    startDate?: string;
+    endDate?: string;
+    accountId?: string;
     page?: number;
     pageSize?: number;
     flow?: 'Gave' | 'Received';
@@ -70,10 +73,18 @@ export function useCashbook(
   // Kept separate from the row query above (a `head: true` count-only request) so paginated
   // views can render "Page X of Y" without adding a count to every page's payload.
   const countQuery = useQuery({
-    queryKey: ['cashbookCount', userId, opts.counterparty, opts.flow, search, accountIds],
+    queryKey: ['cashbookCount', userId, opts.counterparty, opts.startDate, opts.endDate, opts.accountId, opts.flow, search, accountIds],
     queryFn: () => {
       if (!userId) throw new Error('User not authenticated');
-      return getCashbookCount(supabase, userId, { counterparty: opts.counterparty, flow: opts.flow, search, accountIds });
+      return getCashbookCount(supabase, userId, {
+        counterparty: opts.counterparty,
+        startDate: opts.startDate,
+        endDate: opts.endDate,
+        accountId: opts.accountId,
+        flow: opts.flow,
+        search,
+        accountIds,
+      });
     },
     enabled: !!userId,
     staleTime: STALE_TIME_SHORT,

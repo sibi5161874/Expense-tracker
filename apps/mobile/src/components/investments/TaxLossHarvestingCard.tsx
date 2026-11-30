@@ -12,8 +12,8 @@ const LTCG_OFFSET_LIMIT = 100_000;
 
 // Static, no real holdings — shown blurred to free-tier users.
 const PLACEHOLDER_LOSERS: SymbolHolding[] = [
-  { symbol: "STOCKA", exchange: "NSE", assetType: "Stock", unitsHeld: 20, avgBuyPrice: 500, currentPrice: 420, currentValue: 8400, invested: 10000, unrealisedPnl: -1600, returnPct: -0.16, lotCount: 1, hasLivePrice: true },
-  { symbol: "STOCKB", exchange: "NSE", assetType: "Stock", unitsHeld: 10, avgBuyPrice: 1200, currentPrice: 1080, currentValue: 10800, invested: 12000, unrealisedPnl: -1200, returnPct: -0.1, lotCount: 1, hasLivePrice: true },
+  { symbol: "STOCKA", exchange: "NSE", assetType: "Stock", unitsHeld: 20, avgBuyPrice: 500, currentPrice: 420, currentValue: 8400, invested: 10000, investedCost: 10000, feesPaid: 0, unrealisedPnl: -1600, returnPct: -0.16, lotCount: 1, hasLivePrice: true },
+  { symbol: "STOCKB", exchange: "NSE", assetType: "Stock", unitsHeld: 10, avgBuyPrice: 1200, currentPrice: 1080, currentValue: 10800, invested: 12000, investedCost: 12000, feesPaid: 0, unrealisedPnl: -1200, returnPct: -0.1, lotCount: 1, hasLivePrice: true },
 ];
 
 function LosersList({ losers }: { losers: SymbolHolding[] }) {

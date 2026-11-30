@@ -4,6 +4,7 @@ import {
   DIVIDEND_INCOME_CATEGORY_NAME,
   INVESTMENT_EXPENSE_CATEGORY_NAME,
   INVESTMENT_INCOME_CATEGORY_NAME,
+  INVESTMENT_CHARGES_CATEGORY_NAME,
 } from './investmentMirroring';
 
 const base = {
@@ -122,5 +123,50 @@ describe('buildInvestmentLogMirrorTransaction', () => {
     expect(
       buildInvestmentLogMirrorTransaction({ ...base, action: 'BUY', quantity: 0, price: 0, fees: 0 })
     ).toBeNull();
+  });
+
+  it('mirrors a FEE as an Expense under Charges & Fees category', () => {
+    const result = buildInvestmentLogMirrorTransaction({
+      date: '2026-02-10',
+      symbol: 'CHARGES',
+      action: 'FEE',
+      quantity: 0,
+      price: 0,
+      fees: 15.34,
+      description: 'DP Charges',
+      account_id: 'demat-acct',
+    });
+    expect(result).toEqual({
+      date: '2026-02-10',
+      type: 'Expense',
+      amount: 15.34,
+      from_account_id: 'demat-acct',
+      notes: 'DP Charges via Investment Log',
+      categoryName: INVESTMENT_CHARGES_CATEGORY_NAME,
+      categoryType: 'Expense',
+    });
+  });
+
+  it('prefers account_id over linked_account_id when both are present', () => {
+    const result = buildInvestmentLogMirrorTransaction({
+      ...base,
+      action: 'BUY',
+      account_id: 'broker-acct-custom',
+      linked_account_id: 'default-acct',
+    });
+    expect(result?.from_account_id).toBe('broker-acct-custom');
+  });
+
+  it('routes DIVIDEND to the provided account_id (settlement bank account)', () => {
+    const result = buildInvestmentLogMirrorTransaction({
+      ...base,
+      action: 'DIVIDEND',
+      quantity: 50,
+      price: 10,
+      account_id: 'bank-savings-acct',
+    });
+    expect(result?.from_account_id).toBe('bank-savings-acct');
+    expect(result?.type).toBe('Income');
+    expect(result?.amount).toBe(480); // 500 gross - 20 fee
   });
 });

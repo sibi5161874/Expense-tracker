@@ -16,6 +16,10 @@ vi.mock('@/hooks/useEntitlements', () => ({
   useEntitlements: () => ({ hasFeature: () => true }),
 }));
 
+vi.mock('@/hooks/useAccounts', () => ({
+  useAccounts: () => ({ data: [{ id: 'acc-1', name: 'Checking', type: 'Bank' }] }),
+}));
+
 vi.mock('@/components/TransactionForm', () => ({ TransactionForm: () => null }));
 vi.mock('@/components/shared/ImportDialog', () => ({ ImportDialog: () => null }));
 vi.mock('@/components/shared/BankStatementImportDialog', () => ({ BankStatementImportDialog: () => null }));

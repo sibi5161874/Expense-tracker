@@ -14,6 +14,7 @@ import {
   INVESTMENT_LOG_PAGE_SIZE,
 } from '@repo/shared/queries/investmentLog';
 import type { InvestmentLogInput } from '@repo/shared/schemas';
+import type { InvestmentAction } from '@repo/shared/types';
 import { STALE_TIME_SHORT } from '@/lib/queryStaleTimes';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useHoldings } from '@/hooks/useHoldings';
@@ -28,9 +29,12 @@ function removeFromInvestmentLogCache(old: unknown, ids: Set<string>) {
 export function useInvestmentLog(
   opts: {
     symbol?: string;
+    startDate?: string;
+    endDate?: string;
+    accountId?: string;
     page?: number;
     pageSize?: number;
-    action?: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+    action?: InvestmentAction;
     search?: string;
     sortBy?: 'date' | 'quantity' | 'price';
     sortAscending?: boolean;
@@ -78,10 +82,19 @@ export function useInvestmentLog(
   // Kept separate from the row query above (a `head: true` count-only request) so paginated
   // views can render "Page X of Y" without adding a count to every page's payload.
   const countQuery = useQuery({
-    queryKey: ['investmentLogCount', userId, opts.symbol, opts.action, search, symbols, accountIds],
+    queryKey: ['investmentLogCount', userId, opts.symbol, opts.startDate, opts.endDate, opts.accountId, opts.action, search, symbols, accountIds],
     queryFn: () => {
       if (!userId) throw new Error('User not authenticated');
-      return getInvestmentLogCount(supabase, userId, { symbol: opts.symbol, action: opts.action, search, symbols, accountIds });
+      return getInvestmentLogCount(supabase, userId, {
+        symbol: opts.symbol,
+        startDate: opts.startDate,
+        endDate: opts.endDate,
+        accountId: opts.accountId,
+        action: opts.action,
+        search,
+        symbols,
+        accountIds,
+      });
     },
     enabled: !!userId,
     staleTime: STALE_TIME_SHORT,

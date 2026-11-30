@@ -31,6 +31,9 @@ const REPORT_COMPONENTS: Record<string, ReturnType<typeof dynamic>> = {
   'asset-allocation': dynamic(() => import('@/components/reports/AssetAllocationReport').then((m) => m.AssetAllocationReport), {
     loading: () => <LoadingState label="Loading report..." />,
   }),
+  'portfolio-diversification': dynamic(() => import('@/components/reports/PortfolioDiversificationReport').then((m) => m.PortfolioDiversificationReport), {
+    loading: () => <LoadingState label="Loading report..." />,
+  }),
   'dividend-income': dynamic(() => import('@/components/reports/DividendIncomeReport').then((m) => m.DividendIncomeReport), {
     loading: () => <LoadingState label="Loading report..." />,
   }),
@@ -38,6 +41,9 @@ const REPORT_COMPONENTS: Record<string, ReturnType<typeof dynamic>> = {
     loading: () => <LoadingState label="Loading report..." />,
   }),
   'capital-gains': dynamic(() => import('@/components/reports/CapitalGainsReport').then((m) => m.CapitalGainsReport), {
+    loading: () => <LoadingState label="Loading report..." />,
+  }),
+  'charges-and-fees': dynamic(() => import('@/components/reports/ChargesAndFeesReport').then((m) => m.ChargesAndFeesReport), {
     loading: () => <LoadingState label="Loading report..." />,
   }),
   'xirr-analysis': dynamic(() => import('@/components/reports/XirrReport').then((m) => m.XirrReport), {

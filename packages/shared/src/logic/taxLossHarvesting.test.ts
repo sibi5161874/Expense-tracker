@@ -12,6 +12,8 @@ function holding(overrides: Partial<SymbolHolding>): SymbolHolding {
     currentPrice: 100,
     currentValue: 1000,
     invested: 1000,
+    investedCost: 1000,
+    feesPaid: 0,
     unrealisedPnl: 0,
     returnPct: 0,
     lotCount: 1,

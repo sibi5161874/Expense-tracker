@@ -5,6 +5,13 @@ export interface ExcelSheet {
   rows: Record<string, string | number>[];
 }
 
+function sanitizeCell(val: string | number): string | number {
+  if (typeof val === 'string' && /^[=+\-@\t\r]/.test(val)) {
+    return `'${val}`;
+  }
+  return val;
+}
+
 /** Writes one or more tabular sheets to a .xlsx file and triggers a browser download. */
 export async function exportToExcel(filename: string, sheets: ExcelSheet[]) {
   const workbook = new ExcelJS.Workbook();
@@ -14,7 +21,14 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]) {
     const firstRow = sheet.rows[0];
     if (firstRow) {
       worksheet.columns = Object.keys(firstRow).map((key) => ({ header: key, key }));
-      worksheet.addRows(sheet.rows);
+      const sanitizedRows = sheet.rows.map((row) => {
+        const clean: Record<string, string | number> = {};
+        for (const [k, v] of Object.entries(row)) {
+          clean[k] = sanitizeCell(v);
+        }
+        return clean;
+      });
+      worksheet.addRows(sanitizedRows);
     }
   }
 

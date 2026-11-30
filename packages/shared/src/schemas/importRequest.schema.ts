@@ -31,10 +31,18 @@ export const bankStatementImportSchema = importCsvSchema.extend({
 
 export type BankStatementImportInput = z.infer<typeof bankStatementImportSchema>;
 
-export const brokerImportSchema = importCsvSchema.extend({
-  linked_account_id: z.string().min(1),
+export const brokerImportSchema = z.object({
+  csv: z.string().optional(),
+  commit: z.boolean().optional(),
+  linked_account_id: z.string().optional(),
+  broker_account_id: z.string().optional(),
+  settlement_account_id: z.string().optional(),
+  client_id: z.string().optional(),
   broker: z.string().optional(),
   mapping: z.record(z.string(), z.unknown()).optional(),
+  reconciliation_confirmed: z.boolean().optional(),
+  file_base64: z.string().optional(),
+  workbook: z.record(z.string(), z.any()).optional(),
 });
 
 export type BrokerImportInput = z.infer<typeof brokerImportSchema>;

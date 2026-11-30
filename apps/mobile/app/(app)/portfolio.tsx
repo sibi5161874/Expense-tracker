@@ -177,6 +177,15 @@ export default function PortfolioScreen() {
                 {formatINR(summary.totalInvested)}
               </AppText>
             </View>
+            <View className="items-center">
+              <AppText className="text-xs text-muted-foreground">Fees Paid</AppText>
+              <AppText
+                className="text-sm font-semibold text-foreground mt-0.5"
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {formatINR(summary.totalFeesPaid)}
+              </AppText>
+            </View>
             <View className="items-end">
               <AppText className="text-xs text-muted-foreground">Total Returns</AppText>
               <AmountText

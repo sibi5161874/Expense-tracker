@@ -9,6 +9,7 @@ export function transactionTypeTone(type: string): BadgeTone {
 export function investmentActionTone(action: string): BadgeTone {
   if (action === "BUY" || action === "SIP") return "success";
   if (action === "SELL") return "destructive";
+  if (action === "FEE") return "warning";
   return "info";
 }
 

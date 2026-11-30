@@ -20,12 +20,36 @@ export interface ImportResult {
   committed: number;
   /** Only present for bank statement imports with a mapped balance column. */
   reconciliation?: ImportReconciliation;
+  /** Only present for tax P&L imports. */
+  taxPnlReconciliation?: {
+    perTradeFees: number;
+    otherDebitFees: number;
+    totalCalculatedFees: number;
+    expectedTotalFees: number | null;
+    delta: number;
+    passed: boolean;
+    requiresConfirmation: boolean;
+  };
   /** Only present for bank/broker native imports — see ImportConfidenceNotice. */
   mappingSource?: 'exact' | 'heuristic' | 'manual';
   institutionConfidence?: 'verified' | 'partial' | 'heuristic' | null;
   /** Only present for bank statement imports — rows excluded from validCount/preview above
    * because they look like dividend payouts; see DividendReviewList. */
   dividendCandidates?: { row: number; date: string; description: string; amount: number }[];
+  /** Zerodha Tax P&L (Advanced) import metadata */
+  isTaxPnl?: boolean;
+  dateRange?: { from: string; to: string } | null;
+  summary?: {
+    buyCount: number;
+    sellCount: number;
+    feeCount: number;
+    dividendCount: number;
+    outOfRangeCount: number;
+    totalPerTradeCharges: number;
+    totalOtherDebitsCharges: number;
+    sheet2ReportedCharges?: number;
+    reconciliationDelta?: number;
+  };
 }
 
 interface ImportResultSummaryProps {
@@ -104,6 +128,59 @@ export function ImportResultSummary({ result, step }: ImportResultSummaryProps) 
       </div>
 
       {result.reconciliation && <ReconciliationBanner reconciliation={result.reconciliation} />}
+
+      {result.isTaxPnl && result.summary && (
+        <div className="space-y-2">
+          {result.dateRange && (
+            <div className="text-xs text-muted-foreground flex items-center justify-between bg-muted/30 px-3 py-1.5 rounded-md">
+              <span>Report Date Range:</span>
+              <span className="font-medium text-foreground">{result.dateRange.from} to {result.dateRange.to}</span>
+            </div>
+          )}
+          <div className="grid grid-cols-4 gap-2 text-center text-xs">
+            <div className="bg-muted/40 p-2 rounded-lg">
+              <div className="font-semibold text-sm">{result.summary.buyCount}</div>
+              <div className="text-muted-foreground">BUY Trades</div>
+            </div>
+            <div className="bg-muted/40 p-2 rounded-lg">
+              <div className="font-semibold text-sm">{result.summary.sellCount}</div>
+              <div className="text-muted-foreground">SELL Trades</div>
+            </div>
+            <div className="bg-muted/40 p-2 rounded-lg">
+              <div className="font-semibold text-sm">{result.summary.feeCount}</div>
+              <div className="text-muted-foreground">Debits / Fees</div>
+            </div>
+            <div className="bg-muted/40 p-2 rounded-lg">
+              <div className="font-semibold text-sm">{result.summary.dividendCount}</div>
+              <div className="text-muted-foreground">Dividends</div>
+            </div>
+          </div>
+          {result.taxPnlReconciliation && (
+            result.taxPnlReconciliation.passed ? (
+              <p className="text-success inline-flex items-start gap-1.5 text-xs">
+                <CheckCircle2 className="mt-px size-3.5 shrink-0" />
+                <span>
+                  Reconciliation passed — per-trade charges (₹{result.taxPnlReconciliation.perTradeFees}) match Sheet 2 reported charges.
+                </span>
+              </p>
+            ) : (
+              <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs">
+                <p className="text-warning-foreground inline-flex items-start gap-1.5 font-medium">
+                  <AlertTriangle className="mt-px size-3.5 shrink-0" />
+                  <span>
+                    Reconciliation delta: Sheet 2 reported charges (₹{result.taxPnlReconciliation.expectedTotalFees}) differ from calculated charges (₹{result.taxPnlReconciliation.perTradeFees}) by ₹{result.taxPnlReconciliation.delta}.
+                  </span>
+                </p>
+              </div>
+            )
+          )}
+          {result.summary.outOfRangeCount > 0 && (
+            <p className="text-muted-foreground text-xs italic">
+              * {result.summary.outOfRangeCount} trade(s) have entry or exit dates outside the report range (tagged in notes/metadata).
+            </p>
+          )}
+        </div>
+      )}
 
       {result.errors.length > 0 && (
         <div className="max-h-40 overflow-y-auto rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">

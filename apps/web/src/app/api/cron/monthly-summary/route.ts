@@ -10,7 +10,7 @@ import { getResendClient, getResendFromAddress } from '@/lib/resend';
 import { logError } from '@/lib/logger';
 import { getRequestId } from '@/lib/requestId';
 
-const SIGNED_URL_EXPIRY_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const SIGNED_URL_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const STORAGE_BUCKET = 'monthly-summaries';
 
 /** The report covers the month that just finished, not the one this cron invocation is running in — it fires on the 1st, when that month has zero data of its own yet. */

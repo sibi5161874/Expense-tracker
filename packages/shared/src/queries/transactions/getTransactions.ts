@@ -7,6 +7,9 @@ const PAGE_SIZE = TRANSACTIONS_PAGE_SIZE;
 
 export interface GetTransactionsOptions {
   month?: string;
+  startDate?: string;
+  endDate?: string;
+  accountId?: string;
   page?: number;
   pageSize?: number;
   type?: 'Income' | 'Expense' | 'Transfer';
@@ -72,6 +75,18 @@ export async function getTransactions(
     query = query.gte('date', monthStart).lt('date', monthEnd);
   }
 
+  if (opts.startDate) {
+    query = query.gte('date', opts.startDate);
+  }
+
+  if (opts.endDate) {
+    query = query.lte('date', opts.endDate);
+  }
+
+  if (opts.accountId) {
+    query = query.or(`from_account_id.eq.${opts.accountId},to_account_id.eq.${opts.accountId}`);
+  }
+
   if (opts.type) {
     query = query.eq('type', opts.type);
   }
@@ -107,7 +122,7 @@ export async function getTransactions(
 export async function getTransactionsCount(
   supabase: SupabaseClient<Database>,
   userId: string,
-  opts: Pick<GetTransactionsOptions, 'month' | 'type' | 'category_id' | 'search' | 'categoryIds' | 'accountIds'> = {}
+  opts: Pick<GetTransactionsOptions, 'month' | 'startDate' | 'endDate' | 'accountId' | 'type' | 'category_id' | 'search' | 'categoryIds' | 'accountIds'> = {}
 ) {
   let query = supabase
     .from('transactions')
@@ -117,6 +132,18 @@ export async function getTransactionsCount(
   if (opts.month) {
     const { from: monthStart, to: monthEnd } = monthDateRange(opts.month);
     query = query.gte('date', monthStart).lt('date', monthEnd);
+  }
+
+  if (opts.startDate) {
+    query = query.gte('date', opts.startDate);
+  }
+
+  if (opts.endDate) {
+    query = query.lte('date', opts.endDate);
+  }
+
+  if (opts.accountId) {
+    query = query.or(`from_account_id.eq.${opts.accountId},to_account_id.eq.${opts.accountId}`);
   }
 
   if (opts.type) {

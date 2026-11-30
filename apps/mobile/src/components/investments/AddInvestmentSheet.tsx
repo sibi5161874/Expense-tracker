@@ -172,13 +172,18 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
                 control={form.control}
                 name="fees"
                 render={({ field }) => (
-                  <TextField
-                    label="Fees (₹)"
-                    keyboardType="decimal-pad"
-                    value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
-                    onChangeText={(t) => field.onChange(t ? Number(t) : 0)}
-                    placeholder="0.00"
-                  />
+                  <View className="gap-1">
+                    <TextField
+                      label="Charges / fees (₹)"
+                      keyboardType="decimal-pad"
+                      value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                      onChangeText={(t) => field.onChange(t ? Number(t) : 0)}
+                      placeholder="0.00"
+                    />
+                    <AppText className="text-[11px] text-muted-foreground px-1">
+                      Brokerage + STT + GST — included in cost basis (buy) / net proceeds (sell).
+                    </AppText>
+                  </View>
                 )}
               />
 

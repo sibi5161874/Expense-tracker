@@ -35,10 +35,18 @@ export async function createInvestmentLog(
   userId: string,
   data: InvestmentLogInput
 ) {
+  const accountId = data.account_id ?? data.linked_account_id ?? null;
+  const linkedAccountId = data.linked_account_id ?? data.account_id ?? null;
+
   const { data: result, error } = await supabase
     .from('investment_log')
     .insert({
       ...data,
+      quantity: data.quantity ?? 0,
+      price: data.price ?? 0,
+      fees: data.fees ?? 0,
+      account_id: accountId,
+      linked_account_id: linkedAccountId,
       user_id: userId,
     })
     .select()
@@ -48,7 +56,12 @@ export async function createInvestmentLog(
 
   // Mirror the cash side of this entry into `transactions` — otherwise a BUY inflates net
   // worth (portfolio value goes up, the linked account's cash balance doesn't go down).
-  const mirror = buildInvestmentLogMirrorTransaction(data);
+  const mirror = buildInvestmentLogMirrorTransaction({
+    ...data,
+    quantity: data.quantity ?? 0,
+    price: data.price ?? 0,
+    fees: data.fees ?? 0,
+  });
   if (mirror) {
     const categoryId = await findOrCreateCategory(supabase, userId, mirror.categoryName, mirror.categoryType);
     const { error: txError } = await supabase.from('transactions').insert({

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { BROKERS } from '@repo/shared/logic';
@@ -8,14 +8,14 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { accountItems } from '@/components/shared/form-fields/AccountSelectField';
 import { ImportResultSummary, type ImportResult } from '@/components/shared/ImportResultSummary';
 import { InstitutionLogo } from '@/components/shared/InstitutionLogo';
 import { FileDropzone } from '@/components/shared/FileDropzone';
 import { MAX_IMPORT_FILE_SIZE_BYTES } from '@/lib/importLimits';
 import { ColumnMapper, BROKER_MAPPABLE_FIELDS } from '@/components/shared/ColumnMapper';
 import { chunkCsv } from '@/lib/chunkCsv';
-import { isExcelFile, parseExcelToCsv } from '@/lib/excelParser';
-import { findBroker } from '@repo/shared/logic';
+import { isExcelFile, parseExcelToCsv, parseExcelWorkbook } from '@/lib/excelParser';
 
 interface BrokerImportDialogProps {
   onClose: () => void;
@@ -32,9 +32,13 @@ type Step = 'options' | 'previewing' | 'mapping' | 'preview' | 'committing' | 'p
 export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
   const queryClient = useQueryClient();
   const { data: accounts } = useAccounts(true);
+  const accountItemsMap = useMemo(() => accountItems(accounts), [accounts]);
   const [step, setStep] = useState<Step>('options');
   const [broker, setBroker] = useState<string>('ZERODHA');
   const [linkedAccountId, setLinkedAccountId] = useState<string>('');
+  const [settlementAccountId, setSettlementAccountId] = useState<string>('');
+  const [workbookData, setWorkbookData] = useState<{ sheets: Record<string, string[][]> } | null>(null);
+  const [reconciliationConfirmed, setReconciliationConfirmed] = useState(false);
   const [csvText, setCsvText] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,7 +52,15 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
     const res = await fetch('/api/import/broker', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csv, broker, linked_account_id: linkedAccountId, commit, mapping: overrideMapping }),
+      body: JSON.stringify({
+        csv,
+        broker,
+        linked_account_id: linkedAccountId,
+        broker_account_id: linkedAccountId,
+        settlement_account_id: settlementAccountId || linkedAccountId,
+        commit,
+        mapping: overrideMapping,
+      }),
     });
     const data = await res.json();
     if (res.status === 422 && data.needsMapping) {
@@ -57,6 +69,24 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
       setStep('mapping');
       return null;
     }
+    if (!res.ok) throw new Error(data.error ?? 'Import failed');
+    return data as ImportResult;
+  }
+
+  async function runImportWorkbook(wb: { sheets: Record<string, string[][]> }, commit: boolean, forceReconcile = false) {
+    const res = await fetch('/api/import/broker', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        workbook: wb,
+        broker,
+        broker_account_id: linkedAccountId,
+        settlement_account_id: settlementAccountId || linkedAccountId,
+        commit,
+        reconciliation_confirmed: forceReconcile,
+      }),
+    });
+    const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? 'Import failed');
     return data as ImportResult;
   }
@@ -70,21 +100,34 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
     setErrorMessage(null);
     setStep('previewing');
 
-    let text = '';
     try {
       if (await isExcelFile(file)) {
-        text = await parseExcelToCsv(file);
-      } else {
-        text = await file.text();
+        const sheets = await parseExcelWorkbook(file);
+        const hasTradewiseExits = Object.keys(sheets).some((s) => /tradewise\s*exits/i.test(s));
+        if (hasTradewiseExits) {
+          setWorkbookData({ sheets });
+          setCsvText(null);
+          const preview = await runImportWorkbook({ sheets }, false);
+          if (preview) {
+            setResult(preview);
+            setStep('preview');
+          }
+          return;
+        }
+        const text = await parseExcelToCsv(file);
+        setWorkbookData(null);
+        setCsvText(text);
+        const preview = await runImport(text, false);
+        if (preview) {
+          setResult(preview);
+          setStep('preview');
+        }
+        return;
       }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to parse spreadsheet file');
-      setStep('options');
-      return;
-    }
 
-    setCsvText(text);
-    try {
+      setWorkbookData(null);
+      const text = await file.text();
+      setCsvText(text);
       const preview = await runImport(text, false);
       if (preview) {
         setResult(preview);
@@ -164,9 +207,33 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
   }
 
   async function handleConfirm() {
-    if (!csvText || !result) return;
+    if (!result) return;
     setErrorMessage(null);
     setStep('committing');
+
+    if (workbookData) {
+      try {
+        const commitRes = await runImportWorkbook(workbookData, true, reconciliationConfirmed);
+        setResult(commitRes);
+        setStep('done');
+        queryClient.invalidateQueries({ queryKey: ['investmentLog'] });
+        queryClient.invalidateQueries({ queryKey: ['allInvestmentLog'] });
+        queryClient.invalidateQueries({ queryKey: ['holdings'] });
+        queryClient.invalidateQueries({ queryKey: ['transactions'] });
+        queryClient.invalidateQueries({ queryKey: ['transactionsCount'] });
+        queryClient.invalidateQueries({ queryKey: ['accounts'] });
+        queryClient.invalidateQueries({ queryKey: ['monthlyOverview'] });
+        queryClient.invalidateQueries({ queryKey: ['monthlyTransactionSummary'] });
+        queryClient.invalidateQueries({ queryKey: ['netWorth'] });
+        toast.success(`Imported ${commitRes.committed || commitRes.validCount} trades, charges, and dividends.`);
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Import commit failed');
+        setStep('preview');
+      }
+      return;
+    }
+
+    if (!csvText) return;
     const base: ImportResult = { ...result, committed: 0, errors: [] };
     setResult(base);
     await commitChunks(chunkCsv(csvText, COMMIT_CHUNK_SIZE), base, 0);
@@ -180,7 +247,11 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
   }
 
   const mappingComplete = ['date', 'symbol', 'tradeType', 'quantity', 'price'].every((f) => !!mapping[f]);
-  const canConfirm = !!result && result.validCount > 0;
+  const reconciliationBlocked =
+    result?.taxPnlReconciliation &&
+    result.taxPnlReconciliation.requiresConfirmation &&
+    !reconciliationConfirmed;
+  const canConfirm = !!result && result.validCount > 0 && !reconciliationBlocked;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -217,10 +288,20 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
                 </Select>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium">Linked Account</label>
-                <Select value={linkedAccountId} onValueChange={(v) => setLinkedAccountId(v ?? '')}>
+                <label className="mb-1.5 block text-sm font-medium">Broker / Demat Account</label>
+                <Select
+                  items={accountItemsMap}
+                  value={linkedAccountId}
+                  onValueChange={(v) => {
+                    const id = v ?? '';
+                    setLinkedAccountId(id);
+                    if (!settlementAccountId) setSettlementAccountId(id);
+                  }}
+                >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select account" />
+                    <SelectValue placeholder="Select broker account">
+                      {linkedAccountId ? accountItemsMap[linkedAccountId] ?? linkedAccountId : undefined}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {accounts?.map((a) => (
@@ -231,6 +312,33 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">
+                Dividend Settlement Account{' '}
+                <span className="text-muted-foreground text-xs font-normal">
+                  (Bank account where dividends are credited)
+                </span>
+              </label>
+              <Select
+                items={accountItemsMap}
+                value={settlementAccountId}
+                onValueChange={(v) => setSettlementAccountId(v ?? '')}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select bank account for dividends">
+                    {settlementAccountId ? accountItemsMap[settlementAccountId] ?? settlementAccountId : undefined}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts?.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name} ({a.type})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <FileDropzone
@@ -249,6 +357,26 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
         {step === 'mapping' && (
           <ColumnMapper headers={headers} fields={BROKER_MAPPABLE_FIELDS} value={mapping} onChange={setMapping} />
         )}
+
+        {step === 'preview' &&
+          result?.taxPnlReconciliation &&
+          result.taxPnlReconciliation.requiresConfirmation && (
+            <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs text-warning-foreground space-y-2 mb-3">
+              <p className="font-semibold text-sm">Charges Reconciliation Delta: ₹{result.taxPnlReconciliation.delta}</p>
+              <p>
+                Calculated charges differ from Sheet 2 reported charges. Please verify the preview trades below.
+              </p>
+              <label className="flex items-center gap-2 cursor-pointer font-medium pt-1">
+                <input
+                  type="checkbox"
+                  checked={reconciliationConfirmed}
+                  onChange={(e) => setReconciliationConfirmed(e.target.checked)}
+                  className="rounded border-warning text-primary focus:ring-primary"
+                />
+                <span>I confirm and want to proceed with this import</span>
+              </label>
+            </div>
+          )}
 
         {(step === 'preview' || step === 'committing' || step === 'partial' || step === 'done') && result && (
           <ImportResultSummary result={result} step={step} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { BANKS } from '@repo/shared/logic';
@@ -8,6 +8,7 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { accountItems } from '@/components/shared/form-fields/AccountSelectField';
 import { ImportResultSummary, type ImportResult } from '@/components/shared/ImportResultSummary';
 import { InstitutionLogo } from '@/components/shared/InstitutionLogo';
 import { FileDropzone } from '@/components/shared/FileDropzone';
@@ -35,6 +36,7 @@ const REGIONS = Array.from(new Set(BANKS.map((b) => b.region ?? 'Other')));
 export function BankStatementImportDialog({ onClose }: BankStatementImportDialogProps) {
   const queryClient = useQueryClient();
   const { data: accounts } = useAccounts(true);
+  const accountItemsMap = useMemo(() => accountItems(accounts), [accounts]);
   const { importDividends } = useImportDividends();
   const [step, setStep] = useState<Step>('options');
   const [bank, setBank] = useState<string>('HDFC');
@@ -335,9 +337,11 @@ export function BankStatementImportDialog({ onClose }: BankStatementImportDialog
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium">Account this statement is for</label>
-                <Select value={accountId} onValueChange={(v) => setAccountId(v ?? '')}>
+                <Select items={accountItemsMap} value={accountId} onValueChange={(v) => setAccountId(v ?? '')}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select account" />
+                    <SelectValue placeholder="Select account">
+                      {accountId ? accountItemsMap[accountId] ?? accountId : undefined}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {accounts?.map((a) => (

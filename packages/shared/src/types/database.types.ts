@@ -5,8 +5,10 @@
  * Regenerate any time the schema changes — never hand-edit table shapes below.
  */
 
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
 export type TransactionType = "Income" | "Expense" | "Transfer";
-export type InvestmentAction = "BUY" | "SELL" | "SIP" | "DIVIDEND" | "BONUS" | "SPLIT";
+export type InvestmentAction = "BUY" | "SELL" | "SIP" | "DIVIDEND" | "BONUS" | "SPLIT" | "FEE";
 export type AssetType = "Stock" | "ETF" | "Mutual Fund" | "Crypto" | "Bond" | "Other";
 export type CashFlow = "Gave" | "Received";
 export type GoalPriority = "High" | "Medium" | "Low";
@@ -173,7 +175,11 @@ export interface Database {
           price: number;
           fees: number;
           bonus_split_extra_units: number | null;
-          linked_account_id: string;
+          linked_account_id: string | null;
+          account_id: string | null;
+          fees_source: string | null;
+          description: string | null;
+          source_metadata: Json | null;
           asset_type: AssetType;
           notes: string | null;
           total_cashflow: number;
@@ -191,7 +197,11 @@ export interface Database {
           price: number;
           fees?: number;
           bonus_split_extra_units?: number | null;
-          linked_account_id: string;
+          linked_account_id?: string | null;
+          account_id?: string | null;
+          fees_source?: string | null;
+          description?: string | null;
+          source_metadata?: Json | null;
           asset_type: AssetType;
           notes?: string | null;
         };
@@ -200,6 +210,13 @@ export interface Database {
           {
             foreignKeyName: "investment_log_linked_account_id_fkey";
             columns: ["linked_account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "investment_log_account_id_fkey";
+            columns: ["account_id"];
             isOneToOne: false;
             referencedRelation: "accounts";
             referencedColumns: ["id"];
@@ -882,6 +899,45 @@ export interface Database {
         };
         Update: Partial<Database["public"]["Tables"]["archive_runs"]["Insert"]>;
         Relationships: [];
+      };
+      brokerage_profiles: {
+        Row: {
+          id: string;
+          user_id: string;
+          broker_name: string;
+          client_id: string | null;
+          broker_account_id: string;
+          settlement_account_id: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          broker_name: string;
+          client_id?: string | null;
+          broker_account_id: string;
+          settlement_account_id: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["brokerage_profiles"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "brokerage_profiles_broker_account_id_fkey";
+            columns: ["broker_account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "brokerage_profiles_settlement_account_id_fkey";
+            columns: ["settlement_account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       transactions_archive: Database["public"]["Tables"]["transactions"];
       investment_log_archive: Database["public"]["Tables"]["investment_log"];

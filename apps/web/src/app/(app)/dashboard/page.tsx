@@ -12,8 +12,8 @@ import { useGoals } from '@/hooks/useGoals';
 import { useCashbook } from '@/hooks/useCashbook';
 import { useNetWorth } from '@/hooks/useNetWorth';
 import { useAutoRefreshPrices } from '@/hooks/useAutoRefreshPrices';
-import { formatMonth } from '@repo/shared/utils';
-import { groupInvestmentsBySymbol, summarizeHoldings } from '@repo/shared/logic';
+import { formatMonth, formatINR } from '@repo/shared/utils';
+import { groupInvestmentsBySymbol, summarizeHoldings, getFinancialYear } from '@repo/shared/logic';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -91,6 +91,14 @@ export default function DashboardPage() {
   const totalGoals = goals?.length ?? 0;
   const achievedGoals = goals?.filter((g) => g.saved_amount >= g.target_amount).length ?? 0;
   const totalCounterparties = cashbookSummary ? Object.keys(cashbookSummary).length : 0;
+
+  const currentFY = useMemo(() => getFinancialYear(new Date().toISOString().slice(0, 10)), []);
+  const feesThisFY = useMemo(() => {
+    if (!investments) return 0;
+    return investments
+      .filter((inv) => getFinancialYear(inv.date) === currentFY)
+      .reduce((sum, inv) => sum + (inv.fees ?? 0), 0);
+  }, [investments, currentFY]);
 
   const isLoading = overviewLoading || trendLoading || netWorthLoading;
   const error = overviewError || netWorthError;
@@ -198,6 +206,7 @@ export default function DashboardPage() {
                 { label: 'Total Goals', value: totalGoals },
                 { label: 'Achieved Goals', value: achievedGoals },
                 { label: 'Holdings', value: holdingsCount },
+                { label: 'Fees This FY', value: formatINR(feesThisFY) },
                 { label: 'Cashbook Counterparties', value: totalCounterparties },
               ]}
             />

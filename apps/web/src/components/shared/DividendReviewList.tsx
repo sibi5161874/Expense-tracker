@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
 import type { DividendCandidate } from '@repo/shared/logic';
 import { formatINR } from '@repo/shared/utils/currency';
@@ -8,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Account } from '@repo/shared/types';
+import { accountItems } from '@/components/shared/form-fields/AccountSelectField';
 
 const ASSET_TYPES = ['Stock', 'ETF', 'Mutual Fund', 'Crypto', 'Bond', 'Other'] as const;
 
@@ -34,6 +36,7 @@ interface DividendReviewListProps {
  * dividend" to send that row through as a normal transaction instead.
  */
 export function DividendReviewList({ candidates, rowState, onChange, accounts }: DividendReviewListProps) {
+  const accountItemsMap = useMemo(() => accountItems(accounts), [accounts]);
   return (
     <div className="space-y-3">
       <div>
@@ -110,11 +113,14 @@ export function DividendReviewList({ candidates, rowState, onChange, accounts }:
                   <div className="space-y-1">
                     <Label className="text-xs">Account</Label>
                     <Select
+                      items={accountItemsMap}
                       value={state.linked_account_id}
                       onValueChange={(v) => onChange(c.row, { linked_account_id: v ?? '' })}
                     >
                       <SelectTrigger className="h-9 w-full">
-                        <SelectValue placeholder="Select" />
+                        <SelectValue placeholder="Select">
+                          {state.linked_account_id ? accountItemsMap[state.linked_account_id] ?? state.linked_account_id : undefined}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {accounts?.map((a) => (

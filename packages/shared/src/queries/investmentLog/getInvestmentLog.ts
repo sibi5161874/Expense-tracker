@@ -1,14 +1,17 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../../types';
+import type { Database, InvestmentAction } from '../../types';
 
 export const INVESTMENT_LOG_PAGE_SIZE = 10;
 const PAGE_SIZE = INVESTMENT_LOG_PAGE_SIZE;
 
 export interface GetInvestmentLogOptions {
   symbol?: string;
+  startDate?: string;
+  endDate?: string;
+  accountId?: string;
   page?: number;
   pageSize?: number;
-  action?: 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
+  action?: InvestmentAction;
   asset_type?: 'Stock' | 'ETF' | 'Mutual Fund' | 'Crypto' | 'Bond' | 'Other';
   /** Free-text match against `symbol` — OR'd with `symbols`/`accountIds` below. A fund's
    * display name (e.g. "Parag Parikh Flexi Cap") isn't a column here, only its AMFI scheme
@@ -68,6 +71,18 @@ export async function getInvestmentLog(
     query = query.eq('asset_type', opts.asset_type);
   }
 
+  if (opts.startDate) {
+    query = query.gte('date', opts.startDate);
+  }
+
+  if (opts.endDate) {
+    query = query.lte('date', opts.endDate);
+  }
+
+  if (opts.accountId) {
+    query = query.or(`linked_account_id.eq.${opts.accountId},account_id.eq.${opts.accountId}`);
+  }
+
   const searchOr = buildSearchOrClause(opts);
   if (searchOr) {
     query = query.or(searchOr);
@@ -94,7 +109,7 @@ export async function getInvestmentLog(
 export async function getInvestmentLogCount(
   supabase: SupabaseClient<Database>,
   userId: string,
-  opts: Pick<GetInvestmentLogOptions, 'symbol' | 'action' | 'asset_type' | 'search' | 'symbols' | 'accountIds'> = {}
+  opts: Pick<GetInvestmentLogOptions, 'symbol' | 'startDate' | 'endDate' | 'accountId' | 'action' | 'asset_type' | 'search' | 'symbols' | 'accountIds'> = {}
 ) {
   let query = supabase
     .from('investment_log')
@@ -104,6 +119,9 @@ export async function getInvestmentLogCount(
   if (opts.symbol) query = query.eq('symbol', opts.symbol);
   if (opts.action) query = query.eq('action', opts.action);
   if (opts.asset_type) query = query.eq('asset_type', opts.asset_type);
+  if (opts.startDate) query = query.gte('date', opts.startDate);
+  if (opts.endDate) query = query.lte('date', opts.endDate);
+  if (opts.accountId) query = query.or(`linked_account_id.eq.${opts.accountId},account_id.eq.${opts.accountId}`);
 
   const searchOr = buildSearchOrClause(opts);
   if (searchOr) {

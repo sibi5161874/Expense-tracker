@@ -286,7 +286,7 @@ export default function PortfolioPage() {
                   </div>
                   <div className="bg-card rounded-2xl p-5">
                     <h2 className="mb-4 text-sm font-semibold">Allocation by symbol</h2>
-                    <ExpenseBreakdownChart data={allocation} />
+                    <ExpenseBreakdownChart data={allocation} compact emptyMessage="No holdings yet." />
                   </div>
                 </div>
               </>

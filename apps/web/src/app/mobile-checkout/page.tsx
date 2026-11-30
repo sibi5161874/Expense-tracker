@@ -13,6 +13,8 @@ function readSessionTokens(): { access_token: string; refresh_token: string } | 
   const access_token = hash.get("access_token");
   const refresh_token = hash.get("refresh_token");
   if (!access_token || !refresh_token) return null;
+  // Clear sensitive session tokens from window.location and history immediately
+  window.history.replaceState(null, "", window.location.pathname);
   return { access_token, refresh_token };
 }
 

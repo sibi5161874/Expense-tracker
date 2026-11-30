@@ -252,9 +252,14 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Close flyout on window scroll or resize
+  // Close flyout on window scroll or resize (ignoring scrolls within the flyout itself)
   useEffect(() => {
-    const handleScroll = () => setActiveFlyout(null);
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[data-slot="sidebar-flyout"]')) {
+        return;
+      }
+      setActiveFlyout(null);
+    };
     window.addEventListener("scroll", handleScroll, true);
     window.addEventListener("resize", handleScroll);
     return () => {
@@ -678,52 +683,71 @@ export function Sidebar() {
       {mounted &&
         collapsed &&
         activeFlyout &&
-        createPortal(
-          <div
-            onMouseEnter={handleFlyoutMouseEnter}
-            onMouseLeave={handleFlyoutMouseLeave}
-            style={{
-              top: `${Math.max(12, Math.min(activeFlyout.rect.top - 10, window.innerHeight - 380))}px`,
-              left: `${activeFlyout.rect.right + 8}px`,
-            }}
-            className="fixed z-50 w-60 rounded-2xl border border-border/80 bg-popover/95 p-2.5 text-popover-foreground shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-150"
-          >
-            {/* Invisible hover bridge connecting trigger button to flyout */}
-            <div className="absolute -left-3 top-0 w-3 h-full" />
+        (() => {
+          const itemCount = activeFlyout.group.children.length;
+          const subGroupCount = activeFlyout.group.subGroups?.length ?? 0;
+          // Calculate true content height per group: header (~52px) + padding (~20px) + items (32px each) + subgroup headers (26px each)
+          const contentHeight = 52 + 20 + itemCount * 32 + subGroupCount * 26;
+          const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const estimatedHeight = Math.min(contentHeight, Math.max(120, viewportHeight - 32));
 
-            {/* Flyout Header */}
-            <div className="flex items-center gap-2 px-2 pb-2 mb-1.5 border-b border-border/60">
-              <div className="p-1 rounded-md bg-primary/10 text-primary">
-                <activeFlyout.group.icon className="size-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h4 className="text-xs font-bold text-foreground truncate">
-                  {navLabel(activeFlyout.group, t)}
-                </h4>
-                <p className="text-[10px] text-muted-foreground">
-                  {activeFlyout.group.children.length} options
-                </p>
-              </div>
-            </div>
+          // By default, align the top of the flyout with the trigger button (-8px for optical balance)
+          const idealTop = activeFlyout.rect.top - 8;
+          // If the flyout would spill off the bottom of the viewport, shift it up only as much as needed
+          const maxAllowedTop = Math.max(12, viewportHeight - estimatedHeight - 16);
+          const top = typeof window !== 'undefined'
+            ? Math.max(12, Math.min(idealTop, maxAllowedTop))
+            : activeFlyout.rect.top;
 
-            {/* Flyout Items list */}
-            <div className="max-h-[min(26rem,calc(100vh-8rem))] overflow-y-auto space-y-0.5 pr-0.5 scrollbar-hide [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {activeFlyout.group.subGroups ? (
-                activeFlyout.group.subGroups.map((sub) => (
-                  <div key={sub.label} className="mb-2 last:mb-0">
-                    <p className="px-2 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
-                      {navLabel(sub, t)}
-                    </p>
-                    {sub.items.map((child) => renderFlyoutChildLink(child))}
-                  </div>
-                ))
-              ) : (
-                activeFlyout.group.children.map((child) => renderFlyoutChildLink(child))
-              )}
-            </div>
-          </div>,
-          document.body
-        )}
+          return createPortal(
+            <div
+              data-slot="sidebar-flyout"
+              onMouseEnter={handleFlyoutMouseEnter}
+              onMouseLeave={handleFlyoutMouseLeave}
+              style={{
+                top: `${top}px`,
+                left: `${activeFlyout.rect.right + 8}px`,
+                maxHeight: `calc(100vh - ${top + 16}px)`,
+              }}
+              className="fixed z-50 flex flex-col w-64 rounded-2xl border border-border/80 bg-popover/95 p-2.5 text-popover-foreground shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-150"
+            >
+              {/* Invisible hover bridge connecting trigger button to flyout */}
+              <div className="absolute -left-4 top-0 w-4 h-full" />
+
+              {/* Flyout Header */}
+              <div className="flex shrink-0 items-center gap-2 px-2 pb-2 mb-1.5 border-b border-border/60">
+                <div className="p-1 rounded-md bg-primary/10 text-primary">
+                  <activeFlyout.group.icon className="size-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-xs font-bold text-foreground truncate">
+                    {navLabel(activeFlyout.group, t)}
+                  </h4>
+                  <p className="text-[10px] text-muted-foreground">
+                    {activeFlyout.group.children.length} options
+                  </p>
+                </div>
+              </div>
+
+              {/* Flyout Items list */}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-0.5 pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/40">
+                {activeFlyout.group.subGroups ? (
+                  activeFlyout.group.subGroups.map((sub) => (
+                    <div key={sub.label} className="mb-2 last:mb-0">
+                      <p className="px-2 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                        {navLabel(sub, t)}
+                      </p>
+                      {sub.items.map((child) => renderFlyoutChildLink(child))}
+                    </div>
+                  ))
+                ) : (
+                  activeFlyout.group.children.map((child) => renderFlyoutChildLink(child))
+                )}
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
     </>
   );
 }

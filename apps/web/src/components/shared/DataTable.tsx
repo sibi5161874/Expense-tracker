@@ -22,7 +22,8 @@ export interface DataTableFilter<T> {
   id: string;
   label: string;
   options: { label: string; value: string }[];
-  getValue: (row: T) => string;
+  getValue?: (row: T) => string;
+  items?: Record<string, string>;
 }
 
 interface DataTableProps<T> {
@@ -33,6 +34,11 @@ interface DataTableProps<T> {
   searchPlaceholder?: string;
   searchableText?: (row: T) => string;
   filters?: DataTableFilter<T>[];
+  dateRange?: {
+    startDate?: string;
+    endDate?: string;
+    onDateRangeChange: (range: { startDate?: string; endDate?: string }) => void;
+  };
   selectable?: boolean;
   bulkActions?: (selectedIds: string[], clearSelection: () => void) => React.ReactNode;
   rowActions?: (row: T) => React.ReactNode;
@@ -87,6 +93,7 @@ export function DataTable<T>({
   searchPlaceholder = 'Search…',
   searchableText,
   filters = [],
+  dateRange,
   selectable = false,
   bulkActions,
   rowActions,
@@ -146,7 +153,7 @@ export function DataTable<T>({
       for (const filter of filters) {
         const selected = activeFilters[filter.id];
         if (selected) {
-          rows = rows.filter((row) => filter.getValue(row) === selected);
+          rows = rows.filter((row) => (filter.getValue ? filter.getValue(row) === selected : true));
         }
       }
     }
@@ -196,7 +203,8 @@ export function DataTable<T>({
   }
 
   const clearSelection = () => setSelectedIds(new Set());
-  const hasActiveFilters = search.trim() !== '' || Object.values(activeFilters).some(Boolean);
+  const hasActiveDateRange = !!(dateRange?.startDate || dateRange?.endDate);
+  const hasActiveFilters = search.trim() !== '' || Object.values(activeFilters).some(Boolean) || hasActiveDateRange;
 
   function setFilterValue(filterId: string, value: string) {
     if (isFilterControlled) {
@@ -214,6 +222,9 @@ export function DataTable<T>({
       for (const filter of filters) onFilterChange(filter.id, '');
     } else {
       setUncontrolledFilters({});
+    }
+    if (dateRange) {
+      dateRange.onDateRangeChange({ startDate: undefined, endDate: undefined });
     }
   }
 
@@ -237,15 +248,51 @@ export function DataTable<T>({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
+          {dateRange && (
+            <div className="flex items-center gap-1.5 bg-muted/40 border border-input rounded-xl px-2.5 h-11 sm:h-9 min-h-[44px] sm:min-h-0 text-xs">
+              <span className="text-muted-foreground font-medium text-[11px]">From:</span>
+              <input
+                type="date"
+                aria-label="Start date"
+                value={dateRange.startDate ?? ''}
+                onChange={(e) =>
+                  dateRange.onDateRangeChange({
+                    startDate: e.target.value || undefined,
+                    endDate: dateRange.endDate,
+                  })
+                }
+                className="bg-transparent text-foreground text-xs focus:outline-none dark:[color-scheme:dark]"
+              />
+              <span className="text-muted-foreground font-medium text-[11px] ml-1">To:</span>
+              <input
+                type="date"
+                aria-label="End date"
+                value={dateRange.endDate ?? ''}
+                onChange={(e) =>
+                  dateRange.onDateRangeChange({
+                    startDate: dateRange.startDate,
+                    endDate: e.target.value || undefined,
+                  })
+                }
+                className="bg-transparent text-foreground text-xs focus:outline-none dark:[color-scheme:dark]"
+              />
+            </div>
+          )}
+
           {filters.map((filter) => (
             <Select
               key={filter.id}
+              items={filter.items}
               value={activeFilters[filter.id] ?? ''}
               onValueChange={(value) => setFilterValue(filter.id, (value as string) ?? '')}
               disabled={isLoading}
             >
               <SelectTrigger className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 w-fit">
-                <SelectValue placeholder={filter.label} />
+                <SelectValue placeholder={filter.label}>
+                  {activeFilters[filter.id] && filter.items
+                    ? filter.items[activeFilters[filter.id]!]
+                    : undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">All {filter.label}</SelectItem>

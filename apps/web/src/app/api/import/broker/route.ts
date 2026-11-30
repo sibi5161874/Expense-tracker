@@ -11,9 +11,13 @@ import {
   rowsToRecords,
   findBroker,
   type BrokerColumnMapping,
+  parseZerodhaTaxPnlAdvanced,
+  buildInvestmentDedupKey,
+  type ZerodhaWorkbook,
 } from '@repo/shared/logic';
 import { getAccounts } from '@repo/shared/queries/config';
 import { getInvestmentLogForDedup, createInvestmentLogsBulk } from '@repo/shared/queries/investmentLog';
+import { upsertBrokerageProfile } from '@repo/shared/queries/brokerageProfile';
 import { brokerImportSchema } from '@repo/shared/schemas';
 
 const REQUIRED = ['date', 'symbol', 'tradeType', 'quantity', 'price'] as const;
@@ -51,7 +55,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Missing csv text or linked_account_id' }, { status: 400 });
   }
   const body = parsed.data;
-  if (importFileTooLarge(Buffer.byteLength(body.csv, 'utf8'))) {
+  const rawCsv = body.csv ?? '';
+  if (rawCsv && importFileTooLarge(Buffer.byteLength(rawCsv, 'utf8'))) {
     return NextResponse.json({ error: 'File is too large — the max import size is 10MB.' }, { status: 413 });
   }
   const commit: boolean = body.commit === true;
@@ -66,7 +71,95 @@ export async function POST(req: Request) {
   const brokerLabel = matchedBroker?.label ?? brokerId ?? 'broker';
 
   try {
-    const rows = parseCsv(body.csv);
+    // ------------------------------------------------------------------------
+    // Multi-sheet Zerodha Tax P&L (Advanced) Import Flow
+    // ------------------------------------------------------------------------
+    const workbookData = body.workbook as ZerodhaWorkbook | undefined;
+    const hasTradewiseExits =
+      workbookData?.sheets &&
+      Object.keys(workbookData.sheets).some((s) => /tradewise\s*exits/i.test(s));
+
+    if (hasTradewiseExits) {
+      const brokerAccountId = body.broker_account_id ?? body.linked_account_id;
+      const settlementAccountId = body.settlement_account_id ?? body.broker_account_id ?? body.linked_account_id;
+
+      if (!brokerAccountId || !settlementAccountId) {
+        return NextResponse.json(
+          { error: 'Both broker/demat account and dividend settlement bank account are required' },
+          { status: 400 }
+        );
+      }
+
+      const [accounts, existing] = await Promise.all([
+        getAccounts(supabase, user.id),
+        getInvestmentLogForDedup(supabase, user.id),
+      ]);
+
+      const validAccountIds = new Set((accounts ?? []).map((a) => a.id));
+      if (!validAccountIds.has(brokerAccountId) || !validAccountIds.has(settlementAccountId)) {
+        return NextResponse.json({ error: 'Selected account not found' }, { status: 400 });
+      }
+
+      const existingKeys = (existing ?? []).map((i) =>
+        buildInvestmentDedupKey({
+          action: i.action,
+          symbol: i.symbol,
+          description: i.description ?? undefined,
+          date: i.date,
+          quantity: Number(i.quantity),
+          price: Number(i.price),
+          fees: Number(i.fees),
+          account_id: i.account_id ?? i.linked_account_id,
+        })
+      );
+
+      const result = parseZerodhaTaxPnlAdvanced(
+        workbookData,
+        { brokerAccountId, settlementAccountId },
+        existingKeys
+      );
+
+      let committed = 0;
+      if (commit && result.validRows.length > 0) {
+        const inserted = await createInvestmentLogsBulk(supabase, user.id, result.validRows);
+        committed = inserted.length;
+
+        // Persist linkage in brokerage_profiles
+        try {
+          await upsertBrokerageProfile(supabase, user.id, {
+            broker_name: 'ZERODHA',
+            client_id: body.client_id ?? null,
+            broker_account_id: brokerAccountId,
+            settlement_account_id: settlementAccountId,
+          });
+        } catch {
+          // Non-blocking for trade persistence
+        }
+      }
+
+      return NextResponse.json({
+        broker: 'Zerodha Tax P&L (Advanced)',
+        institutionConfidence: 'exact',
+        isTaxPnl: true,
+        totalDataRows: result.validRows.length + result.duplicateCount + result.errors.length,
+        validCount: result.validRows.length,
+        duplicateCount: result.duplicateCount,
+        errors: result.errors,
+        preview: result.validRows.slice(0, 10),
+        committed,
+        dateRange: result.dateRange,
+        summary: result.summary,
+        taxPnlReconciliation: result.reconciliation,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Standard Single-Sheet CSV / Spreadsheet Tradebook Flow
+    // ------------------------------------------------------------------------
+    if (!rawCsv) {
+      return NextResponse.json({ error: 'Missing CSV or spreadsheet data' }, { status: 400 });
+    }
+    const rows = parseCsv(rawCsv);
     if (rows.length === 0) {
       return NextResponse.json({ error: 'File is empty' }, { status: 400 });
     }
@@ -88,11 +181,16 @@ export async function POST(req: Request) {
       );
     }
 
+    const linkedAccountId = body.linked_account_id ?? body.broker_account_id;
+    if (!linkedAccountId) {
+      return NextResponse.json({ error: 'Missing linked_account_id' }, { status: 400 });
+    }
+
     const [accounts, existing] = await Promise.all([
       getAccounts(supabase, user.id),
       getInvestmentLogForDedup(supabase, user.id),
     ]);
-    if (!(accounts ?? []).some((a) => a.id === body.linked_account_id)) {
+    if (!(accounts ?? []).some((a) => a.id === linkedAccountId)) {
       return NextResponse.json({ error: 'Selected account not found' }, { status: 400 });
     }
     const existingKeys = (existing ?? []).map((i) => `${i.date}|${i.symbol}|${Number(i.quantity)}|${Number(i.price)}`);
@@ -101,7 +199,7 @@ export async function POST(req: Request) {
     const { errors, validRows, duplicateCount } = buildBrokerImportPlan(
       mapping,
       records,
-      body.linked_account_id,
+      linkedAccountId,
       existingKeys,
       brokerLabel
     );

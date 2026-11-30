@@ -1,7 +1,8 @@
 "use client";
 
 import { Cell, Pie, PieChart } from "recharts";
-import { formatINR } from "@repo/shared/utils";
+import { formatCurrency, formatCompactCurrency } from "@repo/shared/utils";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { AmountText } from "@/components/shared/AmountText";
 
@@ -14,19 +15,34 @@ interface ExpenseBreakdownChartProps {
    * for glanceable "spending this month" overviews. Leave off (the default) wherever the exact
    * number matters, e.g. an allocation-by-holding breakdown someone is using to size a trade. */
   compact?: boolean;
+  /** Custom formatter for amounts in chart tooltips and center labels. */
+  formatter?: (value: number) => string;
+  /** Empty state message when there are no data slices. */
+  emptyMessage?: string;
 }
 
-export function ExpenseBreakdownChart({ data, compact = false }: ExpenseBreakdownChartProps) {
+export function ExpenseBreakdownChart({
+  data,
+  compact = false,
+  formatter,
+  emptyMessage = "No expenses this month yet.",
+}: ExpenseBreakdownChartProps) {
+  const { currency } = useCurrency();
   const sorted = [...data].sort((a, b) => b.value - a.value);
   const top = sorted.slice(0, 4);
   const otherTotal = sorted.slice(4).reduce((sum, d) => sum + d.value, 0);
   const slices = otherTotal > 0 ? [...top, { name: "Other", value: otherTotal }] : top;
   const total = slices.reduce((sum, d) => sum + d.value, 0);
 
+  const resolveFormatter = (val: number) => {
+    if (formatter) return formatter(val);
+    return compact ? formatCompactCurrency(val, currency) : formatCurrency(val, currency);
+  };
+
   if (slices.length === 0) {
     return (
       <div className="text-muted-foreground flex h-[220px] items-center justify-center text-sm">
-        No expenses this month yet.
+        {emptyMessage}
       </div>
     );
   }
@@ -48,7 +64,7 @@ export function ExpenseBreakdownChart({ data, compact = false }: ExpenseBreakdow
                   <Cell key={entry.name} fill={COLORS[i % COLORS.length]} stroke="none" />
                 ))}
               </Pie>
-              <ChartTooltip content={<ChartTooltipContent formatter={formatINR} hideLabel />} />
+              <ChartTooltip content={<ChartTooltipContent formatter={resolveFormatter} hideLabel />} />
             </PieChart>
           }
         />
@@ -60,7 +76,7 @@ export function ExpenseBreakdownChart({ data, compact = false }: ExpenseBreakdow
               <AmountText value={total} compact colorBySign={false} className="text-lg font-semibold" />
             </span>
           ) : (
-            <span className="text-foreground text-lg font-semibold tabular-nums">{formatINR(total)}</span>
+            <span className="text-foreground text-lg font-semibold tabular-nums">{resolveFormatter(total)}</span>
           )}
         </div>
       </div>
@@ -77,7 +93,7 @@ export function ExpenseBreakdownChart({ data, compact = false }: ExpenseBreakdow
             {compact ? (
               <AmountText value={entry.value} compact colorBySign={false} className="font-medium" />
             ) : (
-              <span className="tabular-nums font-medium">{formatINR(entry.value)}</span>
+              <span className="tabular-nums font-medium">{resolveFormatter(entry.value)}</span>
             )}
           </li>
         ))}

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { logError } from '@/lib/logger';
 import { getRequestId } from '@/lib/requestId';
+import { getAccounts } from '@repo/shared/queries/config';
 import { getInvestmentLogForDedup, createInvestmentLogsBulk } from '@repo/shared/queries/investmentLog';
 import { dividendImportSchema } from '@repo/shared/schemas';
 import type { InvestmentLogInput } from '@repo/shared/schemas';
@@ -31,7 +32,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const existing = await getInvestmentLogForDedup(supabase, user.id);
+    const [accounts, existing] = await Promise.all([
+      getAccounts(supabase, user.id),
+      getInvestmentLogForDedup(supabase, user.id),
+    ]);
+    const validAccountIds = new Set((accounts ?? []).map((a) => a.id));
+
     const existingKeys = new Set(
       (existing ?? []).map((i) => `${i.date}|${i.symbol}|${Number(i.quantity)}|${Number(i.price)}`)
     );
@@ -39,6 +45,9 @@ export async function POST(req: Request) {
     const rows: InvestmentLogInput[] = [];
     let duplicateCount = 0;
     for (const entry of parsed.data.entries) {
+      if (entry.linked_account_id && !validAccountIds.has(entry.linked_account_id)) {
+        return NextResponse.json({ error: 'Selected account not found' }, { status: 400 });
+      }
       const key = `${entry.date}|${entry.symbol}|0|${entry.amount}`;
       if (existingKeys.has(key)) {
         duplicateCount++;

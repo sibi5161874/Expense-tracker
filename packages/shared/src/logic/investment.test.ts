@@ -3,6 +3,7 @@ import {
   calculateTotalCashflow,
   calculateUnitsHeld,
   calculateAvgBuyPrice,
+  calculateRealizedPnl,
   calculatePortfolioHolding,
   groupInvestmentsBySymbol,
   calculatePortfolioSummary,
@@ -11,8 +12,8 @@ import {
 
 type Action = 'BUY' | 'SELL' | 'SIP' | 'DIVIDEND' | 'BONUS' | 'SPLIT';
 
-function entry(action: Action, quantity: number, price: number, date = '2026-01-01', symbol = 'RELIANCE') {
-  return { symbol, exchange: 'NSE', asset_type: 'Stock', date, action, quantity, price };
+function entry(action: Action, quantity: number, price: number, date = '2026-01-01', symbol = 'RELIANCE', fees = 0) {
+  return { symbol, exchange: 'NSE', asset_type: 'Stock', date, action, quantity, price, fees };
 }
 
 describe('calculateTotalCashflow', () => {
@@ -94,6 +95,41 @@ describe('calculateAvgBuyPrice', () => {
     expect(calculateAvgBuyPrice([entry('DIVIDEND', 0, 500)])).toBe(0);
     expect(calculateAvgBuyPrice([])).toBe(0);
   });
+
+  it('includes BUY fees to raise the average cost basis correctly', () => {
+    // 10 @ 100 with 50 fee => (10*100 + 50) / 10 = 105
+    expect(calculateAvgBuyPrice([entry('BUY', 10, 100, '2026-01-01', 'RELIANCE', 50)])).toBe(105);
+    // 10 @ 100 with 20 fee + 10 @ 200 with 30 fee => (1020 + 2030) / 20 = 152.5
+    expect(
+      calculateAvgBuyPrice([
+        entry('BUY', 10, 100, '2026-01-01', 'RELIANCE', 20),
+        entry('BUY', 10, 200, '2026-01-02', 'RELIANCE', 30),
+      ])
+    ).toBe(152.5);
+  });
+
+  it('produces byte-identical results to pre-change behavior when fees are 0 (guard test)', () => {
+    expect(calculateAvgBuyPrice([entry('BUY', 10, 100, '2026-01-01', 'RELIANCE', 0)])).toBe(100);
+  });
+});
+
+describe('calculateRealizedPnl', () => {
+  it('deducts sell fees from net proceeds, lowering realized P&L', () => {
+    // Sell 10 @ 150 (gross 1500), avgCost 100 (cost 1000), sell fees 30
+    // netProceeds = 1500 - 30 = 1470; realizedPnl = 1470 - 1000 = 470
+    expect(calculateRealizedPnl(10, 150, 100, 30)).toBe(470);
+  });
+
+  it('calculates gross realized P&L when fees are 0', () => {
+    // Sell 10 @ 150 (gross 1500), avgCost 100 (cost 1000), 0 fees => 500
+    expect(calculateRealizedPnl(10, 150, 100, 0)).toBe(500);
+  });
+
+  it('correctly reports a realized loss when proceeds net of fees are below cost', () => {
+    // Sell 10 @ 90 (gross 900), avgCost 100 (cost 1000), fees 20
+    // netProceeds = 880; realizedPnl = 880 - 1000 = -120
+    expect(calculateRealizedPnl(10, 90, 100, 20)).toBe(-120);
+  });
 });
 
 describe('calculatePortfolioHolding', () => {
@@ -174,7 +210,20 @@ describe('groupInvestmentsBySymbol', () => {
     // avg = (10*100 + 5*200)/15 = 2000/15 = 133.33
     expect(reliance.avgBuyPrice).toBeCloseTo(133.3333, 3);
     expect(reliance.invested).toBeCloseTo(2000, 6);
+    expect(reliance.investedCost).toBeCloseTo(2000, 6);
     expect(reliance.unrealisedPnl).toBeCloseTo(15 * 200 - 2000, 6);
+  });
+
+  it('exposes investedCost and feesPaid on holding with fees', () => {
+    const trades = [
+      entry('BUY', 10, 100, '2026-01-01', 'INFY', 25), // cost = 1025, avg = 102.5
+      entry('SELL', 2, 120, '2026-01-10', 'INFY', 15),
+    ];
+    const infy = groupInvestmentsBySymbol(trades, { INFY: 150 })[0]!;
+    expect(infy.unitsHeld).toBe(8);
+    expect(infy.avgBuyPrice).toBe(102.5);
+    expect(infy.investedCost).toBe(8 * 102.5);
+    expect(infy.feesPaid).toBe(40);
   });
 
   it('returns an empty array for no investments', () => {
@@ -218,6 +267,8 @@ describe('summarizeHoldings / calculatePortfolioSummary', () => {
         currentPrice: 150,
         currentValue: 1500,
         invested: 1000,
+        investedCost: 1000,
+        feesPaid: 50,
         unrealisedPnl: 500,
         returnPct: 0.5,
         lotCount: 1,

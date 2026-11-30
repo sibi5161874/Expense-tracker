@@ -71,6 +71,9 @@ const compactCurrencyFormatterCache = new Map<string, Intl.NumberFormat>();
  * in a tooltip/title.
  */
 export function formatCompactCurrency(amount: number, currencyCode: string = 'INR'): string {
+  if (typeof amount !== 'number' || Number.isNaN(amount)) {
+    return currencyCode === 'INR' ? '₹0' : `${currencyCode} 0`;
+  }
   const code = currencyCode.trim().toUpperCase() || 'INR';
   let formatter = compactCurrencyFormatterCache.get(code);
 

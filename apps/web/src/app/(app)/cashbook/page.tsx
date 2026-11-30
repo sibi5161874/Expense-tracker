@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Download, UploadCloud, Pencil, Trash2, BookOpen } from 'lucide-react';
 import { useCashbook } from '@/hooks/useCashbook';
+import { useAccounts } from '@/hooks/useAccounts';
 import { CashbookForm } from '@/components/CashbookForm';
 import { CounterpartySummaryCard } from '@/components/cashbook/CounterpartySummaryCard';
 import { ImportDialog } from '@/components/shared/ImportDialog';
@@ -32,12 +33,17 @@ export default function CashbookPage() {
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
   const [flowFilter, setFlowFilter] = useState('');
+  const [startDate, setStartDate] = useState<string | undefined>(undefined);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
+  const [accountId, setAccountId] = useState('');
   const [sort, setSort] = useState<{ columnId: string; direction: SortDirection } | null>(null);
   const [view, setView] = useState<'table' | 'calendar'>('table');
   const [showForm, setShowForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CashbookEntry | null>(null);
   const [counterpartyToDelete, setCounterpartyToDelete] = useState<string | null>(null);
+
+  const { data: accounts } = useAccounts();
 
   const {
     data: cashbook,
@@ -56,6 +62,9 @@ export default function CashbookPage() {
     pageSize,
     search: search || undefined,
     flow: flowFilter ? (flowFilter as 'Gave' | 'Received') : undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+    accountId: accountId || undefined,
     sortBy: sort ? (sort.columnId as 'date' | 'amount') : undefined,
     sortAscending: sort ? sort.direction === 'asc' : undefined,
   });
@@ -134,17 +143,36 @@ export default function CashbookPage() {
     { id: 'account', header: 'Account', cell: (c) => c.account_used?.name ?? '-' },
   ];
 
-  const filters: DataTableFilter<CashbookEntry>[] = [
-    {
-      id: 'flow',
-      label: 'Flow',
-      options: [
-        { label: 'Gave', value: 'Gave' },
-        { label: 'Received', value: 'Received' },
-      ],
-      getValue: (c) => c.flow,
-    },
-  ];
+  const accountFilterOptions = useMemo(
+    () => (accounts ?? []).map((a) => ({ label: `${a.name} (${a.type})`, value: a.id })),
+    [accounts]
+  );
+  const accountItemsMap = useMemo(
+    () => Object.fromEntries((accounts ?? []).map((a) => [a.id, `${a.name} (${a.type})`])),
+    [accounts]
+  );
+
+  const filters: DataTableFilter<CashbookEntry>[] = useMemo(
+    () => [
+      {
+        id: 'flow',
+        label: 'Flow',
+        options: [
+          { label: 'Gave', value: 'Gave' },
+          { label: 'Received', value: 'Received' },
+        ],
+        getValue: (c) => c.flow,
+      },
+      {
+        id: 'account',
+        label: 'Account',
+        options: accountFilterOptions,
+        items: accountItemsMap,
+        getValue: (c) => c.account_used_id ?? '',
+      },
+    ],
+    [accountFilterOptions, accountItemsMap]
+  );
 
   return (
     <div>
@@ -285,10 +313,20 @@ export default function CashbookPage() {
               setSearch(value);
               setPage(0);
             }}
+            dateRange={{
+              startDate,
+              endDate,
+              onDateRangeChange: ({ startDate, endDate }) => {
+                setStartDate(startDate);
+                setEndDate(endDate);
+                setPage(0);
+              },
+            }}
             filters={filters}
-            filterValues={{ flow: flowFilter }}
-            onFilterChange={(_filterId, value) => {
-              setFlowFilter(value);
+            filterValues={{ flow: flowFilter, account: accountId }}
+            onFilterChange={(filterId, value) => {
+              if (filterId === 'flow') setFlowFilter(value);
+              if (filterId === 'account') setAccountId(value);
               setPage(0);
             }}
             sort={sort}

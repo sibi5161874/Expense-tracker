@@ -32,6 +32,9 @@ function removeFromTransactionsCache(old: unknown, ids: Set<string>) {
 export function useTransactions(
   opts: {
     month?: string;
+    startDate?: string;
+    endDate?: string;
+    accountId?: string;
     page?: number;
     pageSize?: number;
     type?: 'Income' | 'Expense' | 'Transfer';
@@ -83,10 +86,19 @@ export function useTransactions(
   // Kept separate from the row query above (a `head: true` count-only request) so paginated
   // views can render "Page X of Y" without adding a count to every page's payload.
   const countQuery = useQuery({
-    queryKey: ['transactionsCount', userId, opts.month, opts.type, search, categoryIds, accountIds],
+    queryKey: ['transactionsCount', userId, opts.month, opts.startDate, opts.endDate, opts.accountId, opts.type, search, categoryIds, accountIds],
     queryFn: () => {
       if (!userId) throw new Error('User not authenticated');
-      return getTransactionsCount(supabase, userId, { month: opts.month, type: opts.type, search, categoryIds, accountIds });
+      return getTransactionsCount(supabase, userId, {
+        month: opts.month,
+        startDate: opts.startDate,
+        endDate: opts.endDate,
+        accountId: opts.accountId,
+        type: opts.type,
+        search,
+        categoryIds,
+        accountIds,
+      });
     },
     enabled: !!userId,
     staleTime: STALE_TIME_SHORT,

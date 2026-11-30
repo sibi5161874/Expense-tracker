@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Plus, Receipt, Download, UploadCloud, Landmark, Pencil, Trash2 } from 'lucide-react';
 import { useTransactions } from '@/hooks/useTransactions';
+import { useAccounts } from '@/hooks/useAccounts';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { TransactionForm } from '@/components/TransactionForm';
 import { ImportDialog } from '@/components/shared/ImportDialog';
@@ -35,6 +36,9 @@ export default function TransactionsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [startDate, setStartDate] = useState<string | undefined>(undefined);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
+  const [accountId, setAccountId] = useState('');
   const [sort, setSort] = useState<{ columnId: string; direction: SortDirection } | null>(null);
   const [view, setView] = useState<'table' | 'calendar'>('table');
   const [showForm, setShowForm] = useState(false);
@@ -45,6 +49,7 @@ export default function TransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
   const [pendingBulkDelete, setPendingBulkDelete] = useState<{ ids: string[]; clear: () => void } | null>(null);
+  const { data: accounts } = useAccounts();
   const {
     data: transactions,
     isLoading,
@@ -60,6 +65,9 @@ export default function TransactionsPage() {
     pageSize,
     search: search || undefined,
     type: typeFilter ? (typeFilter as 'Income' | 'Expense' | 'Transfer') : undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+    accountId: accountId || undefined,
     sortBy: sort ? (sort.columnId as 'date' | 'amount') : undefined,
     sortAscending: sort ? sort.direction === 'asc' : undefined,
   });
@@ -153,18 +161,37 @@ export default function TransactionsPage() {
     },
   ];
 
-  const filters: DataTableFilter<Transaction>[] = [
-    {
-      id: 'type',
-      label: 'Type',
-      options: [
-        { label: 'Income', value: 'Income' },
-        { label: 'Expense', value: 'Expense' },
-        { label: 'Transfer', value: 'Transfer' },
-      ],
-      getValue: (t) => t.type,
-    },
-  ];
+  const accountFilterOptions = useMemo(
+    () => (accounts ?? []).map((a) => ({ label: `${a.name} (${a.type})`, value: a.id })),
+    [accounts]
+  );
+  const accountItemsMap = useMemo(
+    () => Object.fromEntries((accounts ?? []).map((a) => [a.id, `${a.name} (${a.type})`])),
+    [accounts]
+  );
+
+  const filters: DataTableFilter<Transaction>[] = useMemo(
+    () => [
+      {
+        id: 'type',
+        label: 'Type',
+        options: [
+          { label: 'Income', value: 'Income' },
+          { label: 'Expense', value: 'Expense' },
+          { label: 'Transfer', value: 'Transfer' },
+        ],
+        getValue: (t) => t.type,
+      },
+      {
+        id: 'account',
+        label: 'Account',
+        options: accountFilterOptions,
+        items: accountItemsMap,
+        getValue: (t) => t.from_account_id,
+      },
+    ],
+    [accountFilterOptions, accountItemsMap]
+  );
 
   return (
     <div>
@@ -333,10 +360,20 @@ export default function TransactionsPage() {
             setSearch(value);
             setPage(0);
           }}
+          dateRange={{
+            startDate,
+            endDate,
+            onDateRangeChange: ({ startDate, endDate }) => {
+              setStartDate(startDate);
+              setEndDate(endDate);
+              setPage(0);
+            },
+          }}
           filters={filters}
-          filterValues={{ type: typeFilter }}
-          onFilterChange={(_filterId, value) => {
-            setTypeFilter(value);
+          filterValues={{ type: typeFilter, account: accountId }}
+          onFilterChange={(filterId, value) => {
+            if (filterId === 'type') setTypeFilter(value);
+            if (filterId === 'account') setAccountId(value);
             setPage(0);
           }}
           sort={sort}

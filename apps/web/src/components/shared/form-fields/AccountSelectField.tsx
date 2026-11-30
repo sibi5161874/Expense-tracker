@@ -9,7 +9,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/comp
  * back to rendering the raw value, which is why editing a transaction showed the account's
  * UUID instead of its name until the dropdown had been opened at least once.
  */
-function accountItems(accounts: Account[] | undefined): Record<string, string> {
+export function accountItems(accounts: Account[] | undefined): Record<string, string> {
   return Object.fromEntries((accounts ?? []).map((account) => [account.id, `${account.name} (${account.type})`]));
 }
 

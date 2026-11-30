@@ -10,6 +10,7 @@ import {
   Sparkles,
   ArrowRight,
   ChevronRight,
+  ReceiptText,
 } from "lucide-react-native";
 import { useMonthlyOverview } from "@/hooks/useTransactions";
 import { useMonthlyTrend } from "@/hooks/useMonthlyTrend";
@@ -19,7 +20,7 @@ import { useHoldings } from "@/hooks/useHoldings";
 import { useGoals } from "@/hooks/useGoals";
 import { useCashbook } from "@/hooks/useCashbook";
 import { formatMonth, formatINR } from "@repo/shared/utils";
-import { groupInvestmentsBySymbol } from "@repo/shared/logic";
+import { groupInvestmentsBySymbol, getFinancialYear } from "@repo/shared/logic";
 
 import { AppText } from "@/components/common/AppText";
 import { Card } from "@/components/common/Card";
@@ -76,6 +77,14 @@ export default function DashboardScreen() {
     () => (allInvestments ? groupInvestmentsBySymbol(allInvestments, livePriceOverrides) : []),
     [allInvestments, livePriceOverrides]
   );
+
+  const currentFY = useMemo(() => getFinancialYear(new Date().toISOString().slice(0, 10)), []);
+  const feesThisFY = useMemo(() => {
+    if (!allInvestments) return 0;
+    return allInvestments
+      .filter((inv) => getFinancialYear(inv.date) === currentFY)
+      .reduce((sum, inv) => sum + (inv.fees ?? 0), 0);
+  }, [allInvestments, currentFY]);
 
   const isLoading = overviewLoading || netWorthLoading;
   const error = overviewError || netWorthError;
@@ -219,6 +228,26 @@ export default function DashboardScreen() {
           </View>
           <KpiGrid items={kpiItems} />
           <BudgetHealthCard />
+
+          {feesThisFY > 0 && (
+            <Pressable
+              onPress={() => router.push("/charges-and-fees-report")}
+              className="flex-row items-center justify-between rounded-2xl border border-border/70 bg-card p-4 shadow-sm active:opacity-80"
+            >
+              <View className="flex-row items-center gap-2.5">
+                <View className="rounded-xl bg-primary/10 p-2">
+                  <ReceiptText size={16} color={theme.primary} />
+                </View>
+                <View>
+                  <AppText className="text-xs font-semibold text-foreground">Brokerage & Charges (FY)</AppText>
+                  <AppText className="text-[11px] text-muted-foreground">Tap to view charges & tax breakdown</AppText>
+                </View>
+              </View>
+              <AppText className="text-sm font-bold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
+                {formatINR(feesThisFY)}
+              </AppText>
+            </Pressable>
+          )}
         </View>
 
         {/* Financial Essentials (Emergency fund, score) */}

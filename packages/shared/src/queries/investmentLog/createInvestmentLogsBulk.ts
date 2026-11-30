@@ -13,7 +13,17 @@ export async function createInvestmentLogsBulk(
 
   const { data, error } = await supabase
     .from('investment_log')
-    .insert(rows.map((row) => ({ ...row, user_id: userId })))
+    .insert(
+      rows.map((row) => ({
+        ...row,
+        quantity: row.quantity ?? 0,
+        price: row.price ?? 0,
+        fees: row.fees ?? 0,
+        account_id: row.account_id ?? row.linked_account_id ?? null,
+        linked_account_id: row.linked_account_id ?? row.account_id ?? null,
+        user_id: userId,
+      }))
+    )
     .select();
 
   if (error) throw error;
@@ -24,7 +34,15 @@ export async function createInvestmentLogsBulk(
   // single bulk INSERT preserves input order, and the id is what lets an edit later find this
   // exact mirror row again (see updateInvestmentLog.ts / issue #17).
   const mirrors = data
-    .map((inserted, i) => ({ investmentLogId: inserted.id, mirror: buildInvestmentLogMirrorTransaction(rows[i]!) }))
+    .map((inserted, i) => ({
+      investmentLogId: inserted.id,
+      mirror: buildInvestmentLogMirrorTransaction({
+        ...rows[i]!,
+        quantity: rows[i]!.quantity ?? 0,
+        price: rows[i]!.price ?? 0,
+        fees: rows[i]!.fees ?? 0,
+      }),
+    }))
     .filter((m): m is { investmentLogId: string; mirror: NonNullable<ReturnType<typeof buildInvestmentLogMirrorTransaction>> } => m.mirror !== null);
 
   if (mirrors.length > 0) {

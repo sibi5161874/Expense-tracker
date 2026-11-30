@@ -12,7 +12,7 @@ import {
   calculatePnL,
   calculateWAC,
 } from '@repo/shared/logic';
-import { formatINR } from '@repo/shared/utils/currency';
+import { formatINR, formatCompactCurrency } from '@repo/shared/utils/currency';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -133,7 +133,7 @@ function TwoSlicePie({
                   <Cell key={entry.name} fill={entry.color ?? PIE_COLORS[i % PIE_COLORS.length]} stroke="none" />
                 ))}
               </Pie>
-              <ChartTooltip content={<ChartTooltipContent formatter={formatINR} hideLabel />} />
+              <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatCompactCurrency(v, 'INR')} hideLabel />} />
             </PieChart>
           }
         />

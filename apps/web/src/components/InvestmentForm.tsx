@@ -173,6 +173,20 @@ export function InvestmentForm({ onSuccess, onCancel, editing, initialValues }: 
   async function onSubmit(data: InvestmentLogInput) {
     setFormError(null);
     try {
+      if (data.action === 'BONUS' || data.action === 'SPLIT') {
+        data.price = 0;
+        data.fees = data.fees ?? 0;
+        if (!data.quantity && data.bonus_split_extra_units) {
+          data.quantity = data.bonus_split_extra_units;
+        }
+        if (!data.bonus_split_extra_units && data.quantity) {
+          data.bonus_split_extra_units = data.quantity;
+        }
+      } else if (data.action === 'DIVIDEND') {
+        data.quantity = data.quantity ?? 0;
+        data.fees = data.fees ?? 0;
+      }
+
       if (editing) {
         await updateInvestmentLog({ id: editing.id, data });
       } else {
@@ -312,7 +326,19 @@ export function InvestmentForm({ onSuccess, onCancel, editing, initialValues }: 
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Action</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select
+                    onValueChange={(v) => {
+                      field.onChange(v);
+                      if (v === 'BONUS' || v === 'SPLIT') {
+                        form.setValue('price', 0);
+                        form.setValue('fees', 0);
+                      } else if (v === 'DIVIDEND') {
+                        form.setValue('quantity', 0);
+                        form.setValue('fees', 0);
+                      }
+                    }}
+                    value={field.value}
+                  >
                     <FormControl>
                       <SelectTrigger className="w-full">
                         <SelectValue />

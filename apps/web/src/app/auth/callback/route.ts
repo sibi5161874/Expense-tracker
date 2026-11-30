@@ -26,7 +26,19 @@ export async function GET(request: Request) {
 
       const forwardedHost = request.headers.get("x-forwarded-host");
       const isLocalhost = origin.includes("localhost") || origin.includes("127.0.0.1");
-      if (forwardedHost && !isLocalhost) {
+      const appUrlHost = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).host : null;
+      const isAllowedHost = (host: string) => {
+        const h = host.toLowerCase().split(':')[0]!;
+        return (
+          h === 'localhost' ||
+          h === '127.0.0.1' ||
+          h.endsWith('.vercel.app') ||
+          h.endsWith('.kashmap.in') ||
+          h === 'kashmap.in' ||
+          (appUrlHost !== null && h === appUrlHost.split(':')[0])
+        );
+      };
+      if (forwardedHost && !isLocalhost && isAllowedHost(forwardedHost)) {
         return NextResponse.redirect(`https://${forwardedHost}${safeNext}`);
       }
       return NextResponse.redirect(`${origin}${safeNext}`);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Wallet, LineChart, TrendingUp, Percent } from 'lucide-react';
+import { Wallet, LineChart, TrendingUp, Percent, ReceiptText } from 'lucide-react';
 import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
 import { formatINR } from '@repo/shared/utils/currency';
 import { groupInvestmentsBySymbol, summarizeHoldings } from '@repo/shared/logic';
@@ -41,7 +41,7 @@ export function PortfolioSummaryReport() {
         },
       ]}
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Total Invested" value={formatINR(summary.totalInvested)} icon={Wallet} />
         <StatCard label="Current Value" value={formatINR(summary.currentValue)} icon={LineChart} tone="info" />
         <StatCard
@@ -55,6 +55,12 @@ export function PortfolioSummaryReport() {
           value={`${summary.pnlPercentage.toFixed(2)}%`}
           icon={Percent}
           tone={summary.pnlPercentage >= 0 ? 'success' : 'destructive'}
+        />
+        <StatCard
+          label="Charges & Fees Paid"
+          value={formatINR(summary.totalFeesPaid)}
+          icon={ReceiptText}
+          tone="neutral"
         />
       </div>
 

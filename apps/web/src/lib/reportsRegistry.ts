@@ -57,6 +57,12 @@ export const REPORTS: ReportMeta[] = [
     category: 'Investment',
   },
   {
+    slug: 'portfolio-diversification',
+    title: 'Portfolio Diversification & Targets',
+    description: 'Target allocation model per asset class, drift monitoring, and rebalancing guide.',
+    category: 'Investment',
+  },
+  {
     slug: 'dividend-income',
     title: 'Dividend Income',
     description: 'Dividends received, by holding and by month.',
@@ -72,6 +78,12 @@ export const REPORTS: ReportMeta[] = [
     slug: 'capital-gains',
     title: 'Capital Gains (STCG/LTCG)',
     description: 'Realized profit/loss, FIFO lot matching, and tax-season breakdown by FY.',
+    category: 'Investment',
+  },
+  {
+    slug: 'charges-and-fees',
+    title: 'Charges & Fees',
+    description: 'Brokerage, STT, GST, and exchange fees breakdown across trades and financial years.',
     category: 'Investment',
   },
   {

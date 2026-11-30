@@ -160,3 +160,60 @@ export async function parseExcelToCsv(fileOrBuffer: File | ArrayBuffer): Promise
 
   return csvLines.join('\n');
 }
+
+/**
+ * Parses all worksheets of an Excel spreadsheet into a record of 2D cell arrays,
+ * keyed by sheet name. Used for multi-sheet reports like Zerodha Tax P&L (Advanced).
+ */
+export async function parseExcelWorkbook(
+  fileOrBuffer: File | ArrayBuffer
+): Promise<Record<string, string[][]>> {
+  const buffer =
+    fileOrBuffer instanceof File ? await fileOrBuffer.arrayBuffer() : fileOrBuffer;
+
+  const ExcelJSModule = await import('exceljs');
+  const ExcelJS = ExcelJSModule.default || ExcelJSModule;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as ArrayBuffer);
+
+  const sheets: Record<string, string[][]> = {};
+
+  for (const worksheet of workbook.worksheets) {
+    if (worksheet.rowCount === 0) continue;
+    const rawRows: string[][] = [];
+
+    worksheet.eachRow({ includeEmpty: false }, (row) => {
+      const values = row.values as unknown[];
+      const rowCells = Array.isArray(values) ? values.slice(1) : [];
+
+      const cells = rowCells.map((cell) => {
+        if (cell === null || cell === undefined) return '';
+        if (cell instanceof Date) {
+          return cell.toISOString().split('T')[0] ?? '';
+        }
+        if (typeof cell === 'object') {
+          const obj = cell as Record<string, unknown>;
+          if (obj.result !== undefined && obj.result !== null) {
+            if (obj.result instanceof Date) {
+              return obj.result.toISOString().split('T')[0] ?? '';
+            }
+            return String(obj.result);
+          }
+          if (obj.text !== undefined && obj.text !== null) {
+            return String(obj.text);
+          }
+          if (Array.isArray(obj.richText)) {
+            return obj.richText.map((t: { text?: string }) => t.text || '').join('');
+          }
+        }
+        return String(cell);
+      });
+
+      rawRows.push(cells);
+    });
+
+    sheets[worksheet.name] = rawRows;
+  }
+
+  return sheets;
+}

@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Plus, Download, UploadCloud, Landmark, Pencil, Trash2, TrendingUp } from 'lucide-react';
 import { useInvestmentLog } from '@/hooks/useInvestmentLog';
 import { useHoldings } from '@/hooks/useHoldings';
+import { useAccounts } from '@/hooks/useAccounts';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { InvestmentForm } from '@/components/InvestmentForm';
 import { ImportDialog } from '@/components/shared/ImportDialog';
@@ -32,7 +33,7 @@ import type { getInvestmentLog } from '@repo/shared/queries/investmentLog';
 
 type InvestmentLogEntry = NonNullable<Awaited<ReturnType<typeof getInvestmentLog>>>[number];
 
-const ACTIONS = ['BUY', 'SELL', 'SIP', 'DIVIDEND', 'BONUS', 'SPLIT'];
+const ACTIONS = ['BUY', 'SELL', 'SIP', 'DIVIDEND', 'BONUS', 'SPLIT', 'FEE'];
 
 export default function InvestmentsPage() {
   const router = useRouter();
@@ -40,6 +41,9 @@ export default function InvestmentsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
+  const [startDate, setStartDate] = useState<string | undefined>(undefined);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
+  const [accountId, setAccountId] = useState('');
   const [sort, setSort] = useState<{ columnId: string; direction: SortDirection } | null>(null);
   const [view, setView] = useState<'table' | 'calendar'>('table');
   const [showForm, setShowForm] = useState(false);
@@ -49,6 +53,7 @@ export default function InvestmentsPage() {
   // union guarantees only one import-type dialog is ever open.
   const [activeImportModal, setActiveImportModal] = useState<'csv' | 'broker' | null>(null);
   const [editingInvestment, setEditingInvestment] = useState<InvestmentLogEntry | null>(null);
+  const { data: accounts } = useAccounts();
   const {
     data: investments,
     isLoading,
@@ -64,6 +69,9 @@ export default function InvestmentsPage() {
     pageSize,
     search: search || undefined,
     action: actionFilter ? (actionFilter as InvestmentLogEntry['action']) : undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+    accountId: accountId || undefined,
     sortBy: sort ? (sort.columnId as 'date' | 'quantity' | 'price') : undefined,
     sortAscending: sort ? sort.direction === 'asc' : undefined,
   });
@@ -181,9 +189,28 @@ export default function InvestmentsPage() {
     },
   ];
 
-  const filters: DataTableFilter<InvestmentLogEntry>[] = [
-    { id: 'action', label: 'Action', options: ACTIONS.map((a) => ({ label: a, value: a })), getValue: (i) => i.action },
-  ];
+  const accountFilterOptions = useMemo(
+    () => (accounts ?? []).map((a) => ({ label: `${a.name} (${a.type})`, value: a.id })),
+    [accounts]
+  );
+  const accountItemsMap = useMemo(
+    () => Object.fromEntries((accounts ?? []).map((a) => [a.id, `${a.name} (${a.type})`])),
+    [accounts]
+  );
+
+  const filters: DataTableFilter<InvestmentLogEntry>[] = useMemo(
+    () => [
+      { id: 'action', label: 'Action', options: ACTIONS.map((a) => ({ label: a, value: a })), getValue: (i) => i.action },
+      {
+        id: 'account',
+        label: 'Account',
+        options: accountFilterOptions,
+        items: accountItemsMap,
+        getValue: (i) => i.linked_account_id ?? '',
+      },
+    ],
+    [accountFilterOptions, accountItemsMap]
+  );
 
   return (
     <div>
@@ -355,10 +382,20 @@ export default function InvestmentsPage() {
             setSearch(value);
             setPage(0);
           }}
+          dateRange={{
+            startDate,
+            endDate,
+            onDateRangeChange: ({ startDate, endDate }) => {
+              setStartDate(startDate);
+              setEndDate(endDate);
+              setPage(0);
+            },
+          }}
           filters={filters}
-          filterValues={{ action: actionFilter }}
-          onFilterChange={(_filterId, value) => {
-            setActionFilter(value);
+          filterValues={{ action: actionFilter, account: accountId }}
+          onFilterChange={(filterId, value) => {
+            if (filterId === 'action') setActionFilter(value);
+            if (filterId === 'account') setAccountId(value);
             setPage(0);
           }}
           sort={sort}
