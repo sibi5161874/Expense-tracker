@@ -26,6 +26,7 @@ import { transactionTypeTone } from '@/lib/badgeTones';
 import { downloadCsvTemplate } from '@/lib/downloadCsvTemplate';
 import { useTranslation } from '@/contexts/LocaleContext';
 import { TRANSACTIONS_TEMPLATE_COLUMNS, TRANSACTIONS_TEMPLATE_EXAMPLE_ROW } from '@repo/shared';
+import { formatDisplayDate } from '@repo/shared/utils';
 import type { getTransactions } from '@repo/shared/queries/transactions';
 
 type Transaction = NonNullable<Awaited<ReturnType<typeof getTransactions>>>[number];
@@ -126,7 +127,7 @@ export default function TransactionsPage() {
     {
       id: 'date',
       header: 'Date',
-      cell: (t) => <span className="text-muted-foreground font-mono tabular-nums">{t.date}</span>,
+      cell: (t) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{formatDisplayDate(t.date)}</span>,
       sortValue: (t) => t.date,
     },
     {

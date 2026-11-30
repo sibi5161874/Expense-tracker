@@ -24,6 +24,7 @@ import { cashbookFlowTone } from '@/lib/badgeTones';
 import { downloadCsvTemplate } from '@/lib/downloadCsvTemplate';
 import { useTranslation } from '@/contexts/LocaleContext';
 import { CASHBOOK_TEMPLATE_COLUMNS, CASHBOOK_TEMPLATE_EXAMPLE_ROW } from '@repo/shared';
+import { formatDisplayDate } from '@repo/shared/utils';
 import type { getCashbook } from '@repo/shared/queries/cashbook';
 
 type CashbookEntry = NonNullable<Awaited<ReturnType<typeof getCashbook>>>[number];
@@ -129,7 +130,7 @@ export default function CashbookPage() {
   }, []);
 
   const columns: DataTableColumn<CashbookEntry>[] = [
-    { id: 'date', header: 'Date', cell: (c) => <span className="text-muted-foreground">{c.date}</span>, sortValue: (c) => c.date },
+    { id: 'date', header: 'Date', cell: (c) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{formatDisplayDate(c.date)}</span>, sortValue: (c) => c.date },
     { id: 'counterparty', header: 'Counterparty', cell: (c) => <span className="font-medium">{c.counterparty}</span> },
     { id: 'flow', header: 'Flow', cell: (c) => <StatusBadge tone={cashbookFlowTone(c.flow)}>{c.flow}</StatusBadge> },
     {
@@ -139,7 +140,7 @@ export default function CashbookPage() {
       cell: (c) => <AmountText value={c.amount} colorBySign={false} />,
       sortValue: (c) => c.amount,
     },
-    { id: 'dueDate', header: 'Due Date', cell: (c) => <span className="text-muted-foreground">{c.due_date || '-'}</span> },
+    { id: 'dueDate', header: 'Due Date', cell: (c) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{c.due_date ? formatDisplayDate(c.due_date) : '-'}</span> },
     { id: 'account', header: 'Account', cell: (c) => c.account_used?.name ?? '-' },
   ];
 

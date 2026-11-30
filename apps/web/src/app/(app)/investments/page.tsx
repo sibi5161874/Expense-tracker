@@ -29,6 +29,7 @@ import { investmentActionTone } from '@/lib/badgeTones';
 import { downloadCsvTemplate } from '@/lib/downloadCsvTemplate';
 import { useTranslation } from '@/contexts/LocaleContext';
 import { INVESTMENT_LOG_TEMPLATE_COLUMNS, INVESTMENT_LOG_TEMPLATE_EXAMPLE_ROW } from '@repo/shared';
+import { formatDisplayDate } from '@repo/shared/utils';
 import type { getInvestmentLog } from '@repo/shared/queries/investmentLog';
 
 type InvestmentLogEntry = NonNullable<Awaited<ReturnType<typeof getInvestmentLog>>>[number];
@@ -137,7 +138,7 @@ export default function InvestmentsPage() {
   }, []);
 
   const columns: DataTableColumn<InvestmentLogEntry>[] = [
-    { id: 'date', header: 'Date', cell: (i) => <span className="text-muted-foreground">{i.date}</span>, sortValue: (i) => i.date },
+    { id: 'date', header: 'Date', cell: (i) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{formatDisplayDate(i.date)}</span>, sortValue: (i) => i.date },
     {
       id: 'symbol',
       header: 'Symbol',

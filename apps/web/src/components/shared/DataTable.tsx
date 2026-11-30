@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TableSkeleton } from '@/components/shared/TableSkeleton';
+import { DateRangePicker } from '@/components/shared/DateRangePicker';
 import { cn } from '@/lib/utils';
 
 export interface DataTableColumn<T> {
@@ -231,9 +232,9 @@ export function DataTable<T>({
   return (
     <div className="space-y-3">
       {/* Top Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(searchableText || isSearchControlled) && (
-          <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:max-w-xs flex-1">
+          <div className="relative w-full sm:w-64 sm:max-w-xs shrink-0">
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
               value={localSearch}
@@ -242,79 +243,59 @@ export function DataTable<T>({
                 if (!isSearchControlled) setUncontrolledSearch(e.target.value);
               }}
               placeholder={searchPlaceholder}
-              className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 pl-8"
+              className="h-10 sm:h-9 min-h-[44px] sm:min-h-0 pl-8 rounded-xl"
             />
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {dateRange && (
-            <div className="flex items-center gap-1.5 bg-muted/40 border border-input rounded-xl px-2.5 h-11 sm:h-9 min-h-[44px] sm:min-h-0 text-xs">
-              <span className="text-muted-foreground font-medium text-[11px]">From:</span>
-              <input
-                type="date"
-                aria-label="Start date"
-                value={dateRange.startDate ?? ''}
-                onChange={(e) =>
-                  dateRange.onDateRangeChange({
-                    startDate: e.target.value || undefined,
-                    endDate: dateRange.endDate,
-                  })
-                }
-                className="bg-transparent text-foreground text-xs focus:outline-none dark:[color-scheme:dark]"
-              />
-              <span className="text-muted-foreground font-medium text-[11px] ml-1">To:</span>
-              <input
-                type="date"
-                aria-label="End date"
-                value={dateRange.endDate ?? ''}
-                onChange={(e) =>
-                  dateRange.onDateRangeChange({
-                    startDate: dateRange.startDate,
-                    endDate: e.target.value || undefined,
-                  })
-                }
-                className="bg-transparent text-foreground text-xs focus:outline-none dark:[color-scheme:dark]"
-              />
-            </div>
-          )}
+        {dateRange && (
+          <DateRangePicker
+            startDate={dateRange.startDate}
+            endDate={dateRange.endDate}
+            onDateRangeChange={dateRange.onDateRangeChange}
+          />
+        )}
 
-          {filters.map((filter) => (
-            <Select
-              key={filter.id}
-              items={filter.items}
-              value={activeFilters[filter.id] ?? ''}
-              onValueChange={(value) => setFilterValue(filter.id, (value as string) ?? '')}
-              disabled={isLoading}
-            >
-              <SelectTrigger className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 w-fit">
-                <SelectValue placeholder={filter.label}>
-                  {activeFilters[filter.id] && filter.items
-                    ? filter.items[activeFilters[filter.id]!]
-                    : undefined}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All {filter.label}</SelectItem>
-                {filter.options.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ))}
+        {filters.map((filter) => (
+          <Select
+            key={filter.id}
+            items={filter.items}
+            value={activeFilters[filter.id] ?? ''}
+            onValueChange={(value) => setFilterValue(filter.id, (value as string) ?? '')}
+            disabled={isLoading}
+          >
+            <SelectTrigger className="h-10 sm:h-9 min-h-[44px] sm:min-h-0 w-fit rounded-xl">
+              <SelectValue placeholder={filter.label}>
+                {activeFilters[filter.id] && filter.items
+                  ? filter.items[activeFilters[filter.id]!]
+                  : undefined}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All {filter.label}</SelectItem>
+              {filter.options.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ))}
 
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" className="min-h-[44px] sm:min-h-0" onClick={clearSearchAndFilters}>
-              <X className="size-3.5" />
-              Clear
-            </Button>
-          )}
-        </div>
+        {hasActiveFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-10 sm:h-9 min-h-[44px] sm:min-h-0 text-xs text-muted-foreground hover:text-foreground"
+            onClick={clearSearchAndFilters}
+          >
+            <X className="size-3.5 mr-1" />
+            Clear
+          </Button>
+        )}
 
         {selectable && selectedIds.size > 0 && bulkActions && (
-          <div className="flex items-center gap-2 sm:ml-auto">
+          <div className="flex items-center gap-2 ml-auto">
             <span className="text-muted-foreground text-xs">{selectedIds.size} selected</span>
             {bulkActions(Array.from(selectedIds), clearSelection)}
           </div>

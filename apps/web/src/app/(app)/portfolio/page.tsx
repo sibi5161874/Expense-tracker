@@ -8,7 +8,7 @@ import { useInvestmentLog, useAllInvestmentLog } from '@/hooks/useInvestmentLog'
 import { useHoldings } from '@/hooks/useHoldings';
 import { useRefreshPrices } from '@/hooks/useRefreshPrices';
 import { useAutoRefreshPrices } from '@/hooks/useAutoRefreshPrices';
-import { formatINR, formatRelativeTime } from '@repo/shared/utils';
+import { formatINR, formatRelativeTime, formatDisplayDate } from '@repo/shared/utils';
 import { groupInvestmentsBySymbol, summarizeHoldings, filterAndSortHoldings } from '@repo/shared/logic';
 import type { FilterType, SortKey } from '@repo/shared/types';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -300,7 +300,7 @@ export default function PortfolioPage() {
               {recentInvestments?.slice(0, 10).map((inv) => (
                 <div key={inv.id} className="hover:bg-muted/40 flex items-center justify-between px-5 py-3.5 text-sm transition-colors">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="text-muted-foreground font-mono text-xs whitespace-nowrap">{inv.date}</span>
+                    <span className="text-muted-foreground text-xs whitespace-nowrap">{formatDisplayDate(inv.date)}</span>
                     <span
                       className={cn(
                         'rounded px-1.5 py-0.5 text-xs font-medium',

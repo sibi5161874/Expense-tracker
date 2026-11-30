@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download } from 'lucide-react';
+import { Download, TrendingUp, PieChart, Target, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -25,6 +25,7 @@ import { NetWorthReport } from '@/components/reports/NetWorthReport';
 import { CashbookNetPositionReport } from '@/components/reports/CashbookNetPositionReport';
 import { AssetMaturityCalendarReport } from '@/components/reports/AssetMaturityCalendarReport';
 import { GoalProgressReport } from '@/components/reports/GoalProgressReport';
+import { cn } from '@/lib/utils';
 
 /**
  * Reports register as their data resolves, so registration order is whatever finishes
@@ -33,15 +34,34 @@ import { GoalProgressReport } from '@/components/reports/GoalProgressReport';
  */
 const REPORT_ORDER = new Map(REPORTS.map((r, i) => [r.title, i]));
 
+type DomainFilter = 'all' | 'cashflow' | 'wealth' | 'goals';
+
+const SECTIONS = [
+  { id: 'monthly-summary', title: 'Monthly Summary', domain: 'cashflow' },
+  { id: 'budget-vs-actual', title: 'Budget vs Actual', domain: 'cashflow' },
+  { id: 'category-breakdown', title: 'Category Breakdown', domain: 'cashflow' },
+  { id: 'spending-trend', title: 'Spending Trend', domain: 'cashflow' },
+  { id: 'account-wise-flow', title: 'Account Flow', domain: 'cashflow' },
+  { id: 'year-in-review', title: 'Year in Review', domain: 'cashflow' },
+  { id: 'net-worth-statement', title: 'Net Worth', domain: 'wealth' },
+  { id: 'portfolio-summary', title: 'Portfolio Summary', domain: 'wealth' },
+  { id: 'asset-allocation', title: 'Asset Allocation', domain: 'wealth' },
+  { id: 'dividend-income', title: 'Dividend Income', domain: 'wealth' },
+  { id: 'best-worst-performing-holdings', title: 'Best/Worst Holdings', domain: 'wealth' },
+  { id: 'goal-progress', title: 'Goal Progress', domain: 'goals' },
+  { id: 'cashbook-net-position', title: 'Cashbook Net Position', domain: 'goals' },
+  { id: 'asset-maturity-calendar', title: 'Asset Maturity', domain: 'goals' },
+];
+
 export default function OverallReportPage() {
   const router = useRouter();
   const { hasFeature } = useEntitlements();
   const canExport = hasFeature('reportExport');
   const [isExporting, setIsExporting] = useState(false);
+  const [activeDomain, setActiveDomain] = useState<DomainFilter>('all');
 
   // A ref, not state: registration happens during child effects on every render, and
-  // writing to state there would re-render the children and loop. Nothing reads this
-  // during render — only the click handler does, by which point it's fully populated.
+  // writing to state there would re-render the children and loop.
   const sheetsRef = useRef(new Map<string, ExcelSheet[]>());
 
   const registry = useMemo<ReportEmbedRegistry>(
@@ -58,14 +78,10 @@ export default function OverallReportPage() {
     router.push('/settings?tab=billing');
   }
 
-  // Dynamically imported — see ReportContainer.tsx's handlePdfExport for why: this route
-  // only pulls in jsPDF at the moment Export is actually clicked, not on every page load.
   async function handleExport() {
     const collected = [...sheetsRef.current.entries()]
       .sort(([a], [b]) => (REPORT_ORDER.get(a) ?? Infinity) - (REPORT_ORDER.get(b) ?? Infinity))
       .flatMap(([reportTitle, sheets]) =>
-        // A report with a single sheet reads better under its own name; one with several
-        // needs both, or the PDF would show the same heading two or three times running.
         sheets.map((sheet) => ({
           ...sheet,
           name: sheets.length > 1 ? `${reportTitle} — ${sheet.name}` : reportTitle,
@@ -91,41 +107,168 @@ export default function OverallReportPage() {
     }
   }
 
+  function scrollToSection(id: string) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  const visibleSections = useMemo(
+    () => SECTIONS.filter((s) => activeDomain === 'all' || s.domain === activeDomain),
+    [activeDomain]
+  );
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="Overall Report"
-        description="Every report combined into one document."
+        title="Overall Financial Report"
+        description="A consolidated executive report spanning cash flow, portfolio allocation, net worth, and financial goals."
         action={
           canExport ? (
             <Button onClick={handleExport} disabled={isExporting} className="min-h-[44px]">
-              <Download className="size-4" />
+              <Download className="size-4 mr-2" />
               {isExporting ? 'Exporting...' : 'Download PDF'}
             </Button>
           ) : (
-            // Without this the combined export would be a way to get all 14 reports out
-            // on the free tier while each individual report's export stays gated.
             <ProLockedButton label="Download PDF" onUpgradeClick={goToUpgrade} />
           )
         }
       />
 
+      {/* Domain Navigation & Jump Pills */}
+      <div className="bg-card/70 border border-border/70 rounded-2xl p-4 shadow-xs backdrop-blur-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveDomain('all')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-colors',
+                activeDomain === 'all'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              <Layers className="size-3.5" />
+              All Reports
+              <span className="opacity-70 text-[10px] ml-0.5">(14)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveDomain('cashflow')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-colors',
+                activeDomain === 'cashflow'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              <TrendingUp className="size-3.5" />
+              Cash Flow & Spending
+              <span className="opacity-70 text-[10px] ml-0.5">(6)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveDomain('wealth')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-colors',
+                activeDomain === 'wealth'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              <PieChart className="size-3.5" />
+              Portfolio & Wealth
+              <span className="opacity-70 text-[10px] ml-0.5">(5)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveDomain('goals')}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-colors',
+                activeDomain === 'goals'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              <Target className="size-3.5" />
+              Commitments & Goals
+              <span className="opacity-70 text-[10px] ml-0.5">(3)</span>
+            </button>
+          </div>
+
+          <div className="text-[11px] text-muted-foreground font-medium hidden sm:block">
+            Quick jump to section
+          </div>
+        </div>
+
+        {/* Section Jump Anchors */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+          {visibleSections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => scrollToSection(sec.id)}
+              className="text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-accent border border-border/40 rounded-lg px-2.5 py-1 whitespace-nowrap text-[11px] transition-colors"
+            >
+              {sec.title}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ReportEmbedContext.Provider value={registry}>
-        <div className="bg-background space-y-10 p-1">
-          <MonthlySummaryReport />
-          <BudgetVsActualReport />
-          <CategoryBreakdownReport />
-          <SpendingTrendReport />
-          <AccountFlowReport />
-          <YearInReviewReport />
-          <PortfolioSummaryReport />
-          <AssetAllocationReport />
-          <DividendIncomeReport />
-          <BestWorstPerformersReport />
-          <NetWorthReport />
-          <CashbookNetPositionReport />
-          <AssetMaturityCalendarReport />
-          <GoalProgressReport />
+        <div className="space-y-10">
+          {/* Group 1: Cash Flow & Spending */}
+          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'cashflow' && 'hidden')}>
+            <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+              <TrendingUp className="text-primary size-4.5" />
+              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+                Cash Flow, Income & Spending
+              </h2>
+            </div>
+            <div className="space-y-6">
+              <MonthlySummaryReport />
+              <BudgetVsActualReport />
+              <CategoryBreakdownReport />
+              <SpendingTrendReport />
+              <AccountFlowReport />
+              <YearInReviewReport />
+            </div>
+          </div>
+
+          {/* Group 2: Portfolio & Wealth */}
+          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'wealth' && 'hidden')}>
+            <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+              <PieChart className="text-primary size-4.5" />
+              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+                Portfolio, Allocation & Wealth
+              </h2>
+            </div>
+            <div className="space-y-6">
+              <NetWorthReport />
+              <PortfolioSummaryReport />
+              <AssetAllocationReport />
+              <DividendIncomeReport />
+              <BestWorstPerformersReport />
+            </div>
+          </div>
+
+          {/* Group 3: Commitments & Goals */}
+          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'goals' && 'hidden')}>
+            <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+              <Target className="text-primary size-4.5" />
+              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+                Commitments, Liquidity & Goals
+              </h2>
+            </div>
+            <div className="space-y-6">
+              <GoalProgressReport />
+              <CashbookNetPositionReport />
+              <AssetMaturityCalendarReport />
+            </div>
+          </div>
         </div>
       </ReportEmbedContext.Provider>
     </div>

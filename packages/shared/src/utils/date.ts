@@ -56,3 +56,24 @@ export function monthDateRange(month: string): { from: string; to: string } {
   const to = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
   return { from, to };
 }
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Formats an ISO date string (YYYY-MM-DD or full timestamp) as `Jan 8, 2026`.
+ * Uses regex parsing for YYYY-MM-DD to avoid timezone offset shifts.
+ */
+export function formatDisplayDate(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const year = match[1];
+    const month = MONTH_NAMES[parseInt(match[2]!, 10) - 1];
+    const day = parseInt(match[3]!, 10);
+    return `${month} ${day}, ${year}`;
+  }
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+

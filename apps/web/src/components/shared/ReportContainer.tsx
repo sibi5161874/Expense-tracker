@@ -96,13 +96,29 @@ export function ReportContainer({ title, description, excelSheets, chartRef, chi
   }
 
   if (embed) {
+    const slug = slugify(title);
     return (
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-          {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
+      <section
+        id={slug}
+        className="scroll-mt-24 rounded-2xl border border-border/70 bg-card/70 backdrop-blur-xs p-5 sm:p-6 shadow-xs transition-all hover:border-border"
+      >
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="size-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+              {description && <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">{description}</p>}
+            </div>
+          </div>
+          <a
+            href={`#${slug}`}
+            className="text-muted-foreground hover:text-foreground text-xs font-mono transition-colors opacity-40 hover:opacity-100"
+            title="Link to section"
+          >
+            #{slug}
+          </a>
         </div>
-        <div className="space-y-6">{children}</div>
+        <div className="space-y-5">{children}</div>
       </section>
     );
   }
