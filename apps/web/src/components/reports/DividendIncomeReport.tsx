@@ -66,23 +66,27 @@ export function DividendIncomeReport() {
       ]}
       chartRef={chartRef}
     >
-      <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold">Dividend Income Over Time</h2>
-        {byMonth.length > 0 ? (
-          <CashFlowChart data={byMonth} />
-        ) : (
-          <p className="text-muted-foreground py-8 text-center text-sm">No dividends recorded yet.</p>
-        )}
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+          <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dividend Income Over Time</h3>
+          {byMonth.length > 0 ? (
+            <CashFlowChart data={byMonth} />
+          ) : (
+            <p className="text-muted-foreground py-8 text-center text-sm">No dividends recorded yet.</p>
+          )}
+        </div>
 
-      <DataTable
-        data={byHolding}
-        columns={columns}
-        getRowId={(h) => h.symbol}
-        searchPlaceholder="Search holding…"
-        searchableText={(h) => h.symbol}
-        emptyMessage="No dividends recorded yet."
-      />
+        <div className="space-y-3">
+          <DataTable
+            data={byHolding}
+            columns={columns}
+            getRowId={(h) => h.symbol}
+            searchPlaceholder="Search holding…"
+            searchableText={(h) => h.symbol}
+            emptyMessage="No dividends recorded yet."
+          />
+        </div>
+      </div>
     </ReportContainer>
   );
 }

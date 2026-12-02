@@ -30,8 +30,7 @@ export function StickyHeader({
     <div
       className={cn(
         'mb-5 w-full',
-        sticky && 'sticky top-0 z-20 -mx-4 px-4 pt-1 pb-3 backdrop-blur-md md:static md:mx-0 md:px-0 md:pt-0 md:backdrop-blur-none',
-        'border-b border-border/40 md:border-b-0',
+        sticky && 'glass-surface sticky top-0 z-20 -mx-4 px-4 pt-1 pb-3 md:static md:mx-0 md:px-0 md:pt-0 md:bg-transparent md:border-none md:shadow-none md:backdrop-blur-none',
         className
       )}
     >

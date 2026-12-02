@@ -62,7 +62,7 @@ export function CashbookCalendarView() {
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="bg-card border-border/60 w-full shrink-0 rounded-2xl border p-4 shadow-sm lg:w-72">
+      <div className="bg-card border-border/60 w-full shrink-0 rounded-2xl border p-4 lg:w-72">
         <div className="mb-3 flex items-center justify-between">
           <button
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
@@ -127,7 +127,7 @@ export function CashbookCalendarView() {
       </div>
 
       {!isLoading && !error && (
-        <div className="bg-card border-border/60 flex-1 rounded-2xl border p-5 shadow-sm">
+        <div className="bg-card border-border/60 flex-1 rounded-2xl border p-5">
           <h3 className="text-sm font-semibold">{monthLabel(month)} summary</h3>
           <p className="text-muted-foreground text-xs">
             {summary.count} entr{summary.count === 1 ? 'y' : 'ies'} this month

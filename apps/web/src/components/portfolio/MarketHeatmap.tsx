@@ -555,23 +555,24 @@ function BrandSvg({ symbol, size }: { symbol: string; size: number }) {
 
 function StockLogo({ symbol, size = 26 }: { symbol: string; size?: number }) {
   const [hasError, setHasError] = useState(false);
-  const domain = STOCK_DOMAINS[symbol];
-  const brandBadge = BRAND_INITIALS[symbol] || symbol.slice(0, 3);
+  const cleanSymbol = symbol.replace(/\.(NS|BO)$/i, '').toUpperCase();
+  const domain = STOCK_DOMAINS[cleanSymbol];
+  const brandBadge = BRAND_INITIALS[cleanSymbol] || cleanSymbol.slice(0, 3);
 
   // Check built-in SVG first for perfect rendering
-  const svg = BrandSvg({ symbol, size });
+  const svg = BrandSvg({ symbol: cleanSymbol, size });
   if (svg) return svg;
 
   if (domain && !hasError) {
     return (
       <div
-        className="relative flex items-center justify-center rounded-full bg-white/95 p-0.5 shadow-sm border border-white/20 overflow-hidden shrink-0"
+        className="relative flex items-center justify-center rounded-full bg-white p-1 border border-black/10 overflow-hidden shrink-0"
         style={{ width: size, height: size }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
-          alt={symbol}
+          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
+          alt={cleanSymbol}
           className="size-full rounded-full object-contain"
           onError={() => setHasError(true)}
           loading="lazy"
@@ -583,10 +584,10 @@ function StockLogo({ symbol, size = 26 }: { symbol: string; size?: number }) {
 
   return (
     <div
-      className="flex items-center justify-center rounded-full bg-black/45 border border-white/25 shadow-inner shrink-0"
+      className="flex items-center justify-center rounded-full bg-black/45 border border-white/25 shrink-0"
       style={{ width: size, height: size }}
     >
-      <span className="text-[9px] font-semibold text-white/90 leading-none">{brandBadge}</span>
+      <span className="text-[9px] font-semibold text-white/95 leading-none">{brandBadge}</span>
     </div>
   );
 }
@@ -1354,6 +1355,8 @@ export function MarketHeatmap({
           const isHero = w >= 90 && h >= 80;
           const isMedium = w >= 56 && h >= 48;
           const isCompact = w >= 38 && h >= 28;
+          const cleanSymbol = stock.symbol.replace(/\.(NS|BO)$/i, '');
+          const displayLabel = stock.name || cleanSymbol;
 
           return (
             <div
@@ -1377,48 +1380,48 @@ export function MarketHeatmap({
                 }
               }}
             >
-              {/* Hero / Large Tile (TradingView Standard: Clean Brand Image/Logo + Symbol + Change) */}
+              {/* Hero / Large Tile (TradingView Standard: Logo + Company Name + Change %) */}
               {isHero ? (
-                <div className="flex h-full w-full flex-col items-center justify-center text-center p-1">
-                  {/* Stock Brand Logo / Image */}
+                <div className="flex h-full w-full flex-col items-center justify-center text-center px-1.5 py-1">
+                  {/* Stock Brand Logo */}
                   <div className="mb-1.5">
-                    <StockLogo symbol={stock.symbol} size={34} />
+                    <StockLogo symbol={stock.symbol} size={w >= 140 && h >= 120 ? 38 : 30} />
                   </div>
 
-                  {/* Stock Symbol */}
-                  <span className="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">
-                    {stock.symbol}
+                  {/* Company Name */}
+                  <span className="max-w-full truncate text-xs sm:text-[13px] font-semibold tracking-tight text-white leading-tight">
+                    {displayLabel}
                   </span>
 
-                  {/* Percentage Change (Clean, crisp, no clutter) */}
-                  <span className="mt-1 font-mono text-xs sm:text-sm font-medium text-white/95 leading-tight">
+                  {/* Percentage Change */}
+                  <span className="mt-1 font-mono text-xs sm:text-[13px] font-medium text-white/95 tabular-nums leading-tight">
                     {stock.change > 0 ? '+' : ''}
                     {stock.change.toFixed(2)}%
                   </span>
                 </div>
               ) : isMedium ? (
                 /* Medium Tile */
-                <div className="flex h-full w-full flex-col items-center justify-center text-center p-0.5">
+                <div className="flex h-full w-full flex-col items-center justify-center text-center px-1 py-0.5">
                   {h >= 54 && (
                     <div className="mb-1">
                       <StockLogo symbol={stock.symbol} size={20} />
                     </div>
                   )}
-                  <span className="text-xs font-semibold tracking-tight text-white leading-tight">
-                    {stock.symbol}
+                  <span className="max-w-full truncate text-[11px] font-semibold tracking-tight text-white leading-tight">
+                    {displayLabel}
                   </span>
-                  <span className="font-mono text-[11px] font-medium text-white/95 leading-tight mt-0.5">
+                  <span className="font-mono text-[11px] font-medium text-white/95 tabular-nums leading-tight mt-0.5">
                     {stock.change > 0 ? '+' : ''}
                     {stock.change.toFixed(2)}%
                   </span>
                 </div>
               ) : isCompact ? (
                 /* Compact Tile */
-                <div className="flex h-full w-full flex-col items-center justify-center text-center">
-                  <span className="text-[10px] font-medium tracking-tight text-white leading-tight">
-                    {stock.symbol}
+                <div className="flex h-full w-full flex-col items-center justify-center text-center px-0.5">
+                  <span className="max-w-full truncate text-[10px] font-medium tracking-tight text-white leading-tight">
+                    {cleanSymbol}
                   </span>
-                  <span className="font-mono text-[9px] font-normal text-white/90 leading-none mt-0.5">
+                  <span className="font-mono text-[9px] font-normal text-white/90 tabular-nums leading-none mt-0.5">
                     {stock.change > 0 ? '+' : ''}
                     {stock.change.toFixed(1)}%
                   </span>
@@ -1427,7 +1430,7 @@ export function MarketHeatmap({
                 /* Micro Tile */
                 <div className="flex h-full w-full items-center justify-center text-center overflow-hidden">
                   <span className="text-[8px] font-normal text-white/90 leading-none truncate">
-                    {stock.symbol}
+                    {cleanSymbol}
                   </span>
                 </div>
               )}
@@ -1519,25 +1522,25 @@ export function MarketHeatmap({
       </div>
 
       {/* TradingView Bottom Color Scale Legend & Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-800/90 px-4 py-2 bg-[#131722] text-[11px] text-zinc-400">
-        <div className="flex items-center gap-3">
-          <span className="font-medium text-zinc-300">Performance</span>
-          <div className="flex items-center gap-1 font-mono text-[10px]">
-            <span className="text-zinc-400">-3%</span>
-            <div className="flex items-center gap-0.5">
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#c51f26' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#a82329' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#4a181d' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#181b22' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#154228' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#168a48' }} />
-              <span className="size-3.5 rounded-[2px]" style={{ backgroundColor: '#00b050' }} />
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-800/90 px-4 py-2.5 bg-[#090b10] text-[11px] text-zinc-400">
+        <div className="grid grid-cols-7 gap-0.5 w-64 sm:w-72 text-center font-mono text-[10px] tabular-nums">
+          {[
+            { label: '-3%', color: '#c51f26' },
+            { label: '-2%', color: '#a82329' },
+            { label: '-1%', color: '#4a181d' },
+            { label: '0%', color: '#181b22' },
+            { label: '+1%', color: '#154228' },
+            { label: '+2%', color: '#168a48' },
+            { label: '+3%', color: '#00b050' },
+          ].map((stop) => (
+            <div key={stop.label} className="flex flex-col items-center gap-1">
+              <span className="text-zinc-300 leading-none">{stop.label}</span>
+              <span className="h-1.5 w-full" style={{ backgroundColor: stop.color }} />
             </div>
-            <span className="text-zinc-400">+3%</span>
-          </div>
+          ))}
         </div>
 
-        <div className="flex items-center gap-4 text-zinc-400 font-mono text-xs">
+        <div className="flex items-center gap-4 text-zinc-400 font-mono text-xs tabular-nums">
           <span>{processedData.length} Stocks</span>
           <span>•</span>
           <span className="text-emerald-400 font-medium">

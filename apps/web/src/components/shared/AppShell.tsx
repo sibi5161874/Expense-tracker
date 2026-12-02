@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/shared/MobileNav";
 import { MobileHeader } from "@/components/shared/MobileHeader";
 import { PageTransition } from "@/components/shared/PageTransition";
 import { AiChatWidget } from "@/components/shared/AiChatWidget";
+import { CommandPalette } from "@/components/shared/CommandPalette";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
         <MobileNav />
       </div>
+      <CommandPalette />
       <AiChatWidget />
     </div>
   );

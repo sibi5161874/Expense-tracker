@@ -95,12 +95,53 @@ export default function OverallReportPage() {
 
     setIsExporting(true);
     try {
+      // Capture charts for key reports that have rendered SVG charts in the DOM
+      const chartAttachments: Array<{
+        sectionTitle: string;
+        dataUrl: string;
+        width: number;
+        height: number;
+      }> = [];
+
+      try {
+        const { rasterizeSvgToPng, pickChartSvg } = await import('@/lib/exportChartReportToPdf');
+        const chartSections = [
+          { title: 'Monthly Summary', selector: '#monthly-summary' },
+          { title: 'Budget vs Actual', selector: '#budget-vs-actual' },
+          { title: 'Category Breakdown', selector: '#category-breakdown' },
+          { title: 'Spending Trend', selector: '#spending-trend' },
+          { title: 'Account-wise Flow', selector: '#account-wise-flow' },
+          { title: 'Asset Allocation', selector: '#asset-allocation' },
+          { title: 'Portfolio Summary', selector: '#portfolio-summary' },
+        ];
+
+        for (const item of chartSections) {
+          const container = document.querySelector(item.selector) as HTMLElement | null;
+          if (container) {
+            const svg = pickChartSvg(container);
+            if (svg) {
+              const dataUrl = await rasterizeSvgToPng(svg, '#ffffff');
+              const rect = svg.getBoundingClientRect();
+              chartAttachments.push({
+                sectionTitle: item.title,
+                dataUrl,
+                width: rect.width || 400,
+                height: rect.height || 200,
+              });
+            }
+          }
+        }
+      } catch {
+        // Continue even if chart rasterization fails
+      }
+
       const { exportReportToPdf } = await import('@/lib/exportToPdf');
       exportReportToPdf(
-        'Overall Report',
-        'Every report combined into one document.',
+        'Overall Financial Statement',
+        'Consolidated executive financial statement across cash flow, investments, and net worth.',
         collected,
-        'overall-report'
+        'overall-financial-report',
+        chartAttachments
       );
     } finally {
       setIsExporting(false);
@@ -219,16 +260,16 @@ export default function OverallReportPage() {
       </div>
 
       <ReportEmbedContext.Provider value={registry}>
-        <div className="space-y-10">
+        <div className="space-y-8">
           {/* Group 1: Cash Flow & Spending */}
-          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'cashflow' && 'hidden')}>
+          <div className={cn('space-y-4', activeDomain !== 'all' && activeDomain !== 'cashflow' && 'hidden')}>
             <div className="flex items-center gap-2 border-b border-border/60 pb-2">
-              <TrendingUp className="text-primary size-4.5" />
-              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+              <TrendingUp className="text-primary size-4" />
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Cash Flow, Income & Spending
               </h2>
             </div>
-            <div className="space-y-6">
+            <div className="space-y-4">
               <MonthlySummaryReport />
               <BudgetVsActualReport />
               <CategoryBreakdownReport />
@@ -239,14 +280,14 @@ export default function OverallReportPage() {
           </div>
 
           {/* Group 2: Portfolio & Wealth */}
-          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'wealth' && 'hidden')}>
+          <div className={cn('space-y-4', activeDomain !== 'all' && activeDomain !== 'wealth' && 'hidden')}>
             <div className="flex items-center gap-2 border-b border-border/60 pb-2">
-              <PieChart className="text-primary size-4.5" />
-              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+              <PieChart className="text-primary size-4" />
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Portfolio, Allocation & Wealth
               </h2>
             </div>
-            <div className="space-y-6">
+            <div className="space-y-4">
               <NetWorthReport />
               <PortfolioSummaryReport />
               <AssetAllocationReport />
@@ -256,14 +297,14 @@ export default function OverallReportPage() {
           </div>
 
           {/* Group 3: Commitments & Goals */}
-          <div className={cn('space-y-6', activeDomain !== 'all' && activeDomain !== 'goals' && 'hidden')}>
+          <div className={cn('space-y-4', activeDomain !== 'all' && activeDomain !== 'goals' && 'hidden')}>
             <div className="flex items-center gap-2 border-b border-border/60 pb-2">
-              <Target className="text-primary size-4.5" />
-              <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+              <Target className="text-primary size-4" />
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Commitments, Liquidity & Goals
               </h2>
             </div>
-            <div className="space-y-6">
+            <div className="space-y-4">
               <GoalProgressReport />
               <CashbookNetPositionReport />
               <AssetMaturityCalendarReport />

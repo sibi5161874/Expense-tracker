@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { REPORTS } from '@/lib/reportsRegistry';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { LandingFooter } from '@/components/landing/LandingFooter';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 type FilterCategory = 'all' | 'tax' | 'portfolio' | 'allocation' | 'cashflow';
 
@@ -47,11 +48,7 @@ export default function ReportsOverviewPage() {
 
           {/* Hero Header */}
           <div className="mt-8 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-muted/60 border border-border/80 text-xs font-semibold text-foreground mb-4">
-              <CheckCircle2 className="size-3.5 text-success" />
-              <span>Built for high-net-worth Indian investors and family portfolios</span>
-            </div>
-            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground leading-tight">
+            <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground leading-tight">
               {REPORTS.length} reports. One dashboard.
             </h1>
             <p className="mt-4 text-base sm:text-lg text-muted-foreground leading-relaxed">
@@ -59,9 +56,9 @@ export default function ReportsOverviewPage() {
             </p>
           </div>
 
-          {/* Featured Report: Capital Gains Tax Schedule — the one not already shown in the hero */}
+          {/* Featured Report: Capital Gains Tax Schedule */}
           <div className="mt-12 max-w-xl">
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-sm">
+            <div className="bg-card border border-border/80 rounded-2xl p-6">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-warning-subtle text-warning">
@@ -116,31 +113,21 @@ export default function ReportsOverviewPage() {
 
           {/* Filter Bar */}
           <div className="mt-16 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
-            <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-xl overflow-x-auto max-w-full">
-              {(
-                [
-                  { id: 'all', label: `All Reports (${REPORTS.length})` },
-                  { id: 'tax', label: 'Tax & CA-Ready' },
-                  { id: 'portfolio', label: 'Portfolio & XIRR' },
-                  { id: 'allocation', label: 'Asset Allocation' },
-                  { id: 'cashflow', label: 'Cash Flow & Runway' },
-                ] as const
-              ).map(({ id, label }) => (
-                <button
-                  key={id}
-                  onClick={() => setFilter(id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    filter === id
-                      ? 'bg-card text-foreground font-semibold shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ToggleGroup
+              value={filter}
+              onValueChange={(v) => setFilter(v as FilterCategory)}
+              size="sm"
+              aria-label="Filter reports by category"
+              className="max-w-full overflow-x-auto"
+            >
+              <ToggleGroupItem value="all">All Reports ({REPORTS.length})</ToggleGroupItem>
+              <ToggleGroupItem value="tax">Tax &amp; CA-Ready</ToggleGroupItem>
+              <ToggleGroupItem value="portfolio">Portfolio &amp; XIRR</ToggleGroupItem>
+              <ToggleGroupItem value="allocation">Asset Allocation</ToggleGroupItem>
+              <ToggleGroupItem value="cashflow">Cash Flow &amp; Runway</ToggleGroupItem>
+            </ToggleGroup>
 
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground tabular-nums">
               Showing {filteredReports.length} of {REPORTS.length} available reports
             </div>
           </div>
@@ -150,7 +137,7 @@ export default function ReportsOverviewPage() {
             {filteredReports.map((report) => (
               <div
                 key={report.slug}
-                className="bg-card border border-border/70 hover:border-border rounded-xl p-5 shadow-xs flex flex-col justify-between transition-colors"
+                className="bg-card border border-border/70 hover:border-border rounded-2xl p-5 flex flex-col justify-between transition-colors"
               >
                 <div>
                   <span className="text-[11px] font-medium text-muted-foreground">{report.category}</span>

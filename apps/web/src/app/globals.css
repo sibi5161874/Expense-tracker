@@ -160,6 +160,14 @@
   --glass-border: color-mix(in oklch, var(--color-black) 8%, transparent);
   --shadow-glass: var(--glass-edge), 0 24px 48px -28px color-mix(in oklch, var(--color-black) 35%, transparent);
 
+  /* Motion curves (emil-design-eng + Avara UI) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Recessed well for segmented tracks & table toolbars */
+  --tbl-well: color-mix(in oklch, var(--primary) 4%, color-mix(in oklch, var(--foreground) 5%, var(--card)));
+
   /* Sidebar deliberately shares the page's own background/foreground/border tokens rather
      than a separate dark palette — UI_SPEC.md §1 explicitly bans "a sidebar background color
      that's visually a separate panel from the content area." Dark mode's sidebar tokens
@@ -325,6 +333,95 @@
   @media (prefers-reduced-motion: reduce) {
     .animate-shimmer::after {
       animation: none;
+    }
+  }
+
+  /* Avara-inspired button hover sweep & shimmer keyframes (GPU transform-only) */
+  @keyframes avara-shine-sweep {
+    0% {
+      transform: translateX(-140%) skewX(-18deg);
+    }
+    100% {
+      transform: translateX(260%) skewX(-18deg);
+    }
+  }
+
+  @keyframes avara-shimmer-beam {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(220%);
+    }
+  }
+
+  .btn-shine-sweep::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklch, var(--color-white) 28%, transparent) 50%,
+      transparent 100%
+    );
+    transform: translateX(-140%) skewX(-18deg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-shine-sweep:hover::after {
+      animation: avara-shine-sweep 650ms var(--ease-out) forwards;
+    }
+  }
+
+  .btn-shimmer-beam::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklch, var(--color-white) 22%, transparent) 50%,
+      transparent 100%
+    );
+    animation: avara-shimmer-beam 2.8s var(--ease-in-out) infinite;
+  }
+
+  /* Subtle lit edge on solid interactive action buttons (Avara SOLID_SHADOW) */
+  .btn-lit-edge {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-white) 20%, transparent),
+      inset 0 -1px 0 color-mix(in oklch, var(--color-black) 10%, transparent);
+  }
+
+  .dark .btn-lit-edge {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-white) 14%, transparent),
+      inset 0 -1px 0 color-mix(in oklch, var(--color-black) 20%, transparent);
+  }
+
+  /* Pointer-fine hover elevation only on non-touch devices */
+  @media (hover: hover) and (pointer: fine) {
+    .hover-lift-2px {
+      transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+    .hover-lift-2px:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn-shine-sweep::after,
+    .btn-shimmer-beam::after {
+      animation: none;
+      display: none;
+    }
+    .hover-lift-2px:hover {
+      transform: none;
     }
   }
 }

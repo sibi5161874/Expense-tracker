@@ -53,15 +53,28 @@ export function ExpenseBreakdownChart({
 
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <div className="relative w-full sm:max-w-[200px]">
+      <div className="relative w-full sm:max-w-[210px] shrink-0">
         <ChartContainer
           config={config}
-          height={200}
+          height={210}
           chart={
             <PieChart>
-              <Pie data={slices} dataKey="value" nameKey="name" innerRadius={55} outerRadius={80} paddingAngle={2}>
+              <Pie
+                data={slices}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={58}
+                outerRadius={84}
+                paddingAngle={3}
+                cornerRadius={4}
+              >
                 {slices.map((entry, i) => (
-                  <Cell key={entry.name} fill={COLORS[i % COLORS.length]} stroke="none" />
+                  <Cell
+                    key={entry.name}
+                    fill={COLORS[i % COLORS.length]}
+                    stroke="var(--card)"
+                    strokeWidth={2}
+                  />
                 ))}
               </Pie>
               <ChartTooltip content={<ChartTooltipContent formatter={resolveFormatter} hideLabel />} />
@@ -70,33 +83,37 @@ export function ExpenseBreakdownChart({
         />
         {/* Center total — the hero figure a donut earns once it has a real sum to show. */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-muted-foreground text-[11px] font-medium">Total</span>
+          <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">Total</span>
           {compact ? (
             <span className="pointer-events-auto">
-              <AmountText value={total} compact colorBySign={false} className="text-lg font-semibold" />
+              <AmountText value={total} compact colorBySign={false} className="text-base sm:text-lg font-bold" />
             </span>
           ) : (
-            <span className="text-foreground text-lg font-semibold tabular-nums">{resolveFormatter(total)}</span>
+            <span className="text-foreground text-base sm:text-lg font-bold tabular-nums">{resolveFormatter(total)}</span>
           )}
         </div>
       </div>
       <ul className="w-full space-y-2">
-        {slices.map((entry, i) => (
-          <li key={entry.name} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ background: COLORS[i % COLORS.length] }}
-              />
-              <span className="truncate">{entry.name}</span>
-            </span>
-            {compact ? (
-              <AmountText value={entry.value} compact colorBySign={false} className="font-medium" />
-            ) : (
-              <span className="tabular-nums font-medium">{resolveFormatter(entry.value)}</span>
-            )}
-          </li>
-        ))}
+        {slices.map((entry, i) => {
+          const pct = total > 0 ? ((entry.value / total) * 100).toFixed(0) : '0';
+          return (
+            <li key={entry.name} className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ background: COLORS[i % COLORS.length] }}
+                />
+                <span className="truncate font-medium">{entry.name}</span>
+                <span className="text-muted-foreground text-[11px] font-mono">({pct}%)</span>
+              </span>
+              {compact ? (
+                <AmountText value={entry.value} compact colorBySign={false} className="font-semibold text-xs sm:text-sm" />
+              ) : (
+                <span className="tabular-nums font-semibold text-xs sm:text-sm">{resolveFormatter(entry.value)}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

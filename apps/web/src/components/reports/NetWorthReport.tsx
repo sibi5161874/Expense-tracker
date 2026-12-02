@@ -132,35 +132,39 @@ export function NetWorthReport() {
         </div>
       )}
 
-      <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-        <p className="text-muted-foreground text-sm">Net Worth</p>
-        <p className={`text-3xl font-semibold tabular-nums ${breakdown.netWorth >= 0 ? 'text-success' : 'text-destructive'}`}>
+      <div className="bg-card border-border/60 rounded-2xl border p-4 sm:p-5 shadow-2xs">
+        <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">Total Net Worth</p>
+        <p className={`text-2xl sm:text-3xl font-bold tabular-nums mt-1 ${breakdown.netWorth >= 0 ? 'text-success' : 'text-destructive'}`}>
           {formatINR(breakdown.netWorth)}
         </p>
       </div>
 
-      <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold">Breakdown</h2>
-        <ChartContainer
-          config={NET_WORTH_BREAKDOWN_CONFIG}
-          height={340}
-          chart={
-            <BarChart data={chartData} layout="vertical" margin={{ left: 16 }}>
-              <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-              <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-              <YAxis type="category" dataKey="label" width={100} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-              <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={formatINR} />} />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={24}>
-                {chartData.map((d) => (
-                  <Cell key={d.label} fill={d.value >= 0 ? 'var(--success)' : 'var(--destructive)'} />
-                ))}
-              </Bar>
-            </BarChart>
-          }
-        />
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+          <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Asset Breakdown</h3>
+          <ChartContainer
+            config={NET_WORTH_BREAKDOWN_CONFIG}
+            height={280}
+            chart={
+              <BarChart data={chartData} layout="vertical" margin={{ left: 16 }}>
+                <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
+                <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                <YAxis type="category" dataKey="label" width={90} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={formatINR} />} />
+                <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={18}>
+                  {chartData.map((d) => (
+                    <Cell key={d.label} fill={d.value >= 0 ? 'var(--success)' : 'var(--destructive)'} />
+                  ))}
+                </Bar>
+              </BarChart>
+            }
+          />
+        </div>
 
-      <DataTable data={tableRows} columns={columns} getRowId={(r) => r.label} />
+        <div className="space-y-3">
+          <DataTable data={tableRows} columns={columns} getRowId={(r) => r.label} />
+        </div>
+      </div>
 
       <NetWorthSnapshotHistory currentBreakdown={breakdown} />
     </ReportContainer>

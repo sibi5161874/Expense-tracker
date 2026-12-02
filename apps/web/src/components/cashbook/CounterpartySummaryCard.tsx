@@ -4,14 +4,12 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
-const AVATAR_GRADIENTS = [
-  'from-blue-600 to-indigo-600 text-white',
-  'from-emerald-600 to-teal-600 text-white',
-  'from-violet-600 to-purple-600 text-white',
-  'from-amber-600 to-orange-600 text-white',
-  'from-rose-600 to-pink-600 text-white',
-  'from-cyan-600 to-blue-600 text-white',
-  'from-fuchsia-600 to-rose-600 text-white',
+const AVATAR_TONES = [
+  'bg-primary/15 text-primary',
+  'bg-info-subtle text-info',
+  'bg-success-subtle text-success',
+  'bg-warning-subtle text-warning',
+  'bg-muted text-foreground',
 ];
 
 function getInitials(name: string): string {
@@ -22,13 +20,13 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-function getAvatarGradient(name: string): string {
+function getAvatarTone(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const index = Math.abs(hash) % AVATAR_GRADIENTS.length;
-  return AVATAR_GRADIENTS[index] ?? AVATAR_GRADIENTS[0]!;
+  const index = Math.abs(hash) % AVATAR_TONES.length;
+  return AVATAR_TONES[index] ?? AVATAR_TONES[0]!;
 }
 
 interface CounterpartySummaryCardProps {
@@ -63,13 +61,13 @@ export function CounterpartySummaryCard({
         : `Settled with ${counterparty}`;
 
   const initials = getInitials(counterparty);
-  const gradient = getAvatarGradient(counterparty);
+  const avatarTone = getAvatarTone(counterparty);
   const avatarUrl = `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(counterparty)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
 
   return (
     <div
       className={cn(
-        'group bg-card relative flex min-w-[280px] max-w-[340px] min-h-[148px] shrink-0 snap-start flex-col justify-between rounded-2xl border p-4 shadow-sm transition-colors',
+        'group bg-card relative flex min-w-[280px] max-w-[340px] min-h-[148px] shrink-0 snap-start flex-col justify-between rounded-2xl border p-4 transition-colors',
         hasOverdue ? 'border-destructive/40 bg-destructive-subtle' : 'border-border/60 hover:border-border'
       )}
     >
@@ -78,7 +76,7 @@ export function CounterpartySummaryCard({
           <div className="flex items-center gap-3">
             <div
               className={cn(
-                'relative flex size-10 items-center justify-center overflow-hidden rounded-full text-xs font-bold tracking-wider shadow-inner ring-2 ring-white/10 bg-muted shrink-0'
+                'relative flex size-10 items-center justify-center overflow-hidden rounded-full text-xs font-bold tracking-wider ring-1 ring-border/50 bg-muted shrink-0'
               )}
             >
               {!imageFailed ? (
@@ -91,8 +89,8 @@ export function CounterpartySummaryCard({
               ) : (
                 <div
                   className={cn(
-                    'flex size-full items-center justify-center bg-gradient-to-tr',
-                    gradient
+                    'flex size-full items-center justify-center font-semibold',
+                    avatarTone
                   )}
                 >
                   {initials}

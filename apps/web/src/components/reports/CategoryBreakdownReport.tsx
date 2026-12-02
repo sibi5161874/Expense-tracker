@@ -51,19 +51,23 @@ export function CategoryBreakdownReport() {
       ]}
       chartRef={chartRef}
     >
-      <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold">Expenses by Category</h2>
-        <ExpenseBreakdownChart data={categoryBreakdown} compact />
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+          <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Expenses by Category</h3>
+          <ExpenseBreakdownChart data={categoryBreakdown} compact />
+        </div>
 
-      <DataTable
-        data={categoryBreakdown}
-        columns={columns}
-        getRowId={(c) => c.name}
-        searchPlaceholder="Search category…"
-        searchableText={(c) => c.name}
-        emptyMessage="No expenses recorded this month."
-      />
+        <div className="space-y-3">
+          <DataTable
+            data={categoryBreakdown}
+            columns={columns}
+            getRowId={(c) => c.name}
+            searchPlaceholder="Search category…"
+            searchableText={(c) => c.name}
+            emptyMessage="No expenses recorded this month."
+          />
+        </div>
+      </div>
     </ReportContainer>
   );
 }

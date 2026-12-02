@@ -13,7 +13,6 @@ import {
   Target,
   Users,
   Landmark,
-  LogOut,
   Wallet,
   Settings,
   FileBarChart,
@@ -49,9 +48,10 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvatarUrl } from "@/hooks/useAvatarUrl";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AccountMenu } from "@/components/shared/AccountMenu";
+import { CommandPaletteTrigger } from "@/components/shared/CommandPalette";
+import { useHoverPill } from "@/lib/animate";
 import { cn } from "@/lib/utils";
 import { REPORTS, type ReportMeta } from "@/lib/reportsRegistry";
 import { isReportEnabled } from "@repo/shared/logic";
@@ -60,11 +60,7 @@ import type { TranslationKey } from "@repo/shared/i18n";
 
 interface NavLeaf {
   href: string;
-  /** English fallback, and the only label for dynamic report entries (never translated — see
-   * `labelKey`). */
   label: string;
-  /** When set, resolved via `t()` instead of `label` — every entry in this file's own static
-   * taxonomy has one; only the report registry's dynamic titles fall back to `label`. */
   labelKey?: TranslationKey;
   icon?: typeof LayoutDashboard;
 }
@@ -79,12 +75,7 @@ interface NavGroup {
   label: string;
   labelKey?: TranslationKey;
   icon: typeof LayoutDashboard;
-  /** Every child, flat — still needed for "is a route inside this group active" checks even
-   * when `subGroups` below is what actually renders. */
   children: NavLeaf[];
-  /** When set, renders `children` under these labeled sub-headers instead of one flat list —
-   * for a group whose child count makes a flat list hard to scan. Reuses the same category
-   * taxonomy the `/reports` hub page already groups by, rather than inventing a new one. */
   subGroups?: NavSubGroup[];
 }
 
@@ -100,7 +91,10 @@ function isGroup(entry: NavEntry): entry is NavGroup {
   return "children" in entry;
 }
 
-function navLabel(entry: { label: string; labelKey?: TranslationKey }, t: (key: TranslationKey) => string): string {
+function navLabel(
+  entry: { label: string; labelKey?: TranslationKey },
+  t: (key: TranslationKey) => string
+): string {
   return entry.labelKey ? t(entry.labelKey) : entry.label;
 }
 
@@ -195,7 +189,6 @@ const NAV_SECTIONS: NavSection[] = [
 
 const NAV_ENTRIES: NavEntry[] = NAV_SECTIONS.flatMap((s) => s.entries);
 
-/** Matches href+query (e.g. `/assets?tab=gold`) against the current route, not just pathname. */
 function useIsActive() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -220,15 +213,14 @@ export function Sidebar() {
   const isActive = useIsActive();
   const pathname = usePathname();
   const { t } = useTranslation();
+  const { containerProps: pillContainerProps, pillRef } = useHoverPill<HTMLElement>();
 
   const [mounted, setMounted] = useState(false);
-  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [activeFlyout, setActiveFlyout] = useState<ActiveFlyoutState | null>(null);
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Restore collapse preference and mark component mounted for portal
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only hydration
     setMounted(true);
@@ -236,7 +228,6 @@ export function Sidebar() {
     if (stored) setCollapsed(stored === "true");
   }, []);
 
-  // Global keyboard shortcut: Ctrl+B or Cmd+B to toggle sidebar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
@@ -252,7 +243,6 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Close flyout on window scroll or resize (ignoring scrolls within the flyout itself)
   useEffect(() => {
     const handleScroll = (e: Event) => {
       if (e.target instanceof Element && e.target.closest('[data-slot="sidebar-flyout"]')) {
@@ -268,7 +258,6 @@ export function Sidebar() {
     };
   }, []);
 
-  // Auto-open active group
   const [lastPathname, setLastPathname] = useState(pathname);
   if (pathname !== lastPathname) {
     setLastPathname(pathname);
@@ -336,8 +325,6 @@ export function Sidebar() {
     router.push("/login");
   }
 
-  const initials = user?.email?.slice(0, 2).toUpperCase() ?? "??";
-
   function renderChildLink(child: NavLeaf) {
     const active = isActive(child.href);
     const ChildIcon = child.icon;
@@ -345,18 +332,19 @@ export function Sidebar() {
       <Link
         key={child.href}
         href={child.href}
+        data-pill={!active ? "" : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors",
+          "relative z-10 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98]",
           active
-            ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-400 font-semibold"
-            : "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground font-medium"
+            ? "bg-primary/10 text-primary font-semibold dark:bg-primary/15"
+            : "text-sidebar-foreground/70 hover:text-foreground font-medium"
         )}
       >
         {ChildIcon && (
           <ChildIcon
             className={cn(
               "size-3.5 shrink-0",
-              active ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              active ? "text-primary" : "text-muted-foreground"
             )}
           />
         )}
@@ -374,17 +362,17 @@ export function Sidebar() {
         href={child.href}
         onClick={() => setActiveFlyout(null)}
         className={cn(
-          "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors",
+          "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-[background-color,color] duration-150",
           active
-            ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-400 font-semibold"
-            : "text-muted-foreground hover:bg-accent/80 hover:text-foreground font-medium"
+            ? "bg-primary/10 text-primary font-semibold dark:bg-primary/15"
+            : "text-muted-foreground hover:bg-muted/80 hover:text-foreground font-medium"
         )}
       >
         {ChildIcon && (
           <ChildIcon
             className={cn(
               "size-3.5 shrink-0",
-              active ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              active ? "text-primary" : "text-muted-foreground"
             )}
           />
         )}
@@ -397,16 +385,21 @@ export function Sidebar() {
     <>
       <aside
         className={cn(
-          "bg-sidebar text-sidebar-foreground relative hidden shrink-0 flex-col border-r border-sidebar-border transition-all duration-200 ease-in-out md:flex",
+          "bg-sidebar text-sidebar-foreground relative hidden shrink-0 flex-col border-r border-sidebar-border transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:flex",
           collapsed ? "w-[72px]" : "w-64"
         )}
       >
         {/* Header / Brand */}
-        <div className={cn("flex items-center py-4 border-b border-sidebar-border/40", collapsed ? "justify-center px-0 w-full" : "px-5 gap-2")}>
+        <div
+          className={cn(
+            "flex items-center py-4 border-b border-sidebar-border/40",
+            collapsed ? "justify-center px-0 w-full" : "px-5 gap-2"
+          )}
+        >
           <Link
             href="/"
             className={cn(
-              "flex items-center group transition-transform",
+              "flex items-center group transition-transform duration-150",
               collapsed ? "justify-center w-full" : "min-w-0 flex-1 gap-2.5"
             )}
             title={APP_BRANDING.name}
@@ -416,7 +409,7 @@ export function Sidebar() {
               alt={APP_BRANDING.name}
               width={32}
               height={32}
-              className="size-8 shrink-0 rounded-xl transition-transform group-hover:scale-105"
+              className="size-8 shrink-0 rounded-xl transition-transform duration-150 group-hover:scale-105"
             />
             {!collapsed && (
               <span className="flex-1 truncate text-base font-bold tracking-tight text-foreground">
@@ -432,32 +425,47 @@ export function Sidebar() {
                   type="button"
                   onClick={toggleCollapsed}
                   aria-label={t("sidebar.collapseSidebar")}
-                  className="text-sidebar-foreground/60 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/60 shrink-0 rounded-lg p-1.5 transition-colors"
+                  className="text-sidebar-foreground/60 hover:text-foreground hover:bg-muted/80 shrink-0 cursor-pointer rounded-lg p-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.95]"
                 >
                   <PanelLeftClose className="size-4" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="right" sideOffset={8} className="text-xs">
-                {t("sidebar.collapseSidebar")} <span className="opacity-60 text-[10px] ml-1">Ctrl+B</span>
+                {t("sidebar.collapseSidebar")}{" "}
+                <span className="opacity-60 text-[10px] ml-1">Ctrl+B</span>
               </TooltipContent>
             </Tooltip>
           )}
         </div>
 
+        {/* Command Palette Trigger */}
+        <div className={cn("px-3 pt-3", collapsed && "flex justify-center px-0")}>
+          <CommandPaletteTrigger collapsed={collapsed} />
+        </div>
+
         {/* Navigation Sections */}
-        <nav className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-3">
+        <nav
+          {...(!collapsed ? pillContainerProps : {})}
+          className="scrollbar-hide relative flex-1 space-y-4 overflow-y-auto px-3 py-3"
+        >
+          {!collapsed && (
+            <span
+              ref={pillRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-muted/70 opacity-0"
+            />
+          )}
+
           {NAV_SECTIONS.map((section, idx) => (
-            <div key={section.id} className="space-y-1">
-              {/* Section Header or Divider */}
+            <div key={section.id} className="relative z-10 space-y-1">
               {!collapsed ? (
-                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-sidebar-foreground/45">
+                <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
                   {section.label}
                 </div>
               ) : idx > 0 ? (
                 <div className="my-2 mx-1 h-px bg-sidebar-border/60" />
               ) : null}
 
-              {/* Section Items */}
               <div className="space-y-1">
                 {section.entries.map((entry) => {
                   if (!isGroup(entry)) {
@@ -474,10 +482,10 @@ export function Sidebar() {
                                 href={entry.href}
                                 aria-label={label}
                                 className={cn(
-                                  "flex size-10 items-center justify-center rounded-xl transition-all",
+                                  "flex size-10 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]",
                                   active
-                                    ? "bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 font-semibold shadow-xs"
-                                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                                    ? "bg-primary/12 text-primary font-semibold dark:bg-primary/18"
+                                    : "text-sidebar-foreground/70 hover:bg-muted/80 hover:text-foreground"
                                 )}
                               >
                                 <Icon className="size-4.5 shrink-0" />
@@ -495,20 +503,18 @@ export function Sidebar() {
                       <Link
                         key={entry.href}
                         href={entry.href}
+                        data-pill={!active ? "" : undefined}
                         className={cn(
-                          "relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                          "relative z-10 flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98]",
                           active
-                            ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-400 font-semibold shadow-xs"
-                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground font-medium"
+                            ? "bg-primary/10 text-primary font-semibold dark:bg-primary/16"
+                            : "text-sidebar-foreground/75 hover:text-foreground font-medium"
                         )}
                       >
-                        {active && (
-                          <span className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-emerald-500" />
-                        )}
                         <Icon
                           className={cn(
                             "size-4.5 shrink-0",
-                            active ? "text-emerald-600 dark:text-emerald-400" : ""
+                            active ? "text-primary" : "text-muted-foreground"
                           )}
                         />
                         <span className="truncate">{label}</span>
@@ -516,7 +522,6 @@ export function Sidebar() {
                     );
                   }
 
-                  // Group Entry (Assets, Reports, Config, Settings, Help)
                   const GroupIcon = entry.icon;
                   const isOpen = !collapsed && !!openGroups[entry.label];
                   const groupHasActive = entry.children.some((c) => isActive(c.href));
@@ -533,17 +538,17 @@ export function Sidebar() {
                           onClick={() => toggleGroup(entry.label)}
                           aria-label={label}
                           className={cn(
-                            "relative flex size-10 items-center justify-center rounded-xl transition-all",
+                            "relative flex size-10 cursor-pointer items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]",
                             groupHasActive
-                              ? "bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 font-semibold shadow-xs"
+                              ? "bg-primary/12 text-primary font-semibold dark:bg-primary/18"
                               : isFlyoutOpen
-                                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                                ? "bg-muted text-foreground"
+                                : "text-sidebar-foreground/70 hover:bg-muted/80 hover:text-foreground"
                           )}
                         >
                           <GroupIcon className="size-4.5 shrink-0" />
                           {groupHasActive && (
-                            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
+                            <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary ring-2 ring-sidebar" />
                           )}
                         </button>
                       </div>
@@ -554,24 +559,25 @@ export function Sidebar() {
                     <div key={entry.label}>
                       <button
                         type="button"
+                        data-pill=""
                         onClick={() => toggleGroup(entry.label)}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                          "relative z-10 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98]",
                           groupHasActive
-                            ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground font-medium"
+                            ? "text-primary font-semibold"
+                            : "text-sidebar-foreground/75 hover:text-foreground font-medium"
                         )}
                       >
                         <GroupIcon
                           className={cn(
                             "size-4.5 shrink-0",
-                            groupHasActive ? "text-emerald-600 dark:text-emerald-400" : ""
+                            groupHasActive ? "text-primary" : "text-muted-foreground"
                           )}
                         />
                         <span className="flex-1 text-left truncate">{label}</span>
                         <ChevronDown
                           className={cn(
-                            "size-3.5 shrink-0 transition-transform duration-200",
+                            "size-3.5 shrink-0 transition-transform duration-150 ease-[var(--ease-out)]",
                             isOpen && "rotate-180"
                           )}
                         />
@@ -582,7 +588,7 @@ export function Sidebar() {
                           {entry.subGroups
                             ? entry.subGroups.map((sub) => (
                                 <div key={sub.label} className="mb-2 last:mb-0">
-                                  <p className="text-sidebar-foreground/40 px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider">
+                                  <p className="text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs font-medium">
                                     {navLabel(sub, t)}
                                   </p>
                                   {sub.items.map((child) => renderChildLink(child))}
@@ -599,8 +605,13 @@ export function Sidebar() {
           ))}
         </nav>
 
-        {/* Footer Area: Collapse button + User Profile */}
-        <div className={cn("border-sidebar-border/60 border-t py-3 space-y-2", collapsed ? "px-2" : "px-3")}>
+        {/* Footer Area: Collapse button + AccountMenu */}
+        <div
+          className={cn(
+            "border-sidebar-border/60 border-t py-3 space-y-2",
+            collapsed ? "px-2" : "px-3"
+          )}
+        >
           {collapsed && (
             <div className="flex justify-center pb-1">
               <Tooltip delayDuration={50}>
@@ -609,95 +620,53 @@ export function Sidebar() {
                     type="button"
                     onClick={toggleCollapsed}
                     aria-label={t("sidebar.expandSidebar")}
-                    className="flex size-10 items-center justify-center rounded-xl text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+                    className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-sidebar-foreground/60 hover:bg-muted/80 hover:text-foreground transition-[background-color,color,transform] duration-150 active:scale-[0.96]"
                   >
                     <PanelLeftOpen className="size-4" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={12} className="text-xs">
-                  {t("sidebar.expandSidebar")} <span className="opacity-60 text-[10px] ml-1">Ctrl+B</span>
+                  {t("sidebar.expandSidebar")}{" "}
+                  <span className="opacity-60 text-[10px] ml-1">Ctrl+B</span>
                 </TooltipContent>
               </Tooltip>
             </div>
           )}
 
-          <div className={cn("flex items-center gap-3 rounded-xl", collapsed ? "justify-center" : "px-2.5 py-1.5 bg-sidebar-accent/30")}>
-            {collapsed ? (
-              <Tooltip delayDuration={50}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => setShowSignOutConfirm(true)}
-                    className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Avatar className="size-9 border border-sidebar-border">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right" sideOffset={12} className="text-xs">
-                  <p className="font-semibold">{user?.email}</p>
-                  <p className="text-[10px] text-muted-foreground pt-0.5">Click to sign out</p>
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <>
-                <Avatar className="size-8.5 shrink-0 border border-sidebar-border">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">{user?.email}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSignOutConfirm(true)}
-                  aria-label={t("sidebar.signOut")}
-                  title={t("sidebar.signOut")}
-                  className="text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 rounded-lg p-1.5 transition-colors"
-                >
-                  <LogOut className="size-4" />
-                </button>
-              </>
-            )}
-          </div>
+          <AccountMenu
+            email={user?.email}
+            avatarUrl={avatarUrl}
+            collapsed={collapsed}
+            onSignOut={handleSignOut}
+            signOutLabel={t("sidebar.signOut")}
+          />
         </div>
-
-        <ConfirmDialog
-          open={showSignOutConfirm}
-          onOpenChange={setShowSignOutConfirm}
-          title="Sign out?"
-          description="You'll need to log back in to see your data again."
-          confirmLabel="Sign out"
-          destructive={false}
-          onConfirm={handleSignOut}
-        />
       </aside>
 
-      {/* Floating Sub-Menu Flyout (Portal to document.body so it is never clipped) */}
+      {/* Floating Sub-Menu Flyout (Liquid Glass Portal) */}
       {mounted &&
         collapsed &&
         activeFlyout &&
         (() => {
           const itemCount = activeFlyout.group.children.length;
           const subGroupCount = activeFlyout.group.subGroups?.length ?? 0;
-          // Calculate true content height per group: header (~52px) + padding (~20px) + items (32px each) + subgroup headers (26px each)
           const contentHeight = 52 + 20 + itemCount * 32 + subGroupCount * 26;
-          const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-          const estimatedHeight = Math.min(contentHeight, Math.max(120, viewportHeight - 32));
+          const viewportHeight =
+            typeof window !== "undefined" ? window.innerHeight : 800;
+          const estimatedHeight = Math.min(
+            contentHeight,
+            Math.max(120, viewportHeight - 32)
+          );
 
-          // By default, align the top of the flyout with the trigger button (-8px for optical balance)
           const idealTop = activeFlyout.rect.top - 8;
-          // If the flyout would spill off the bottom of the viewport, shift it up only as much as needed
-          const maxAllowedTop = Math.max(12, viewportHeight - estimatedHeight - 16);
-          const top = typeof window !== 'undefined'
-            ? Math.max(12, Math.min(idealTop, maxAllowedTop))
-            : activeFlyout.rect.top;
+          const maxAllowedTop = Math.max(
+            12,
+            viewportHeight - estimatedHeight - 16
+          );
+          const top =
+            typeof window !== "undefined"
+              ? Math.max(12, Math.min(idealTop, maxAllowedTop))
+              : activeFlyout.rect.top;
 
           return createPortal(
             <div
@@ -709,40 +678,37 @@ export function Sidebar() {
                 left: `${activeFlyout.rect.right + 8}px`,
                 maxHeight: `calc(100vh - ${top + 16}px)`,
               }}
-              className="fixed z-50 flex flex-col w-64 rounded-2xl border border-border/80 bg-popover/95 p-2.5 text-popover-foreground shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-150"
+              className="glass-surface-strong fixed z-50 flex flex-col w-64 rounded-2xl p-2.5 text-popover-foreground"
             >
-              {/* Invisible hover bridge connecting trigger button to flyout */}
               <div className="absolute -left-4 top-0 w-4 h-full" />
 
-              {/* Flyout Header */}
               <div className="flex shrink-0 items-center gap-2 px-2 pb-2 mb-1.5 border-b border-border/60">
-                <div className="p-1 rounded-md bg-primary/10 text-primary">
+                <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
                   <activeFlyout.group.icon className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-xs font-bold text-foreground truncate">
+                  <h4 className="text-xs font-semibold text-foreground truncate">
                     {navLabel(activeFlyout.group, t)}
                   </h4>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     {activeFlyout.group.children.length} options
                   </p>
                 </div>
               </div>
 
-              {/* Flyout Items list */}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-0.5 pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/40">
-                {activeFlyout.group.subGroups ? (
-                  activeFlyout.group.subGroups.map((sub) => (
-                    <div key={sub.label} className="mb-2 last:mb-0">
-                      <p className="px-2 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
-                        {navLabel(sub, t)}
-                      </p>
-                      {sub.items.map((child) => renderFlyoutChildLink(child))}
-                    </div>
-                  ))
-                ) : (
-                  activeFlyout.group.children.map((child) => renderFlyoutChildLink(child))
-                )}
+              <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
+                {activeFlyout.group.subGroups
+                  ? activeFlyout.group.subGroups.map((sub) => (
+                      <div key={sub.label} className="mb-2 last:mb-0">
+                        <p className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
+                          {navLabel(sub, t)}
+                        </p>
+                        {sub.items.map((child) => renderFlyoutChildLink(child))}
+                      </div>
+                    ))
+                  : activeFlyout.group.children.map((child) =>
+                      renderFlyoutChildLink(child)
+                    )}
               </div>
             </div>,
             document.body

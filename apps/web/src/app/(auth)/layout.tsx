@@ -7,16 +7,18 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { APP_BRANDING } from '@repo/shared/config';
 import { AuthCarousel } from '@/components/auth/AuthCarousel';
+import { usePrefersReducedMotion } from '@/lib/animate';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isLogin = pathname?.startsWith('/login');
+  const prefersReduced = usePrefersReducedMotion();
 
   return (
     <div className="bg-background flex min-h-svh flex-col overflow-hidden lg:flex-row">
       <motion.div
-        layout
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        layout={!prefersReduced}
+        transition={{ duration: prefersReduced ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
         style={{ order: isLogin ? 1 : 0 }}
         className="flex min-h-svh flex-1 flex-col items-center justify-center p-4 sm:p-8"
       >
@@ -36,8 +38,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </motion.div>
 
       <motion.div
-        layout
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        layout={!prefersReduced}
+        transition={{ duration: prefersReduced ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
         style={{ order: isLogin ? 0 : 1 }}
         className="hidden flex-1 lg:block"
       >

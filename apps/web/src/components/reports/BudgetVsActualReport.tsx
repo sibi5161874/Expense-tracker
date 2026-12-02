@@ -84,25 +84,25 @@ export function BudgetVsActualReport() {
           No budget limits set yet. Add some in Settings → Budgets to see this report.
         </div>
       ) : (
-        <>
-          <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-            <h2 className="mb-4 text-sm font-semibold">Budget vs Actual</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+            <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Budget vs Actual</h3>
             <ChartContainer
               config={BUDGET_CONFIG}
-              height={Math.max(200, rows.length * 50)}
+              height={Math.max(220, Math.min(rows.length * 45, 400))}
               chart={
-                <BarChart data={rows} layout="vertical" margin={{ left: 24 }}>
+                <BarChart data={rows} layout="vertical" margin={{ left: 16 }}>
                   <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-                  <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
+                  <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                   <YAxis
                     type="category"
                     dataKey="category"
-                    width={110}
-                    tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                    width={90}
+                    tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
                   />
                   <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={formatINR} />} />
-                  <Bar dataKey="limit" fill="var(--chart-2)" radius={[0, 4, 4, 0]} maxBarSize={20} />
-                  <Bar dataKey="actual" fill="var(--chart-3)" radius={[0, 4, 4, 0]} maxBarSize={20} />
+                  <Bar dataKey="limit" fill="var(--chart-2)" radius={[0, 4, 4, 0]} maxBarSize={16} />
+                  <Bar dataKey="actual" fill="var(--chart-3)" radius={[0, 4, 4, 0]} maxBarSize={16} />
                 </BarChart>
               }
             >
@@ -110,15 +110,17 @@ export function BudgetVsActualReport() {
             </ChartContainer>
           </div>
 
-          <DataTable
-            data={rows}
-            columns={columns}
-            getRowId={(r) => r.category}
-            searchPlaceholder="Search category…"
-            searchableText={(r) => r.category}
-            filters={filters}
-          />
-        </>
+          <div className="space-y-3">
+            <DataTable
+              data={rows}
+              columns={columns}
+              getRowId={(r) => r.category}
+              searchPlaceholder="Search category…"
+              searchableText={(r) => r.category}
+              filters={filters}
+            />
+          </div>
+        </div>
       )}
     </ReportContainer>
   );

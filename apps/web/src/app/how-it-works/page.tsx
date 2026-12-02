@@ -21,13 +21,7 @@ export default function HowItWorksPage() {
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-16 px-4 sm:px-6 lg:px-12 text-center">
         <div className="max-w-4xl mx-auto flex flex-col items-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-muted/60 border border-border/80 text-xs font-medium text-muted-foreground mb-6 shadow-xs">
-            <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />
-            <span>Zero setup friction, local-first architecture</span>
-          </div>
-
-          <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground max-w-3xl mx-auto leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground max-w-3xl mx-auto leading-tight">
             Three steps to total financial clarity.
           </h1>
 
@@ -57,10 +51,7 @@ export default function HowItWorksPage() {
         {/* STEP 1: IMPORT */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-              Step 01, import
-            </div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground leading-tight">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground leading-tight">
               Drag and drop your bank or broker CSV. We auto-detect the rest.
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -68,12 +59,12 @@ export default function HowItWorksPage() {
             </p>
             <div className="pt-2 flex items-center gap-2 text-xs text-muted-foreground">
               <CheckCircle2 className="size-4 text-success shrink-0" />
-              <span>Supports 14+ Indian depositories, AMCs, and neo-brokers.</span>
+              <span>Supports 13+ Indian depositories, AMCs, and neo-brokers.</span>
             </div>
           </div>
 
           <div className="lg:col-span-7">
-            <div className="bg-card rounded-2xl border border-border/80 shadow-md p-6 space-y-5">
+            <div className="bg-card rounded-2xl border border-border/80 p-6 space-y-5">
               {/* Dropzone */}
               <div className="border border-dashed border-border/80 bg-muted/30 rounded-xl p-7 text-center">
                 <UploadCloud className="size-8 text-primary mx-auto mb-2" />
@@ -136,18 +127,18 @@ export default function HowItWorksPage() {
         {/* STEP 2: ANALYZE */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="order-2 lg:order-1 lg:col-span-7">
-            <div className="bg-card rounded-2xl border border-border/80 shadow-md p-6 space-y-5">
+            <div className="bg-card rounded-2xl border border-border/80 p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-muted/30 border border-border/50">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Consolidated net worth</p>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="font-serif text-3xl font-semibold text-foreground">₹1,48,92,450</span>
-                    <span className="text-xs text-success font-semibold flex items-center">
+                    <span className="font-display text-3xl font-semibold text-foreground tabular-nums">₹1,48,92,450</span>
+                    <span className="text-xs font-mono text-success font-semibold flex items-center tabular-nums">
                       <TrendingUp className="size-3.5 mr-0.5" /> +14.2% YoY
                     </span>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border/60 text-xs font-medium text-foreground">
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border/60 text-xs font-mono font-medium text-foreground tabular-nums">
                   18.64% trailing 3Y XIRR
                 </span>
               </div>
@@ -175,10 +166,7 @@ export default function HowItWorksPage() {
           </div>
 
           <div className="order-1 lg:order-2 lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-              Step 02, analyze
-            </div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground leading-tight">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground leading-tight">
               See your consolidated Net Worth and Asset Allocation instantly.
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -200,10 +188,7 @@ export default function HowItWorksPage() {
         {/* STEP 3: OPTIMIZE & REPORT */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-              Step 03, optimize and report
-            </div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground leading-tight">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground leading-tight">
               Generate CA-ready tax schedules and harvest capital losses.
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -222,7 +207,7 @@ export default function HowItWorksPage() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="bg-card rounded-2xl border border-border/80 shadow-md p-6 space-y-4">
+            <div className="bg-card rounded-2xl border border-border/80 p-6 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/50">
                 <div>
                   <span className="text-xs font-medium text-success">CA-ready schedule export</span>
@@ -236,12 +221,12 @@ export default function HowItWorksPage() {
               <div className="grid grid-cols-2 gap-3 text-xs bg-muted/20 p-3.5 rounded-xl border border-border/40">
                 <div>
                   <span className="text-muted-foreground text-[11px]">Total realized LTCG</span>
-                  <p className="font-serif text-lg font-semibold text-foreground mt-0.5">₹4,12,850</p>
+                  <p className="font-display text-lg font-semibold text-foreground tabular-nums mt-0.5">₹4,12,850</p>
                   <span className="text-[10px] text-muted-foreground">After ₹1.25L Sec 112A exemption</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground text-[11px]">Total realized STCG</span>
-                  <p className="font-serif text-lg font-semibold text-foreground mt-0.5">₹86,400</p>
+                  <p className="font-display text-lg font-semibold text-foreground tabular-nums mt-0.5">₹86,400</p>
                   <span className="text-[10px] text-muted-foreground">Taxed at 20% Sec 111A</span>
                 </div>
               </div>

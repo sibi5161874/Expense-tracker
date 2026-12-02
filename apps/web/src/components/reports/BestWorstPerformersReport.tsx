@@ -56,24 +56,24 @@ export function BestWorstPerformersReport() {
           No holdings found. Add your first investment to get started.
         </div>
       ) : (
-        <>
-          <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-            <h2 className="mb-4 text-sm font-semibold">Return % by Holding</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+            <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Return % by Holding</h3>
             <ChartContainer
               config={PERFORMERS_CONFIG}
-              height={Math.max(200, holdings.length * 40)}
+              height={Math.max(220, Math.min(holdings.length * 35, 380))}
               chart={
                 <BarChart data={holdings} layout="vertical" margin={{ left: 16 }}>
                   <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-                  <XAxis type="number" tickFormatter={(v) => `${v}%`} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
+                  <XAxis type="number" tickFormatter={(v) => `${v}%`} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                   <YAxis
                     type="category"
                     dataKey="symbol"
-                    width={90}
-                    tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                    width={80}
+                    tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
                   />
                   <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={(v) => `${v}%`} />} />
-                  <Bar dataKey="returnPct" radius={[0, 4, 4, 0]} maxBarSize={24}>
+                  <Bar dataKey="returnPct" radius={[0, 4, 4, 0]} maxBarSize={18}>
                     {holdings.map((h) => (
                       <Cell key={h.symbol} fill={h.returnPct >= 0 ? 'var(--success)' : 'var(--destructive)'} />
                     ))}
@@ -83,14 +83,16 @@ export function BestWorstPerformersReport() {
             />
           </div>
 
-          <DataTable
-            data={holdings}
-            columns={columns}
-            getRowId={(h) => h.symbol}
-            searchPlaceholder="Search symbol…"
-            searchableText={(h) => h.symbol}
-          />
-        </>
+          <div className="space-y-3">
+            <DataTable
+              data={holdings}
+              columns={columns}
+              getRowId={(h) => h.symbol}
+              searchPlaceholder="Search symbol…"
+              searchableText={(h) => h.symbol}
+            />
+          </div>
+        </div>
       )}
     </ReportContainer>
   );

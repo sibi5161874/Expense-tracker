@@ -14,7 +14,7 @@ export function PageHeader({ title, description, action, sticky = false, classNa
     <div
       className={cn(
         "mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4",
-        sticky && "sticky top-0 z-20 -mx-4 px-4 py-2.5 bg-background/95 backdrop-blur-md border-b border-border/40 md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent md:border-b-0",
+        sticky && "glass-surface sticky top-0 z-20 -mx-4 px-4 py-2.5 md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent md:border-none md:shadow-none md:backdrop-blur-none",
         className
       )}
     >

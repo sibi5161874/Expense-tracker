@@ -34,10 +34,10 @@ function LiveTaxLossCard({ holdings }: { holdings: SymbolHolding[] }) {
 
   if (totalLoss === 0) {
     return (
-      <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+      <div className="bg-card border-border/60 rounded-2xl border p-5">
         <div className="flex items-center gap-2">
           <TrendingDown className="text-muted-foreground size-5" />
-          <h2 className="text-sm font-semibold">Tax-Loss Harvesting</h2>
+          <h2 className="text-sm font-semibold">Tax-loss harvesting</h2>
         </div>
         <p className="text-muted-foreground mt-2 text-sm">No unrealized losses right now. Nothing to harvest.</p>
       </div>
@@ -45,14 +45,14 @@ function LiveTaxLossCard({ holdings }: { holdings: SymbolHolding[] }) {
   }
 
   return (
-    <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+    <div className="bg-card border-border/60 rounded-2xl border p-5">
       <div className="flex items-center gap-2">
         <TrendingDown className="text-destructive size-5" />
-        <h2 className="text-sm font-semibold">Tax-Loss Harvesting</h2>
+        <h2 className="text-sm font-semibold">Tax-loss harvesting</h2>
       </div>
       <p className="text-muted-foreground mt-2 text-sm">
-        You have <span className="text-destructive font-semibold">{formatINR(totalLoss)}</span> in unrealized
-        losses. You can offset up to {formatINR(LTCG_OFFSET_LIMIT)} of your Capital Gains tax this year!
+        You have <span className="text-destructive font-mono font-semibold tabular-nums">{formatINR(totalLoss)}</span> in unrealized
+        losses. You can offset up to <span className="font-mono tabular-nums">{formatINR(LTCG_OFFSET_LIMIT)}</span> of your Capital Gains tax this year.
       </p>
       <LosersList losers={topLosers} />
     </div>
@@ -62,14 +62,14 @@ function LiveTaxLossCard({ holdings }: { holdings: SymbolHolding[] }) {
 function TaxLossHarvestingPlaceholder() {
   const { totalLoss, topLosers } = calculateUnrealizedLosses(PLACEHOLDER_LOSERS);
   return (
-    <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+    <div className="bg-card border-border/60 rounded-2xl border p-5">
       <div className="flex items-center gap-2">
         <TrendingDown className="text-destructive size-5" />
-        <h2 className="text-sm font-semibold">Tax-Loss Harvesting</h2>
+        <h2 className="text-sm font-semibold">Tax-loss harvesting</h2>
       </div>
       <p className="text-muted-foreground mt-2 text-sm">
-        You have <span className="text-destructive font-semibold">{formatINR(totalLoss)}</span> in unrealized
-        losses. You can offset up to {formatINR(LTCG_OFFSET_LIMIT)} of your Capital Gains tax this year!
+        You have <span className="text-destructive font-mono font-semibold tabular-nums">{formatINR(totalLoss)}</span> in unrealized
+        losses. You can offset up to <span className="font-mono tabular-nums">{formatINR(LTCG_OFFSET_LIMIT)}</span> of your Capital Gains tax this year.
       </p>
       <LosersList losers={topLosers} />
     </div>

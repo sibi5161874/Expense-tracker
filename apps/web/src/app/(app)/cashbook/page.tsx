@@ -13,7 +13,7 @@ import { DataTable, type DataTableColumn, type DataTableFilter, type SortDirecti
 import { CashbookCalendarView } from '@/components/cashbook/CashbookCalendarView';
 import { useConfirmDelete } from '@/hooks/useConfirmDelete';
 import { Button } from '@/components/ui/button';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { AmountText } from '@/components/shared/AmountText';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -182,25 +182,26 @@ export default function CashbookPage() {
         {/* Row 1: Title & View Segmented Toggle */}
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Cashbook</h1>
-            <p className="text-muted-foreground text-xs">Track personal lending & borrowing</p>
+            <h1 className="font-display text-xl font-semibold tracking-tight">Cashbook</h1>
+            <p className="text-muted-foreground text-xs">Track personal lending &amp; borrowing</p>
           </div>
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Cashbook view mode"
             className="shrink-0"
-          />
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
 
         {/* Row 2: Add Entry Primary + Compact Icon Action Buttons */}
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowForm(true)}
-            className="flex-1 h-10 rounded-xl font-medium shadow-xs"
+            className="btn-lit-edge flex-1 h-10 rounded-xl font-medium"
           >
             <Plus className="size-4 mr-1.5" />
             Add Entry
@@ -259,14 +260,15 @@ export default function CashbookPage() {
         />
 
         <div className="mb-4 flex justify-end">
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
-          />
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Cashbook view mode"
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </div>
 

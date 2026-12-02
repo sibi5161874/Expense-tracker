@@ -21,8 +21,7 @@ export default function PricingPage() {
       <section className="py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <FadeIn className="mx-auto max-w-2xl text-center">
-            <span className="text-sm font-medium text-primary">Honest economics</span>
-            <h1 className="font-serif text-4xl font-medium tracking-tight mt-2 sm:text-5xl">
+            <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">
               Free to start. Pro to grow.
             </h1>
             <p className="text-muted-foreground mt-4 text-lg">
@@ -34,10 +33,10 @@ export default function PricingPage() {
 
           <div className="mt-14 grid gap-6 sm:grid-cols-2">
             <FadeIn>
-              <div className="border-border/60 bg-card flex h-full flex-col rounded-3xl border p-8">
+              <div className="border-border/60 bg-card flex h-full flex-col rounded-2xl border p-8">
                 <h3 className="text-lg font-semibold">Free</h3>
                 <p className="text-muted-foreground mt-1 text-sm">Perfect for getting started</p>
-                <p className="font-serif mt-6 text-4xl font-semibold">₹0</p>
+                <p className="font-display mt-6 text-4xl font-semibold tabular-nums">₹0</p>
                 <ul className="mt-6 flex-1 space-y-3 text-sm">
                   {[
                     'Unlimited transactions',
@@ -53,7 +52,7 @@ export default function PricingPage() {
                 </ul>
                 <Link
                   href="/signup"
-                  className="border-border text-foreground hover:bg-muted mt-8 inline-flex items-center justify-center rounded-2xl border px-5 py-3 text-sm font-semibold transition-colors"
+                  className="border-border text-foreground hover:bg-muted mt-8 inline-flex items-center justify-center rounded-xl border px-5 py-3 text-sm font-semibold transition-colors"
                 >
                   Get started free
                 </Link>
@@ -61,13 +60,13 @@ export default function PricingPage() {
             </FadeIn>
 
             <FadeIn delay={0.1}>
-              <div className="border-primary bg-card relative flex h-full flex-col rounded-3xl border-2 p-8">
+              <div className="border-primary bg-card relative flex h-full flex-col rounded-2xl border-2 p-8">
                 <span className="bg-primary text-primary-foreground absolute -top-3 left-8 rounded-full px-3 py-1 text-xs font-semibold">
                   For serious wealth builders
                 </span>
                 <h3 className="text-lg font-semibold">Pro</h3>
                 <p className="text-muted-foreground mt-1 text-sm">{PRICING.lifetime.label}, one payment</p>
-                <p className="font-serif mt-6 text-4xl font-semibold text-primary">
+                <p className="font-display mt-6 text-4xl font-semibold text-primary tabular-nums">
                   {formatRupees(PRICING.lifetime.priceRupees)}
                   <span className="text-muted-foreground ml-1 text-base font-normal">lifetime</span>
                 </p>
@@ -87,7 +86,7 @@ export default function PricingPage() {
                 </ul>
                 <Link
                   href="/signup"
-                  className="bg-primary text-primary-foreground mt-8 inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-semibold transition-[filter,transform] motion-reduce:transition-none hover:brightness-95 active:scale-[0.98]"
+                  className="btn-lit-edge bg-primary text-primary-foreground mt-8 inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold transition-[filter,transform] motion-reduce:transition-none hover:brightness-95 active:scale-[0.97]"
                 >
                   {PAID_TIER_ENABLED ? `Start ${PRICING.trial.days}-day trial` : 'Get started free'}
                 </Link>

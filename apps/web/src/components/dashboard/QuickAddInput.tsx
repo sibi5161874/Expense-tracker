@@ -102,14 +102,14 @@ export function QuickAddInput({ onSuccess, className }: QuickAddInputProps) {
     <>
       <div
         className={cn(
-          'glass-surface rounded-2xl border border-border/80 p-3 sm:p-4 shadow-sm transition-all focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20',
+          'glass-surface rounded-2xl border border-border/80 p-3 sm:p-4 transition-[border-color,box-shadow] focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20',
           className
         )}
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Sparkles className="size-4 animate-pulse" />
+              <Sparkles className="size-4 motion-safe:animate-pulse" />
             </div>
 
             <div className="relative min-w-0 flex-1">

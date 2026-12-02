@@ -38,7 +38,7 @@ export function FundamentalCard({ ticker, exchange }: { ticker: string; exchange
   const { data, isLoading, error } = useStockFundamentals(ticker, exchange);
 
   return (
-    <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+    <div className="bg-card border-border/60 rounded-2xl border p-5">
       <h2 className="mb-4 text-sm font-semibold">Fundamentals</h2>
 
       {isLoading ? (

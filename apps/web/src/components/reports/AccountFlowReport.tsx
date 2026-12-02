@@ -79,33 +79,37 @@ export function AccountFlowReport() {
       ]}
       chartRef={chartRef}
     >
-      <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold">Net Flow per Account</h2>
-        <ChartContainer
-          config={ACCOUNT_FLOW_CONFIG}
-          height={Math.max(200, rows.length * 45)}
-          chart={
-            <BarChart data={rows} layout="vertical" margin={{ left: 16 }}>
-              <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
-              <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-              <YAxis type="category" dataKey="name" width={100} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-              <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={formatINR} />} />
-              <Bar dataKey="in" fill="var(--chart-1)" radius={[0, 4, 4, 0]} maxBarSize={24} />
-              <Bar dataKey="out" fill="var(--chart-3)" radius={[0, 4, 4, 0]} maxBarSize={24} />
-            </BarChart>
-          }
-        >
-          <ChartLegendContent items={['in', 'out']} />
-        </ChartContainer>
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div ref={chartRef} className="bg-card border-border/60 rounded-2xl border p-5 shadow-2xs">
+          <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Net Flow per Account</h3>
+          <ChartContainer
+            config={ACCOUNT_FLOW_CONFIG}
+            height={Math.max(220, Math.min(rows.length * 45, 380))}
+            chart={
+              <BarChart data={rows} layout="vertical" margin={{ left: 16 }}>
+                <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.6} />
+                <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={90} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent formatter={formatINR} />} />
+                <Bar dataKey="in" fill="var(--chart-1)" radius={[0, 4, 4, 0]} maxBarSize={18} />
+                <Bar dataKey="out" fill="var(--chart-3)" radius={[0, 4, 4, 0]} maxBarSize={18} />
+              </BarChart>
+            }
+          >
+            <ChartLegendContent items={['in', 'out']} />
+          </ChartContainer>
+        </div>
 
-      <DataTable
-        data={rows}
-        columns={columns}
-        getRowId={(r) => r.name}
-        searchPlaceholder="Search account…"
-        searchableText={(r) => r.name}
-      />
+        <div className="space-y-3">
+          <DataTable
+            data={rows}
+            columns={columns}
+            getRowId={(r) => r.name}
+            searchPlaceholder="Search account…"
+            searchableText={(r) => r.name}
+          />
+        </div>
+      </div>
     </ReportContainer>
   );
 }

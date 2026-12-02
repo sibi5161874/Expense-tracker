@@ -17,7 +17,7 @@ import { AdBanner } from '@/components/shared/AdBanner';
 import { FadeIn } from '@/components/landing/FadeIn';
 
 const STATS = [
-  { label: 'Asset classes', value: '14 Native', subtext: 'Equities to SGBs' },
+  { label: 'Asset classes', value: '13 Native', subtext: 'Equities to SGBs' },
   { label: 'Fiscal engine', value: 'FY 2024-25', subtext: 'Budget compliant' },
   { label: 'Ingestion speed', value: '1.4s', subtext: 'Client-side FIFO' },
   { label: 'Data policy', value: 'Zero sold', subtext: 'No telemetry, ever' },
@@ -41,7 +41,7 @@ const COMPARISON = [
   {
     criterion: 'Alternative asset coverage',
     detail: 'EPF interest credits, SGB maturity, real estate',
-    kashmap: 'Native 14-class ledger',
+    kashmap: 'Native 13-class ledger',
     sheets: 'Supported via manual formulas',
     aggregator: 'Equities & mutual funds only',
   },
@@ -62,14 +62,8 @@ export default function FeaturesPage() {
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-16 px-4 sm:px-6 lg:px-12 text-center">
         <div className="max-w-5xl mx-auto flex flex-col items-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-muted/60 border border-border/80 text-xs font-medium text-muted-foreground mb-6 shadow-xs">
-            <span className="size-2 rounded-full bg-success motion-safe:animate-pulse" />
-            <span>Proprietary wealth intelligence, bank-grade architecture</span>
-          </div>
-
           {/* Headline */}
-          <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground max-w-4xl mx-auto leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tight text-foreground max-w-4xl mx-auto leading-tight">
             Built to <span className="text-primary italic">master</span> your money.
           </h1>
 
@@ -79,11 +73,11 @@ export default function FeaturesPage() {
           </p>
 
           {/* Metric Rail */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl mt-12 p-4 sm:p-5 bg-card border border-border/80 rounded-2xl shadow-sm text-left">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl mt-12 p-4 sm:p-5 bg-card border border-border/80 rounded-2xl text-left">
             {STATS.map(({ label, value, subtext }) => (
               <div key={label} className="px-3 border-r last:border-r-0 border-border/50">
                 <span className="text-xs font-medium text-muted-foreground block">{label}</span>
-                <span className="font-serif text-2xl sm:text-3xl font-semibold text-foreground mt-1 block">
+                <span className="font-display text-2xl sm:text-3xl font-semibold text-foreground tabular-nums mt-1 block">
                   {value}
                 </span>
                 <span className="text-xs text-success font-medium flex items-center gap-1 mt-0.5">
@@ -100,8 +94,7 @@ export default function FeaturesPage() {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-24">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
           <div>
-            <span className="text-xs font-medium text-primary">Architecture and features</span>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground mt-1">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground">
               Engineered for Indian capital structures.
             </h2>
           </div>
@@ -111,18 +104,18 @@ export default function FeaturesPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Card 1: 14 Asset Classes */}
+          {/* Card 1: 13 Asset Classes */}
           <FadeIn delay={0.05}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs h-full">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 h-full">
               <div className="flex items-center justify-between mb-4">
                 <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                   <PieChart className="size-5" />
                 </div>
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                  14 categories
+                  13 categories
                 </span>
               </div>
-              <h3 className="text-lg font-semibold text-foreground">14 Native Asset Classes</h3>
+              <h3 className="text-lg font-semibold text-foreground">13 native asset classes</h3>
               <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                 Direct equity, mutual funds, SGBs, physical gold, real estate, EPF/PPF, NPS, US RSUs, and cash, each with automated valuation.
               </p>
@@ -131,7 +124,7 @@ export default function FeaturesPage() {
 
           {/* Card 2: 16 Advanced Reports */}
           <FadeIn delay={0.1}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs h-full">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 h-full">
               <div className="flex items-center justify-between mb-4">
                 <div className="size-10 rounded-xl bg-success-subtle flex items-center justify-center text-success">
                   <FileText className="size-5" />
@@ -140,7 +133,7 @@ export default function FeaturesPage() {
                   CA-ready
                 </span>
               </div>
-              <h3 className="text-lg font-semibold text-foreground">16 Advanced Reports</h3>
+              <h3 className="text-lg font-semibold text-foreground">16 advanced reports</h3>
               <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                 Pre-calculated capital gains (STCG &amp; LTCG per Budget 2024 rates), XIRR per asset class, dividend yield maps, and rebalancing diagnostics, ready for your ITR-2 / ITR-3 schedule.
               </p>
@@ -149,7 +142,7 @@ export default function FeaturesPage() {
 
           {/* Card 3: Bank & Broker Ingestion */}
           <FadeIn delay={0.15}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs flex flex-col justify-between h-full hover:shadow-md transition-shadow">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 flex flex-col justify-between h-full">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="size-10 rounded-xl bg-warning-subtle flex items-center justify-center text-warning">
@@ -183,7 +176,7 @@ export default function FeaturesPage() {
 
           {/* Card 4: Financial Health Score */}
           <FadeIn delay={0.2}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs h-full">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 h-full">
               <div className="flex items-center justify-between mb-4">
                 <div className="size-10 rounded-xl bg-success-subtle flex items-center justify-center text-success">
                   <Activity className="size-5" />
@@ -201,7 +194,7 @@ export default function FeaturesPage() {
 
           {/* Card 5: Tax-Loss Harvesting */}
           <FadeIn delay={0.25}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs flex flex-col justify-between h-full hover:shadow-md transition-shadow">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 flex flex-col justify-between h-full">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="size-10 rounded-xl bg-warning-subtle flex items-center justify-center text-warning">
@@ -219,11 +212,11 @@ export default function FeaturesPage() {
 
               <div className="mt-6 pt-4 border-t border-border/50 bg-muted/20 p-3 rounded-xl border border-border/40 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-foreground">₹42,500 STCL available</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">₹42,500 STCL available</span>
                   <span className="text-warning font-semibold">Under 20% bracket</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Net tax saving of <strong className="text-success">₹8,500</strong> for the fiscal year.
+                  Net tax saving of <strong className="font-mono text-success tabular-nums">₹8,500</strong> for the fiscal year.
                 </p>
               </div>
             </div>
@@ -231,7 +224,7 @@ export default function FeaturesPage() {
 
           {/* Card 6: Privacy & Sovereign Storage */}
           <FadeIn delay={0.3}>
-            <div className="bg-card border border-border/70 rounded-2xl p-6 shadow-xs h-full">
+            <div className="bg-card border border-border/70 rounded-2xl p-6 h-full">
               <div className="flex items-center justify-between mb-4">
                 <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                   <ShieldCheck className="size-5" />
@@ -253,8 +246,7 @@ export default function FeaturesPage() {
       <section className="border-y border-border/60 bg-muted/20 py-20 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto">
           <div className="max-w-2xl mb-10">
-            <span className="text-xs font-medium text-primary">Comparative analysis</span>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground mt-1.5">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground">
               Why spreadsheets and account-aggregator apps fall short.
             </h2>
             <p className="text-sm text-muted-foreground mt-2">
@@ -262,7 +254,7 @@ export default function FeaturesPage() {
             </p>
           </div>
 
-          <div className="bg-card border border-border/80 rounded-2xl shadow-xs overflow-hidden">
+          <div className="bg-card border border-border/80 rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>

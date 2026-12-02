@@ -14,7 +14,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ProLockedButton } from '@/components/shared/ProGate';
 import { DataTable, type DataTableColumn, type DataTableFilter, type SortDirection } from '@/components/shared/DataTable';
 import { TransactionsCalendarView } from '@/components/transactions/TransactionsCalendarView';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Button } from '@/components/ui/button';
 import { AmountText } from '@/components/shared/AmountText';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -201,25 +201,26 @@ export default function TransactionsPage() {
         {/* Row 1: Title & View Segmented Toggle */}
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Transactions</h1>
-            <p className="text-muted-foreground text-xs">Track income, expenses & transfers</p>
+            <h1 className="font-display text-xl font-semibold tracking-tight">Transactions</h1>
+            <p className="text-muted-foreground text-xs">Track income, expenses &amp; transfers</p>
           </div>
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Transactions view mode"
             className="shrink-0"
-          />
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
 
         {/* Row 2: Add Transaction Primary + Compact Icon Action Buttons */}
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowForm(true)}
-            className="flex-1 h-10 rounded-xl font-medium shadow-xs"
+            className="btn-lit-edge flex-1 h-10 rounded-xl font-medium"
           >
             <Plus className="size-4 mr-1.5" />
             Add Transaction
@@ -321,14 +322,15 @@ export default function TransactionsPage() {
         />
 
         <div className="mb-4 flex justify-end">
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
-          />
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Transactions view mode"
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </div>
 

@@ -81,7 +81,7 @@ export function inlineCssVars(svgMarkup: string, vars: Record<string, string>): 
  * design tokens. Native `Image`/`<canvas>` decoding has no such parser to trip over — the
  * browser's real rendering pipeline handles any color syntax it natively supports.
  */
-async function rasterizeSvgToPng(svg: SVGSVGElement, backgroundColor: string, scale = 2): Promise<string> {
+export async function rasterizeSvgToPng(svg: SVGSVGElement, backgroundColor: string, scale = 2): Promise<string> {
   const rect = svg.getBoundingClientRect();
   const width = Math.round(rect.width);
   const height = Math.round(rect.height);

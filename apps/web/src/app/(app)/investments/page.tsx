@@ -18,7 +18,7 @@ import { DataTable, type DataTableColumn, type DataTableFilter, type SortDirecti
 import { InvestmentLogCalendarView } from '@/components/investments/InvestmentLogCalendarView';
 import { useConfirmDelete } from '@/hooks/useConfirmDelete';
 import { Button } from '@/components/ui/button';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { AmountText } from '@/components/shared/AmountText';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -220,25 +220,26 @@ export default function InvestmentsPage() {
         {/* Row 1: Title & View Segmented Toggle */}
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Investment Log</h1>
-            <p className="text-muted-foreground text-xs">Buy, sell, SIP & dividend events</p>
+            <h1 className="font-display text-xl font-semibold tracking-tight">Investment Log</h1>
+            <p className="text-muted-foreground text-xs">Buy, sell, SIP &amp; dividend events</p>
           </div>
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Investment log view mode"
             className="shrink-0"
-          />
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
 
         {/* Row 2: Add Investment Primary + Compact Icon Action Buttons */}
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowForm(true)}
-            className="flex-1 h-10 rounded-xl font-medium shadow-xs"
+            className="btn-lit-edge flex-1 h-10 rounded-xl font-medium"
           >
             <Plus className="size-4 mr-1.5" />
             Add Investment
@@ -342,14 +343,15 @@ export default function InvestmentsPage() {
         />
 
         <div className="mb-4 flex justify-end">
-          <SegmentedControl
-            options={[
-              { value: 'table', label: 'Table' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
+          <ToggleGroup
             value={view}
-            onChange={setView}
-          />
+            onValueChange={(v) => setView(v as 'table' | 'calendar')}
+            size="sm"
+            aria-label="Investment log view mode"
+          >
+            <ToggleGroupItem value="table">Table</ToggleGroupItem>
+            <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </div>
 

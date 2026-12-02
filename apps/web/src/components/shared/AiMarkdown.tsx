@@ -26,7 +26,7 @@ export function AiMarkdown({ content, className }: AiMarkdownProps) {
           ol: ({ children }) => <ol className="list-decimal list-outside pl-4 space-y-1 my-2 text-sm">{children}</ol>,
           li: ({ children }) => <li className="leading-relaxed pl-0.5">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-primary/70 bg-muted/40 pl-3 py-1 my-2 italic text-muted-foreground rounded-r-md text-xs sm:text-sm">
+            <blockquote className="rounded-xl border border-border/60 bg-muted/40 px-3.5 py-2 my-2 italic text-muted-foreground text-xs sm:text-sm">
               {children}
             </blockquote>
           ),

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Check, KeyRound, Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/action-buttons';
 import { Input } from '@/components/ui/input';
 import { AiMarkdown } from './AiMarkdown';
 import { OrblingHeader } from './OrblingHeader';
@@ -156,9 +157,9 @@ export function OrblingChatPanel({
             <h3 className="text-base font-semibold text-foreground">What can I help with?</h3>
 
             {!hasKey && (
-              <div className="w-full rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3 text-left">
+              <div className="w-full rounded-2xl border border-warning/30 bg-warning-subtle p-3 text-left">
                 <div className="flex items-start gap-2.5">
-                  <KeyRound className="size-4 shrink-0 text-amber-400 mt-0.5" />
+                  <KeyRound className="size-4 shrink-0 text-warning-foreground mt-0.5" />
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-foreground">Groq API Key Required</p>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -183,10 +184,10 @@ export function OrblingChatPanel({
                   key={s}
                   type="button"
                   onClick={() => onSuggestion(s)}
-                  className="flex w-full items-center justify-between rounded-full border border-border/60 bg-muted/40 px-4 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:border-primary/30 hover:bg-primary/5"
+                  className="group flex w-full cursor-pointer items-center justify-between rounded-full border border-border/60 bg-muted/40 px-4 py-2.5 text-left text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-primary/35 hover:bg-primary/5 active:scale-[0.98]"
                 >
                   <span>{s}</span>
-                  <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+                  <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
                 </button>
               ))}
             </div>
@@ -200,12 +201,18 @@ export function OrblingChatPanel({
                 <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
               </div>
             ) : (
-              <div className="max-w-[88%] space-y-2">
+              <div className="group/msg max-w-[88%] space-y-2">
                 {!!m.steps?.length && (
                   <StepTrace steps={m.steps.map((label) => ({ label, settled: true }))} />
                 )}
                 <div className="rounded-2xl rounded-tl-xs border border-border/80 bg-card px-4 py-2.5">
                   <AiMarkdown content={m.content} />
+                  {m.content && (
+                    <div className="mt-1.5 flex items-center justify-between border-t border-border/40 pt-1.5">
+                      <span className="text-[10px] text-muted-foreground">{m.timestamp}</span>
+                      <CopyButton value={m.content} variant="ghost" className="h-6 px-2 text-[11px]" />
+                    </div>
+                  )}
                 </div>
               </div>
             )}

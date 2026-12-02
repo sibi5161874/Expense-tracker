@@ -97,7 +97,7 @@ export default function StockDetailPage() {
             {hasFeature('livePriceRefresh') ? (
               <FundamentalCard ticker={symbol} exchange={holding.exchange} />
             ) : (
-              <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+              <div className="bg-card border-border/60 rounded-2xl border p-5">
                 <h2 className="mb-4 text-sm font-semibold">Fundamentals</h2>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                   {['Trailing P/E', 'Forward P/E', '52W High', '52W Low', 'Profit Margin', 'Market Cap', 'Beta', 'Dividend Yield'].map(

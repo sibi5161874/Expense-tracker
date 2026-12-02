@@ -29,8 +29,8 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
       config={CHART_CONFIG}
       height={280}
       chart={
-        <BarChart data={data} barGap={4}>
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
+        <BarChart data={data} barGap={6}>
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.4} strokeDasharray="3 3" />
           <XAxis
             dataKey="label"
             tickLine={false}
@@ -44,10 +44,10 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
             tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : `${v}`)}
             width={40}
           />
-          <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent formatter={formatINR} />} />
+          <ChartTooltip cursor={{ fill: "var(--muted)", opacity: 0.3 }} content={<ChartTooltipContent formatter={formatINR} />} />
           {/* Income/expense are sign-coded, not categorical — match every other money display in the app. */}
-          <Bar dataKey="income" name="Income" fill="var(--success)" radius={[4, 4, 0, 0]} maxBarSize={24} />
-          <Bar dataKey="expense" name="Expense" fill="var(--destructive)" radius={[4, 4, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="income" name="Income" fill="var(--success)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="expense" name="Expense" fill="var(--destructive)" radius={[6, 6, 0, 0]} maxBarSize={28} />
         </BarChart>
       }
     >

@@ -152,13 +152,14 @@ export function DateRangePicker({
   const [activePreset, setActivePreset] = React.useState<string | null>(null);
 
   // Sync temp state with prop changes when opening
-  React.useEffect(() => {
-    if (isOpen) {
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
       setTempStart(startDate);
       setTempEnd(endDate);
       setHoverDate(null);
     }
-  }, [isOpen, startDate, endDate]);
+    setIsOpen(nextOpen);
+  }
 
   const [viewMonth, setViewMonth] = React.useState<Date>(() => {
     if (startDate) {
@@ -297,7 +298,7 @@ export function DateRangePicker({
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         className={cn(
           'flex h-10 sm:h-9 min-h-[44px] sm:min-h-0 items-center gap-2 rounded-xl border border-input bg-card/60 px-3 text-xs font-medium transition-colors hover:bg-accent/50 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50',

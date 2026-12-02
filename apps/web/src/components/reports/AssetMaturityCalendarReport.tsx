@@ -9,7 +9,7 @@ import {
   calculateFixedDepositStatus,
   calculatePremiumStatus,
 } from '@repo/shared/logic';
-import { formatINR } from '@repo/shared/utils/currency';
+import { formatINR, formatDisplayDate } from '@repo/shared/utils';
 import { ReportContainer } from '@/components/shared/ReportContainer';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { DataTable, type DataTableColumn, type DataTableFilter } from '@/components/shared/DataTable';
@@ -39,7 +39,12 @@ export function AssetMaturityCalendarReport() {
 
   const fdColumns: DataTableColumn<FixedDeposit>[] = [
     { id: 'bank', header: 'Bank', cell: (fd) => <span className="font-medium">{fd.bank}</span> },
-    { id: 'maturityDate', header: 'Maturity Date', cell: (fd) => fd.maturity_date, sortValue: (fd) => fd.maturity_date },
+    {
+      id: 'maturityDate',
+      header: 'Maturity Date',
+      cell: (fd) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{formatDisplayDate(fd.maturity_date)}</span>,
+      sortValue: (fd) => fd.maturity_date,
+    },
     {
       id: 'daysLeft',
       header: 'Days Left',
@@ -61,7 +66,12 @@ export function AssetMaturityCalendarReport() {
   const policyColumns: DataTableColumn<InsurancePolicy>[] = [
     { id: 'insurer', header: 'Insurer', cell: (p) => <span className="font-medium">{p.insurer}</span> },
     { id: 'type', header: 'Type', cell: (p) => p.policy_type },
-    { id: 'dueDate', header: 'Due Date', cell: (p) => p.premium_due_date, sortValue: (p) => p.premium_due_date },
+    {
+      id: 'dueDate',
+      header: 'Due Date',
+      cell: (p) => <span className="text-muted-foreground tabular-nums whitespace-nowrap">{formatDisplayDate(p.premium_due_date)}</span>,
+      sortValue: (p) => p.premium_due_date,
+    },
     {
       id: 'daysUntilDue',
       header: 'Days Until Due',

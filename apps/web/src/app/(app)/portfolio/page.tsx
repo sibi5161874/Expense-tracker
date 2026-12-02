@@ -24,7 +24,7 @@ import { HoldingsFilterBar } from '@/components/portfolio/HoldingsFilterBar';
 import { LoadingState, ErrorState } from '@/components/shared/QueryState';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { AmountText } from '@/components/shared/AmountText';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { MarketHeatmapClient } from '@/components/portfolio/MarketHeatmapClient';
 import { useTranslation } from '@/contexts/LocaleContext';
 import { cn } from '@/lib/utils';
@@ -177,14 +177,15 @@ export default function PortfolioPage() {
       {holdings.length === 0 ? (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <SegmentedControl
-              options={[
-                { value: 'holdings', label: 'Holdings' },
-                { value: 'market', label: 'Market' },
-              ]}
+            <ToggleGroup
               value={portfolioView}
-              onChange={(val) => setPortfolioView(val as 'holdings' | 'market')}
-            />
+              onValueChange={(val) => setPortfolioView(val as 'holdings' | 'market')}
+              size="sm"
+              aria-label="Portfolio view mode"
+            >
+              <ToggleGroupItem value="holdings">Holdings</ToggleGroupItem>
+              <ToggleGroupItem value="market">Market</ToggleGroupItem>
+            </ToggleGroup>
           </div>
           {portfolioView === 'market' ? (
             <MarketHeatmapClient />
@@ -241,14 +242,15 @@ export default function PortfolioPage() {
           {/* 3. Main Holdings Table & Allocation Grid OR Market Heatmap */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <SegmentedControl
-                options={[
-                  { value: 'holdings', label: 'Holdings' },
-                  { value: 'market', label: 'Market' },
-                ]}
+              <ToggleGroup
                 value={portfolioView}
-                onChange={(val) => setPortfolioView(val as 'holdings' | 'market')}
-              />
+                onValueChange={(val) => setPortfolioView(val as 'holdings' | 'market')}
+                size="sm"
+                aria-label="Portfolio view mode"
+              >
+                <ToggleGroupItem value="holdings">Holdings</ToggleGroupItem>
+                <ToggleGroupItem value="market">Market</ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             {portfolioView === 'market' ? (

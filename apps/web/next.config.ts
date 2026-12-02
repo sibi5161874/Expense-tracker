@@ -13,7 +13,7 @@ const CSP = [
   // (institutions.ts); lh3.googleusercontent.com serves a Google OAuth user's own profile
   // picture (user_metadata.avatar_url); *.supabase.co serves a custom-uploaded avatar from
   // the "avatars" Storage bucket. No logo/avatar assets are bundled/hosted by this app itself.
-  "img-src 'self' data: blob: https://www.google.com https://lh3.googleusercontent.com https://*.supabase.co",
+  "img-src 'self' data: blob: https://www.google.com https://*.gstatic.com https://lh3.googleusercontent.com https://*.supabase.co",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com",
   // youtube.com/embed powers the optional landing-page promo video (constants.ts's

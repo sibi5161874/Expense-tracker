@@ -34,9 +34,9 @@ export function StatCard({
   compactValue,
 }: StatCardProps) {
   return (
-    <div className="bg-card min-h-[72px] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-      <div className="flex items-start justify-between">
-        <p className="text-muted-foreground text-xs sm:text-sm">{label}</p>
+    <div className="bg-card border border-border/60 min-h-[72px] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-muted-foreground text-xs sm:text-sm font-medium">{label}</p>
         <div className={cn("flex size-8 sm:size-9 items-center justify-center rounded-full shrink-0", ICON_TONE_CLASSES[tone])}>
           <Icon className="size-4 sm:size-4.5" />
         </div>
@@ -46,7 +46,7 @@ export function StatCard({
           <AmountText value={compactValue} compact colorBySign={false} className="text-xl sm:text-2xl font-semibold" />
         </p>
       ) : (
-        <p className="mt-2 sm:mt-3 text-xl sm:text-2xl font-semibold tabular-nums truncate">{value}</p>
+        <p className="mt-2 sm:mt-3 font-mono text-xl sm:text-2xl font-semibold tabular-nums truncate">{value}</p>
       )}
       {trend && (
         <p

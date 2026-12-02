@@ -15,7 +15,7 @@ import {
 import { formatINR, formatCompactCurrency } from '@repo/shared/utils/currency';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -333,7 +333,18 @@ export default function CalculatorsPage() {
 
       <Card>
         <CardContent className="space-y-6">
-          <SegmentedControl options={TAB_OPTIONS} value={tab} onChange={setTab} />
+          <ToggleGroup
+            value={tab}
+            onValueChange={(v) => setTab(v as CalcTab)}
+            size="sm"
+            aria-label="Calculator type"
+          >
+            {TAB_OPTIONS.map((opt) => (
+              <ToggleGroupItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
 
           {tab === 'sip' && <SipCalculator />}
           {tab === 'averaging' && <AveragingCalculator />}

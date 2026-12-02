@@ -101,7 +101,7 @@ export function AuthForm({ mode, initialError }: AuthFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-serif text-2xl font-medium tracking-tight text-foreground">
+        <CardTitle className="font-display text-2xl font-medium tracking-tight text-foreground">
           {mode === "login" ? "Log in" : "Create an account"}
         </CardTitle>
         <CardDescription>
@@ -166,8 +166,14 @@ export function AuthForm({ mode, initialError }: AuthFormProps) {
             )}
             {formError && <p className="text-destructive text-sm">{formError}</p>}
             {infoMessage && <p className="text-success text-sm">{infoMessage}</p>}
-            <Button type="submit" className="w-full" disabled={isPending}>
-              {mode === "login" ? "Log in" : "Sign up"}
+            <Button type="submit" className="btn-lit-edge w-full" disabled={isPending}>
+              {isPending
+                ? mode === "login"
+                  ? "Logging in…"
+                  : "Creating account…"
+                : mode === "login"
+                  ? "Log in"
+                  : "Sign up"}
             </Button>
           </form>
         </Form>
@@ -188,7 +194,7 @@ export function AuthForm({ mode, initialError }: AuthFormProps) {
           onClick={handleGoogleSignIn}
           disabled={isGoogleLoading}
         >
-          Google
+          {isGoogleLoading ? "Connecting…" : "Google"}
         </Button>
       </CardContent>
     </Card>

@@ -1,29 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Coffee, Copy, Check, Smartphone, PartyPopper, HandHeart, type LucideIcon } from 'lucide-react';
+import { Coffee, Smartphone, PartyPopper, HandHeart, type LucideIcon } from 'lucide-react';
 import QRCode from 'qrcode';
 import { UPI_ID, UPI_PAYEE_NAME, BMC_PAGE_URL } from '@/lib/constants';
-import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/action-buttons';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
 import { BuyMeACoffeeButton } from './BuyMeACoffeeButton';
 
 interface QrFrameProps {
   svg: string | null;
   label: string;
-  /** Tailwind arbitrary-value color token (e.g. "var(--color-success)") the corner brackets
+  /** CSS color token (e.g. "var(--color-success)") the corner brackets
    * and tint pick up — lets each panel's QR match its own brand accent. */
   accent: string;
 }
 
-/** A plain bordered square reads as an afterthought; the tinted ring + corner brackets give
- * the QR the "scan target" framing fintech apps use, while staying within this design
- * system's existing tokens (no new deps, no SVG asset). */
+/** Tinted ring + SVG viewfinder corner brackets framing the QR code cleanly. */
 function QrFrame({ svg, label, accent }: QrFrameProps) {
   return (
     <div
-      className="relative rounded-2xl p-3 shadow-sm ring-1"
+      className="relative rounded-2xl p-3 ring-1"
       style={{
         background: `color-mix(in oklch, ${accent} 8%, transparent)`,
         ['--tw-ring-color' as string]: `color-mix(in oklch, ${accent} 30%, transparent)`,
@@ -35,16 +32,21 @@ function QrFrame({ svg, label, accent }: QrFrameProps) {
         ) : (
           <div className="text-xs text-neutral-400">Generating QR…</div>
         )}
-        {(
-          [
-            '-top-1.5 -left-1.5 rounded-tl-lg border-t-2 border-l-2',
-            '-top-1.5 -right-1.5 rounded-tr-lg border-t-2 border-r-2',
-            '-bottom-1.5 -left-1.5 rounded-bl-lg border-b-2 border-l-2',
-            '-bottom-1.5 -right-1.5 rounded-br-lg border-b-2 border-r-2',
-          ] as const
-        ).map((pos) => (
-          <span key={pos} className={cn('absolute size-5', pos)} style={{ borderColor: accent }} />
-        ))}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 164 164"
+          className="pointer-events-none absolute -inset-1.5 size-[164px]"
+          fill="none"
+          stroke={accent}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M 2 20 V 8 Q 2 2 8 2 H 20" />
+          <path d="M 144 2 H 156 Q 162 2 162 8 V 20" />
+          <path d="M 2 144 V 156 Q 2 162 8 162 H 20" />
+          <path d="M 144 162 H 156 Q 162 162 162 156 V 144" />
+        </svg>
       </div>
     </div>
   );
@@ -74,7 +76,6 @@ export function DonateContent() {
   const [note, setNote] = useState(DEFAULT_NOTE);
   const [qrSvg, setQrSvg] = useState<string | null>(null);
   const [bmcQrSvg, setBmcQrSvg] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,12 +105,6 @@ export function DonateContent() {
       cancelled = true;
     };
   }, []);
-
-  async function handleCopy() {
-    await navigator.clipboard.writeText(UPI_ID);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
 
   return (
     <div className="grid gap-6 sm:grid-cols-2">
@@ -143,9 +138,7 @@ export function DonateContent() {
 
         <div className="mt-4 flex items-center gap-2">
           <code className="bg-muted flex-1 truncate rounded-lg px-3 py-2 text-xs">{UPI_ID}</code>
-          <Button type="button" variant="outline" size="icon-sm" onClick={handleCopy} aria-label="Copy UPI ID">
-            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-          </Button>
+          <CopyButton value={UPI_ID} label="Copy" />
         </div>
 
         <div className="mt-4">
