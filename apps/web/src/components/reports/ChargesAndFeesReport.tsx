@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ReceiptText, ArrowDownLeft, ArrowUpRight, Percent, Building2 } from 'lucide-react';
 import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
@@ -24,6 +24,7 @@ const SYMBOL_CHART_CONFIG: ChartConfig = {
 };
 
 export function ChargesAndFeesReport() {
+  const chartRef = useRef<HTMLDivElement>(null);
   const { data: investments, isLoading, error } = useAllInvestmentLog();
   const [selectedFY, setSelectedFY] = useState<string>('all');
   const [onlyShowWithFees, setOnlyShowWithFees] = useState<boolean>(true);
@@ -206,6 +207,7 @@ export function ChargesAndFeesReport() {
     <ReportContainer
       title="Charges & Fees Report"
       description="Brokerage, STT, GST, and exchange fees breakdown across trades and financial years."
+      chartRef={chartRef}
       excelSheets={[
         {
           name: 'Charges & Fees',
@@ -284,7 +286,7 @@ export function ChargesAndFeesReport() {
       </div>
 
       {/* Visual Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div ref={chartRef} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Fees by Month */}
         <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
           <h2 className="mb-4 text-sm font-semibold">Charges & Fees by Month</h2>

@@ -5,6 +5,7 @@ import type { SymbolHolding } from '@repo/shared/logic';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AmountText } from '@/components/shared/AmountText';
+import { HoldingActionsMenu } from '@/components/investments/HoldingActionsMenu';
 
 const NUMERIC_HEAD = 'text-right text-xs font-medium text-muted-foreground';
 const NUMERIC_CELL = 'text-right font-mono tabular-nums';
@@ -87,14 +88,23 @@ export function HoldingsTable({
               )}
               style={animateRows ? { animationDelay: `${index * 20}ms`, animationFillMode: 'both' } : undefined}
             >
-              {/* Primary line: ticker + current value */}
+              {/* Primary line: ticker + current value + options menu */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 truncate font-medium text-foreground">
                   <span className="truncate">{displayNames?.[holding.symbol] || holding.symbol}</span>
                   {isTradingViewAsset && <ExternalLink className="text-muted-foreground/60 size-3 shrink-0" />}
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="flex items-center gap-1 shrink-0 text-right">
                   <AmountText value={holding.currentValue} colorBySign={false} className="font-semibold text-foreground" />
+                  <HoldingActionsMenu
+                    holding={holding}
+                    displayName={displayNames?.[holding.symbol]}
+                    tradingViewUrl={
+                      isTradingViewAsset
+                        ? getTradingViewUrl(holding.symbol, holding.exchange, holding.assetType)
+                        : undefined
+                    }
+                  />
                 </div>
               </div>
 
@@ -159,8 +169,9 @@ export function HoldingsTable({
               <TableHead className={NUMERIC_HEAD}>Current Price</TableHead>
               <TableHead className={NUMERIC_HEAD}>Invested</TableHead>
               <TableHead className={NUMERIC_HEAD}>Current Value</TableHead>
-              <TableHead className={NUMERIC_HEAD}>P&L</TableHead>
-              <TableHead className={NUMERIC_HEAD}>P&L %</TableHead>
+              <TableHead className={NUMERIC_HEAD}>P&amp;L</TableHead>
+              <TableHead className={NUMERIC_HEAD}>P&amp;L %</TableHead>
+              <TableHead className="w-10 text-right text-xs font-medium text-muted-foreground" />
             </TableRow>
           </TableHeader>
           <TableBody className="[&_tr:nth-child(even)]:bg-muted/40">
@@ -253,12 +264,23 @@ export function HoldingsTable({
                       {(holding.returnPct * 100).toFixed(2)}%
                     </span>
                   </TableCell>
+                  <TableCell className="text-right px-2">
+                    <HoldingActionsMenu
+                      holding={holding}
+                      displayName={displayNames?.[holding.symbol]}
+                      tradingViewUrl={
+                        isTradingViewAsset
+                          ? getTradingViewUrl(holding.symbol, holding.exchange, holding.assetType)
+                          : undefined
+                      }
+                    />
+                  </TableCell>
                 </TableRow>
               );
             })}
             {holdings.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={9} className="text-muted-foreground h-32 text-center">
+                <TableCell colSpan={10} className="text-muted-foreground h-32 text-center">
                   No holdings match the selected filters.
                 </TableCell>
               </TableRow>

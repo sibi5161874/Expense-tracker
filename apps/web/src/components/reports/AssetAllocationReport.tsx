@@ -7,6 +7,7 @@ import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
 import { groupInvestmentsBySymbol } from '@repo/shared/logic';
 import { ReportContainer } from '@/components/shared/ReportContainer';
 import { ExpenseBreakdownChart } from '@/components/shared/ExpenseBreakdownChart';
+import { PortfolioAllocationAnalytics } from '@/components/portfolio/PortfolioAllocationAnalytics';
 import { ErrorState } from '@/components/shared/QueryState';
 import { ReportSkeleton } from '@/components/shared/ReportSkeleton';
 
@@ -57,12 +58,14 @@ export function AssetAllocationReport() {
         </Link>
       </div>
 
+      <PortfolioAllocationAnalytics holdings={holdings} />
+
       <div ref={chartRef} className="grid gap-4 lg:grid-cols-2">
-        <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+        <div className="bg-card border-border/60 rounded-2xl border p-5">
           <h2 className="mb-4 text-sm font-semibold">By Asset Type</h2>
           <ExpenseBreakdownChart data={byAssetType} compact emptyMessage="No holdings yet." />
         </div>
-        <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
+        <div className="bg-card border-border/60 rounded-2xl border p-5">
           <h2 className="mb-4 text-sm font-semibold">By Holding</h2>
           <ExpenseBreakdownChart data={byHolding} compact emptyMessage="No holdings yet." />
         </div>

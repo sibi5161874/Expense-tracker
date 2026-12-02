@@ -104,15 +104,13 @@ export default function OverallReportPage() {
       }> = [];
 
       try {
-        const { rasterizeSvgToPng, pickChartSvg } = await import('@/lib/exportChartReportToPdf');
+        const { rasterizeSvgToPng, pickChartSvg, pickAllChartSvgs } = await import('@/lib/exportChartReportToPdf');
         const chartSections = [
           { title: 'Monthly Summary', selector: '#monthly-summary' },
           { title: 'Budget vs Actual', selector: '#budget-vs-actual' },
           { title: 'Category Breakdown', selector: '#category-breakdown' },
           { title: 'Spending Trend', selector: '#spending-trend' },
           { title: 'Account-wise Flow', selector: '#account-wise-flow' },
-          { title: 'Asset Allocation', selector: '#asset-allocation' },
-          { title: 'Portfolio Summary', selector: '#portfolio-summary' },
         ];
 
         for (const item of chartSections) {
@@ -129,6 +127,24 @@ export default function OverallReportPage() {
                 height: rect.height || 200,
               });
             }
+          }
+        }
+
+        // Asset Allocation has two separate donut charts (By Asset Type, By Holding)
+        const allocContainer = document.querySelector('#asset-allocation') as HTMLElement | null;
+        if (allocContainer) {
+          const allocSvgs = pickAllChartSvgs(allocContainer);
+          const allocTitles = ['Asset Allocation — By Asset Type', 'Asset Allocation — By Holding'];
+          for (let idx = 0; idx < Math.min(allocSvgs.length, allocTitles.length); idx++) {
+            const svg = allocSvgs[idx]!;
+            const dataUrl = await rasterizeSvgToPng(svg, '#ffffff');
+            const rect = svg.getBoundingClientRect();
+            chartAttachments.push({
+              sectionTitle: allocTitles[idx]!,
+              dataUrl,
+              width: rect.width || 210,
+              height: rect.height || 210,
+            });
           }
         }
       } catch {

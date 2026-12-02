@@ -11,10 +11,17 @@ vi.mock('jspdf', () => ({
   jsPDF: vi.fn().mockImplementation(() => ({
     setFontSize: vi.fn(),
     setTextColor: vi.fn(),
+    setFillColor: vi.fn(),
+    roundedRect: vi.fn(),
+    setFont: vi.fn(),
+    setDrawColor: vi.fn(),
+    line: vi.fn(),
+    getNumberOfPages: vi.fn(() => 1),
+    setPage: vi.fn(),
     text: docText,
     addImage: docAddImage,
     save: docSave,
-    internal: { pageSize: { getWidth: () => 595 } },
+    internal: { pageSize: { getWidth: () => 595, getHeight: () => 842 } },
   })),
 }));
 

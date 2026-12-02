@@ -19,6 +19,7 @@ import { HoldingsTable } from '@/components/investments/HoldingsTable';
 import { TaxLossHarvestingCard } from '@/components/investments/TaxLossHarvestingCard';
 import { LossMakingHoldingsCard } from '@/components/portfolio/LossMakingHoldingsCard';
 import { AssetClassBreakdownCard } from '@/components/portfolio/AssetClassBreakdownCard';
+import { PortfolioAllocationAnalytics } from '@/components/portfolio/PortfolioAllocationAnalytics';
 import { AssetClassTabs } from '@/components/portfolio/AssetClassTabs';
 import { HoldingsFilterBar } from '@/components/portfolio/HoldingsFilterBar';
 import { LoadingState, ErrorState } from '@/components/shared/QueryState';
@@ -40,7 +41,7 @@ export default function PortfolioPage() {
   useAutoRefreshPrices();
 
   // View state: Holdings vs Market Heatmap
-  const [portfolioView, setPortfolioView] = useState<'holdings' | 'market'>('holdings');
+  const [portfolioView, setPortfolioView] = useState<'holdings' | 'analytics' | 'market'>('holdings');
 
   // Filter & sort state for holdings table
   const [selectedAssetTab, setSelectedAssetTab] = useState('All');
@@ -244,17 +245,20 @@ export default function PortfolioPage() {
             <div className="flex items-center justify-between">
               <ToggleGroup
                 value={portfolioView}
-                onValueChange={(val) => setPortfolioView(val as 'holdings' | 'market')}
+                onValueChange={(val) => setPortfolioView(val as 'holdings' | 'analytics' | 'market')}
                 size="sm"
                 aria-label="Portfolio view mode"
               >
                 <ToggleGroupItem value="holdings">Holdings</ToggleGroupItem>
+                <ToggleGroupItem value="analytics">Analytics</ToggleGroupItem>
                 <ToggleGroupItem value="market">Market</ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             {portfolioView === 'market' ? (
               <MarketHeatmapClient />
+            ) : portfolioView === 'analytics' ? (
+              <PortfolioAllocationAnalytics holdings={holdings} displayNames={displayNames} />
             ) : (
               <>
                 {/* Asset Class Filter Tabs */}

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ExcelSheet } from './exportToExcel';
+import { drawPdfHeaderBanner, drawPdfPageFooters, formatPdfCell } from './exportToPdf';
 
 const PAGE_MARGIN = 40;
 const PAGE_BREAK_Y = 700;
@@ -47,19 +48,30 @@ export function withLightThemeVars<T>(read: () => T): T {
   }
 }
 
-/** Picks the chart's own drawing surface out of a container that may hold several `<svg>`
- * elements — recharts renders each Legend entry's swatch as its own small `<svg>` (e.g. a
- * 16x16 circle icon), and those sit earlier in the DOM than the actual chart surface. Taking
- * the first svg in the container silently rasterized that tiny icon instead of the chart,
- * stretched across the page — which is why exports looked like a solid black blob. The real
- * chart surface is reliably the largest svg in the container, regardless of DOM order or
- * recharts' internal class names. */
-export function pickChartSvg(container: HTMLElement): SVGSVGElement | undefined {
-  return [...container.querySelectorAll('svg')].sort((a, b) => {
+/** Picks all real chart `<svg>` surfaces inside a container, ignoring small UI/legend icons (< 80x60px). */
+export function pickAllChartSvgs(container: HTMLElement): SVGSVGElement[] {
+  const candidates = [...container.querySelectorAll('svg')].filter((svg) => {
+    const rect = svg.getBoundingClientRect();
+    return rect.width >= 80 && rect.height >= 60;
+  });
+
+  // Prefer Recharts chart surfaces when present
+  const rechartsSurfaces = candidates.filter((svg) => svg.classList.contains('recharts-surface'));
+  const pool = rechartsSurfaces.length > 0 ? rechartsSurfaces : candidates;
+
+  return pool.sort((a, b) => {
     const ra = a.getBoundingClientRect();
     const rb = b.getBoundingClientRect();
     return rb.width * rb.height - ra.width * ra.height;
-  })[0];
+  });
+}
+
+/** Picks the chart's own drawing surface out of a container that may hold several `<svg>`
+ * elements — recharts renders each Legend entry's swatch as its own small `<svg>` (e.g. a
+ * 16x16 circle icon), and StatCard renders 20x20 Lucide icons. Filtering for >= 80x60px
+ * ensures small UI icons are never mistaken for a chart and stretched across the PDF. */
+export function pickChartSvg(container: HTMLElement): SVGSVGElement | undefined {
+  return pickAllChartSvgs(container)[0];
 }
 
 /** Exported for direct unit testing — this is the exact substitution that stands in for the
@@ -132,32 +144,32 @@ export async function exportChartReportToPdf(
   sheets: ExcelSheet[],
   filename: string
 ) {
-  const svg = pickChartSvg(chartContainer);
+  const svgs = pickAllChartSvgs(chartContainer);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const imageWidth = pageWidth - PAGE_MARGIN * 2;
-  let y = 50;
+  let y = drawPdfHeaderBanner(doc, title, description);
 
-  doc.setFontSize(16);
-  doc.text(title, PAGE_MARGIN, y);
-  y += 18;
-
-  if (description) {
-    doc.setFontSize(10);
-    doc.setTextColor(110);
-    doc.text(description, PAGE_MARGIN, y);
-    doc.setTextColor(0);
-    y += 22;
-  }
-
-  if (svg) {
+  for (const svg of svgs) {
     try {
       const dataUrl = await rasterizeSvgToPng(svg, '#ffffff');
       const rect = svg.getBoundingClientRect();
-      const imageHeight = rect.width > 0 ? (rect.height / rect.width) * imageWidth : 0;
-      if (imageHeight > 0) {
-        doc.addImage(dataUrl, 'PNG', PAGE_MARGIN, y, imageWidth, imageHeight);
-        y += imageHeight + 24;
+      if (rect.width > 0 && rect.height > 0) {
+        const maxH = 220;
+        const aspect = rect.width / rect.height;
+        let renderW = imageWidth;
+        let renderH = renderW / aspect;
+        if (renderH > maxH) {
+          renderH = maxH;
+          renderW = renderH * aspect;
+        }
+        if (y + renderH > PAGE_BREAK_Y) {
+          doc.addPage();
+          y = 45;
+        }
+        const renderX = PAGE_MARGIN + (imageWidth - renderW) / 2;
+        doc.addImage(dataUrl, 'PNG', renderX, y, renderW, renderH);
+        y += renderH + 20;
       }
     } catch {
       // The chart image failed to rasterize — the table below still makes the export
@@ -169,25 +181,62 @@ export async function exportChartReportToPdf(
     if (sheet.rows.length === 0) continue;
     if (y > PAGE_BREAK_Y) {
       doc.addPage();
-      y = 50;
+      y = 45;
     }
 
     const columns = Object.keys(sheet.rows[0]!);
-    doc.setFontSize(12);
-    doc.text(sheet.name, PAGE_MARGIN, y);
+    doc.setFillColor(16, 185, 129);
+    doc.roundedRect(PAGE_MARGIN, y + 2, 4, 12, 2, 2, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(sheet.name, PAGE_MARGIN + 10, y + 12);
+    y += 18;
+
+    const numericCols = new Set<number>();
+    const body = sheet.rows.map((row) =>
+      columns.map((c, idx) => {
+        const formatted = formatPdfCell(row[c]);
+        if (formatted.isNumeric) numericCols.add(idx);
+        return formatted.text;
+      })
+    );
+
+    const columnStyles: Record<number, { halign: 'right' }> = {};
+    for (const idx of numericCols) {
+      columnStyles[idx] = { halign: 'right' };
+    }
 
     autoTable(doc, {
-      startY: y + 8,
+      startY: y,
       head: [columns],
-      body: sheet.rows.map((row) => columns.map((c) => String(row[c] ?? ''))),
-      styles: { fontSize: 8, cellPadding: 4 },
-      headStyles: { fillColor: [230, 230, 230], textColor: 20 },
+      body,
+      columnStyles,
+      styles: {
+        fontSize: 8,
+        cellPadding: 4.5,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.5,
+      },
+      headStyles: {
+        fillColor: [15, 23, 42],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
       margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
     });
 
     const table = doc as unknown as { lastAutoTable?: { finalY: number } };
-    y = (table.lastAutoTable?.finalY ?? y) + 28;
+    y = (table.lastAutoTable?.finalY ?? y) + 24;
   }
+
+  drawPdfPageFooters(doc);
 
   doc.save(`${filename}.pdf`);
 }

@@ -2,13 +2,14 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Trash2 } from 'lucide-react';
+import { Database, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { AsyncButton } from '@/components/ui/action-buttons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useTranslation } from '@/contexts/LocaleContext';
 
 // Easter egg: click "in" then "it" then "in" then "it" (matching the sequence below) in the
 // delete-account copy to find a hidden page. Purely order-based, no time expiry — an earlier
@@ -19,12 +20,23 @@ const EASTER_EGG_SEQUENCE = ['in', 'it', 'in', 'it'];
 export function DataTab() {
   const { user, signOut } = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
   // const [isExporting, setIsExporting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const { t } = useTranslation();
+
+  async function handleSeedDemo() {
+    const res = await fetch('/api/account/seed-demo', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error ?? 'Failed to load demo data');
+      throw new Error(data.error ?? 'Failed to load demo data');
+    }
+    await queryClient.invalidateQueries();
+    toast.success('Demo data loaded across Transactions, Investments, Assets, Goals & Cashbook.');
+  }
 
   const eggProgressRef = useRef(0);
 
@@ -81,6 +93,26 @@ export function DataTab() {
 
   return (
     <div className="space-y-6">
+      <div className="bg-card border-border/60 rounded-2xl border p-5">
+        <div className="flex items-center gap-2">
+          <Database className="text-primary size-4" />
+          <h2 className="text-sm font-semibold">Populate demo data</h2>
+        </div>
+        <p className="text-muted-foreground mt-1 mb-4 text-sm">
+          Seed realistic Indian transactions, budgets, stocks &amp; ETFs, goals, cashbook entries,
+          fixed deposits, gold, EPF/PPF/NPS/SGB, loans, and insurance policies so you can explore
+          every dashboard, chart, and report.
+        </p>
+        <AsyncButton
+          variant="outline"
+          action={handleSeedDemo}
+          loadingLabel="Populating demo data…"
+          successLabel="Demo data loaded!"
+        >
+          Load demo data
+        </AsyncButton>
+      </div>
+
       {/* 
       <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
         <h2 className="text-sm font-semibold">Export your data</h2>
