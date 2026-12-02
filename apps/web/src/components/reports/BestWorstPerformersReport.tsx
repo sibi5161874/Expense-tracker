@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { Cell, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
+import { useHoldings } from '@/hooks/useHoldings';
 import { groupInvestmentsBySymbol } from '@repo/shared/logic';
 import { ReportContainer } from '@/components/shared/ReportContainer';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
@@ -22,13 +23,15 @@ interface PerformerRow {
 export function BestWorstPerformersReport() {
   const chartRef = useRef<HTMLDivElement>(null);
   const { data: investments, isLoading, error } = useAllInvestmentLog();
+  const { data: holdingRows } = useHoldings();
 
   const holdings = useMemo(() => {
-    const grouped = investments ? groupInvestmentsBySymbol(investments) : [];
+    const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
+    const grouped = investments ? groupInvestmentsBySymbol(investments, livePriceOverrides) : [];
     return [...grouped]
       .sort((a, b) => b.returnPct - a.returnPct)
       .map((h) => ({ symbol: h.symbol, returnPct: Number((h.returnPct * 100).toFixed(2)) }));
-  }, [investments]);
+  }, [investments, holdingRows]);
 
   if (isLoading) return <ReportSkeleton />;
   if (error) return <ErrorState error={error} />;

@@ -3,6 +3,7 @@
 import { useMemo, useState, useRef } from 'react';
 import { Target, Scale, AlertTriangle, CheckCircle2, TrendingUp, SlidersHorizontal, RefreshCw, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
+import { useHoldings } from '@/hooks/useHoldings';
 import { groupInvestmentsBySymbol } from '@repo/shared/logic';
 import { formatCurrency, formatCompactCurrency } from '@repo/shared/utils';
 import { useCurrency } from '@/contexts/CurrencyContext';
@@ -90,7 +91,12 @@ export function PortfolioDiversificationReport() {
     }
   };
 
-  const holdings = useMemo(() => (investments ? groupInvestmentsBySymbol(investments) : []), [investments]);
+  const { data: holdingRows } = useHoldings();
+
+  const holdings = useMemo(() => {
+    const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
+    return investments ? groupInvestmentsBySymbol(investments, livePriceOverrides) : [];
+  }, [investments, holdingRows]);
 
   const totalPortfolioValue = useMemo(
     () => holdings.reduce((sum, h) => sum + (h.currentValue || 0), 0),

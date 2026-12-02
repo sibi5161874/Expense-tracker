@@ -186,16 +186,22 @@ export async function parseExcelWorkbook(
       const values = row.values as unknown[];
       const rowCells = Array.isArray(values) ? values.slice(1) : [];
 
-      const cells = rowCells.map((cell) => {
+      const cells = Array.from(rowCells, (cell) => {
         if (cell === null || cell === undefined) return '';
         if (cell instanceof Date) {
-          return cell.toISOString().split('T')[0] ?? '';
+          const y = cell.getUTCFullYear();
+          const m = String(cell.getUTCMonth() + 1).padStart(2, '0');
+          const d = String(cell.getUTCDate()).padStart(2, '0');
+          return `${y}-${m}-${d}`;
         }
         if (typeof cell === 'object') {
           const obj = cell as Record<string, unknown>;
           if (obj.result !== undefined && obj.result !== null) {
             if (obj.result instanceof Date) {
-              return obj.result.toISOString().split('T')[0] ?? '';
+              const y = obj.result.getUTCFullYear();
+              const m = String(obj.result.getUTCMonth() + 1).padStart(2, '0');
+              const d = String(obj.result.getUTCDate()).padStart(2, '0');
+              return `${y}-${m}-${d}`;
             }
             return String(obj.result);
           }

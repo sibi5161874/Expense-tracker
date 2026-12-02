@@ -7,6 +7,7 @@ import { BROKERS } from '@repo/shared/logic';
 import { useAccounts } from '@/hooks/useAccounts';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { accountItems } from '@/components/shared/form-fields/AccountSelectField';
 import { ImportResultSummary, type ImportResult } from '@/components/shared/ImportResultSummary';
@@ -28,12 +29,24 @@ interface BrokerImportDialogProps {
 const COMMIT_CHUNK_SIZE = 200;
 
 type Step = 'options' | 'previewing' | 'mapping' | 'preview' | 'committing' | 'partial' | 'done';
+type ImportMode = 'tradebook' | 'tax_pnl';
+
+function isTaxPnlWorkbook(sheets: Record<string, string[][]>): boolean {
+  const names = Object.keys(sheets);
+  return names.some(
+    (s) =>
+      /tradewise\s*exits/i.test(s) ||
+      (/equity\s*(and|&)\s*non\s*equity/i.test(s) &&
+        names.some((other) => /other\s*debits|dividend/i.test(other)))
+  );
+}
 
 export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
   const queryClient = useQueryClient();
   const { data: accounts } = useAccounts(true);
   const accountItemsMap = useMemo(() => accountItems(accounts), [accounts]);
   const [step, setStep] = useState<Step>('options');
+  const [importMode, setImportMode] = useState<ImportMode>('tradebook');
   const [broker, setBroker] = useState<string>('ZERODHA');
   const [linkedAccountId, setLinkedAccountId] = useState<string>('');
   const [settlementAccountId, setSettlementAccountId] = useState<string>('');
@@ -103,15 +116,29 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
     try {
       if (await isExcelFile(file)) {
         const sheets = await parseExcelWorkbook(file);
-        const hasTradewiseExits = Object.keys(sheets).some((s) => /tradewise\s*exits/i.test(s));
-        if (hasTradewiseExits) {
+        if (isTaxPnlWorkbook(sheets)) {
           setWorkbookData({ sheets });
           setCsvText(null);
           const preview = await runImportWorkbook({ sheets }, false);
           if (preview) {
+            if (preview.validCount === 0 && preview.duplicateCount === 0 && preview.errors.length === 0) {
+              setErrorMessage(
+                'No equity trades, charges, or dividends were found in this Tax P&L workbook. Please verify the file has populated rows.'
+              );
+              setStep('options');
+              return;
+            }
             setResult(preview);
             setStep('preview');
           }
+          return;
+        }
+        if (importMode === 'tax_pnl') {
+          const found = Object.keys(sheets).join(', ') || 'none';
+          setErrorMessage(
+            `This Excel file does not look like a Zerodha Tax P&L workbook (found sheets: ${found}). Upload the Tax P&L (.xlsx) from Zerodha Console → Reports → Tax P&L, or switch to the Tradebook tab.`
+          );
+          setStep('options');
           return;
         }
         const text = await parseExcelToCsv(file);
@@ -259,9 +286,7 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
         <DialogHeader>
           <DialogTitle>Import from Broker</DialogTitle>
           <DialogDescription>
-            Upload your broker&apos;s own tradebook export as-is — no template needed. Columns are detected
-            automatically; if anything is unclear you&apos;ll be asked to map them, so nothing is ever guessed
-            silently.
+            Import your broker&apos;s tradebook or Zerodha Tax P&amp;L report as-is — no template needed.
           </DialogDescription>
         </DialogHeader>
 
@@ -270,10 +295,35 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
 
         {step === 'options' && (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">Report Type</span>
+              <ToggleGroup
+                value={importMode}
+                onValueChange={(v) => {
+                  const nextMode = v as ImportMode;
+                  setImportMode(nextMode);
+                  setErrorMessage(null);
+                  if (nextMode === 'tax_pnl') setBroker('ZERODHA');
+                }}
+                size="sm"
+                aria-label="Broker report type"
+              >
+                <ToggleGroupItem value="tradebook">Tradebook</ToggleGroupItem>
+                <ToggleGroupItem value="tax_pnl">Tax P&amp;L Report</ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            {importMode === 'tax_pnl' && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground leading-relaxed">
+                Download from <span className="font-medium text-foreground">Zerodha Console → Reports → Tax P&amp;L (.xlsx)</span>.
+                Imports equity buy/sell trades, per-trade charges (brokerage, STT, GST, stamp duty), other debits/credits, and dividends.
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium">Broker</label>
-                <Select value={broker} onValueChange={(v) => setBroker(v ?? 'ZERODHA')}>
+                <Select value={broker} onValueChange={(v) => setBroker(v ?? 'ZERODHA')} disabled={importMode === 'tax_pnl'}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -314,40 +364,46 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
               </div>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">
-                Dividend Settlement Account{' '}
-                <span className="text-muted-foreground text-xs font-normal">
-                  (Bank account where dividends are credited)
-                </span>
-              </label>
-              <Select
-                items={accountItemsMap}
-                value={settlementAccountId}
-                onValueChange={(v) => setSettlementAccountId(v ?? '')}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select bank account for dividends">
-                    {settlementAccountId ? accountItemsMap[settlementAccountId] ?? settlementAccountId : undefined}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {accounts?.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name} ({a.type})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {importMode === 'tax_pnl' && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">
+                  Dividend Settlement Account{' '}
+                  <span className="text-muted-foreground text-xs font-normal">
+                    (Bank account where dividends are credited)
+                  </span>
+                </label>
+                <Select
+                  items={accountItemsMap}
+                  value={settlementAccountId}
+                  onValueChange={(v) => setSettlementAccountId(v ?? '')}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select bank account for dividends">
+                      {settlementAccountId ? accountItemsMap[settlementAccountId] ?? settlementAccountId : undefined}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts?.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.name} ({a.type})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <FileDropzone
               onFile={handleFile}
               disabled={!linkedAccountId}
-              accept=".csv,.xlsx,.xls"
-              title="Click to choose your tradebook file"
-              subtitle="CSV or Excel (.xlsx) export from your broker"
-              disabledSubtitle="Select a linked account first"
+              accept={importMode === 'tax_pnl' ? '.xlsx,.xls' : '.csv,.xlsx,.xls'}
+              title={importMode === 'tax_pnl' ? 'Click to choose your Tax P&L (.xlsx) file' : 'Click to choose your tradebook file'}
+              subtitle={
+                importMode === 'tax_pnl'
+                  ? 'Multi-sheet Zerodha Tax P&L Excel workbook (Tradewise Exits, Charges & Dividends)'
+                  : 'CSV or Excel (.xlsx) export from your broker'
+              }
+              disabledSubtitle="Select a broker / demat account first"
             />
           </div>
         )}

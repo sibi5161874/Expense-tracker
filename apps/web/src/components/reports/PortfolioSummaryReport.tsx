@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { Wallet, LineChart, TrendingUp, Percent, ReceiptText } from 'lucide-react';
 import { useAllInvestmentLog } from '@/hooks/useInvestmentLog';
+import { useHoldings } from '@/hooks/useHoldings';
 import { formatINR } from '@repo/shared/utils/currency';
 import { groupInvestmentsBySymbol, summarizeHoldings } from '@repo/shared/logic';
 import { ReportContainer } from '@/components/shared/ReportContainer';
@@ -13,8 +14,12 @@ import { ReportSkeleton } from '@/components/shared/ReportSkeleton';
 
 export function PortfolioSummaryReport() {
   const { data: investments, isLoading, error } = useAllInvestmentLog();
+  const { data: holdingRows } = useHoldings();
 
-  const holdings = useMemo(() => (investments ? groupInvestmentsBySymbol(investments) : []), [investments]);
+  const holdings = useMemo(() => {
+    const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
+    return investments ? groupInvestmentsBySymbol(investments, livePriceOverrides) : [];
+  }, [investments, holdingRows]);
   const summary = useMemo(() => summarizeHoldings(holdings), [holdings]);
 
   if (isLoading) return <ReportSkeleton />;

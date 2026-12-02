@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
 import { useNetWorthRawData } from '@/hooks/useNetWorthRawData';
+import { useHoldings } from '@/hooks/useHoldings';
 import { useFxRates } from '@/hooks/useFxRates';
 import {
   calculateAccountBalances,
@@ -33,6 +34,7 @@ interface NetWorthRow {
 export function NetWorthReport() {
   const chartRef = useRef<HTMLDivElement>(null);
   const { data: raw, isLoading, error } = useNetWorthRawData();
+  const { data: holdingRows } = useHoldings();
   const { rates: fxRates, isStale: fxRatesStale, fetchedAt: fxRatesFetchedAt } = useFxRates();
 
   const conversion = useMemo(() => {
@@ -43,7 +45,8 @@ export function NetWorthReport() {
 
   const breakdown = useMemo(() => {
     if (!raw || !conversion) return null;
-    const holdings = groupInvestmentsBySymbol(raw.investments);
+    const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
+    const holdings = groupInvestmentsBySymbol(raw.investments, livePriceOverrides);
     return calculateNetWorth({
       accountBalances: conversion.convertedBalances,
       activeFixedDeposits: raw.fixed_deposits.filter((fd) => !fd.withdrawn),
@@ -61,7 +64,7 @@ export function NetWorthReport() {
       portfolioCurrentValue: summarizeHoldings(holdings).currentValue,
       liabilities: raw.liabilities,
     });
-  }, [raw, conversion]);
+  }, [raw, conversion, holdingRows]);
 
   if (isLoading) return <ReportSkeleton />;
   if (error) return <ErrorState error={error} />;

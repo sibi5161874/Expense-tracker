@@ -522,6 +522,7 @@ export function parseZerodhaTaxPnlAdvanced(
   const sheet1 = findSheet(workbook, /tradewise\s*exits/i);
   if (sheet1) {
     let currentSection: string | null = null;
+    let inSkippedSection = false;
     let colMap: Record<string, number> | null = null;
 
     for (let i = 0; i < sheet1.rows.length; i++) {
@@ -532,7 +533,10 @@ export function parseZerodhaTaxPnlAdvanced(
       let foundSectionMatch: string | null = null;
       for (let c = 0; c < Math.min(row.length, 4); c++) {
         const cellText = cleanCell(row[c]);
-        const secMatch = /^Equity\s*-\s*(Intraday|Short\s*Term|Long\s*Term|Buyback)/i.exec(cellText);
+        const secMatch =
+          /^(?:Equity(?:\s*-\s*|\s+))?(Intraday|Short\s*Term|Long\s*Term|Buyback|Delivery)$/i.exec(cellText) ??
+          /^Equity\s*-\s*(Intraday|Short\s*Term|Long\s*Term|Buyback|Delivery)/i.exec(cellText) ??
+          /^Equity$/i.exec(cellText);
         if (secMatch) {
           foundSectionMatch = cellText;
           break;
@@ -546,45 +550,48 @@ export function parseZerodhaTaxPnlAdvanced(
       if (foundSectionMatch) {
         if (foundSectionMatch === '__SKIP__') {
           currentSection = null;
+          inSkippedSection = true;
         } else {
           currentSection = foundSectionMatch;
+          inSkippedSection = false;
         }
         colMap = null;
         continue;
       }
 
-      if (!currentSection) continue;
+      if (inSkippedSection) continue;
 
-      // Look for the table header row
-      if (colMap === null) {
-        const normalizedCells = row.map((c) => cleanCell(c).toLowerCase());
-        const hasSymbol = normalizedCells.some((c) => c === 'symbol');
-        const hasDateOrQty = normalizedCells.some((c) => c.includes('date') || c.includes('quantity') || c === 'qty');
+      // Look for the table header row (or re-detect if a new table header appears)
+      const normalizedCells = row.map((c) => cleanCell(c).toLowerCase());
+      const hasSymbol = normalizedCells.some((c) => c === 'symbol');
+      const hasDateOrQty = normalizedCells.some((c) => c.includes('date') || c.includes('quantity') || c === 'qty');
 
-        if (hasSymbol && hasDateOrQty) {
-          colMap = {};
-          for (let c = 0; c < normalizedCells.length; c++) {
-            const cell = normalizedCells[c]!;
-            if (cell === 'symbol') colMap.symbol = c;
-            else if (cell === 'isin') colMap.isin = c;
-            else if (cell.includes('entry') && cell.includes('date')) colMap.entryDate = c;
-            else if (cell.includes('exit') && cell.includes('date')) colMap.exitDate = c;
-            else if (cell.includes('quantity') || cell === 'qty') colMap.quantity = c;
-            else if (cell.includes('buy') && cell.includes('value')) colMap.buyValue = c;
-            else if (cell.includes('sell') && cell.includes('value')) colMap.sellValue = c;
-            else if (cell === 'brokerage') colMap.brokerage = c;
-            else if (cell.includes('exchange') && cell.includes('charge')) colMap.exchangeCharges = c;
-            else if (cell === 'ipft') colMap.ipft = c;
-            else if (cell.includes('sebi')) colMap.sebiCharges = c;
-            else if (cell === 'cgst') colMap.cgst = c;
-            else if (cell === 'sgst') colMap.sgst = c;
-            else if (cell === 'igst') colMap.igst = c;
-            else if (cell.includes('stamp')) colMap.stampDuty = c;
-            else if (cell === 'stt' || cell.includes('securities transaction tax')) colMap.stt = c;
-          }
-          continue;
+      if (hasSymbol && hasDateOrQty) {
+        if (!currentSection) currentSection = 'Equity';
+        colMap = {};
+        for (let c = 0; c < normalizedCells.length; c++) {
+          const cell = normalizedCells[c]!;
+          if (cell === 'symbol') colMap.symbol = c;
+          else if (cell === 'isin') colMap.isin = c;
+          else if ((cell.includes('entry') || cell.includes('buy')) && cell.includes('date')) colMap.entryDate = c;
+          else if ((cell.includes('exit') || cell.includes('sell')) && cell.includes('date')) colMap.exitDate = c;
+          else if (cell.includes('quantity') || cell === 'qty') colMap.quantity = c;
+          else if (cell.includes('buy') && cell.includes('value')) colMap.buyValue = c;
+          else if (cell.includes('sell') && cell.includes('value')) colMap.sellValue = c;
+          else if (cell === 'brokerage') colMap.brokerage = c;
+          else if (cell.includes('exchange') && cell.includes('charge')) colMap.exchangeCharges = c;
+          else if (cell === 'ipft') colMap.ipft = c;
+          else if (cell.includes('sebi')) colMap.sebiCharges = c;
+          else if (cell === 'cgst') colMap.cgst = c;
+          else if (cell === 'sgst') colMap.sgst = c;
+          else if (cell === 'igst') colMap.igst = c;
+          else if (cell.includes('stamp')) colMap.stampDuty = c;
+          else if (cell === 'stt' || cell.includes('securities transaction tax')) colMap.stt = c;
         }
+        continue;
       }
+
+      if (!currentSection) continue;
 
       // If header is mapped, parse trade row
       if (colMap && colMap.symbol !== undefined) {
@@ -811,7 +818,7 @@ export function parseZerodhaTaxPnlAdvanced(
   // --------------------------------------------------------------------------
   // 3. Sheet 10: "Dividends & Interest"
   // --------------------------------------------------------------------------
-  const sheet10 = findSheet(workbook, /dividends?\s*(and|&)\s*interest/i);
+  const sheet10 = findSheet(workbook, /dividends?(?:\s*(?:and|&)\s*interest)?/i);
   if (sheet10) {
     let symCol = -1;
     let isinCol = -1;

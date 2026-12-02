@@ -75,11 +75,15 @@ export async function POST(req: Request) {
     // Multi-sheet Zerodha Tax P&L (Advanced) Import Flow
     // ------------------------------------------------------------------------
     const workbookData = body.workbook as ZerodhaWorkbook | undefined;
-    const hasTradewiseExits =
-      workbookData?.sheets &&
-      Object.keys(workbookData.sheets).some((s) => /tradewise\s*exits/i.test(s));
+    const sheetNames = workbookData?.sheets ? Object.keys(workbookData.sheets) : [];
+    const hasTradewiseExits = sheetNames.some(
+      (s) =>
+        /tradewise\s*exits/i.test(s) ||
+        (/equity\s*(and|&)\s*non\s*equity/i.test(s) &&
+          sheetNames.some((other) => /other\s*debits|dividend/i.test(other)))
+    );
 
-    if (hasTradewiseExits) {
+    if (workbookData && hasTradewiseExits) {
       const brokerAccountId = body.broker_account_id ?? body.linked_account_id;
       const settlementAccountId = body.settlement_account_id ?? body.broker_account_id ?? body.linked_account_id;
 
