@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { POST, applyTransactionTokenBudget } from './route';
+import { POST, applyTransactionTokenBudget, executeTool, AI_CHAT_SYSTEM_PROMPT } from './route';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@repo/shared/types';
 
 const {
   getUserMock,
@@ -30,6 +32,12 @@ vi.mock('@/lib/groq', () => ({
   AI_CHAT_MODEL: 'openai/gpt-oss-120b',
   AI_CHAT_TIMEOUT_MS: 25_000,
   AI_CHAT_TOKEN_BUDGET: 78_643,
+  AI_CHAT_TOOLS: [
+    { type: 'function', function: { name: 'query_transactions', parameters: {} } },
+    { type: 'function', function: { name: 'query_holdings', parameters: {} } },
+    { type: 'function', function: { name: 'query_budgets', parameters: {} } },
+    { type: 'function', function: { name: 'query_net_worth', parameters: {} } },
+  ],
 }));
 vi.mock('@/lib/computeUserNetWorth', () => ({ computeUserNetWorth: computeUserNetWorthMock }));
 vi.mock('@/lib/kvStore', () => ({ kvGet: vi.fn().mockResolvedValue(null) }));
@@ -160,7 +168,7 @@ describe('POST /api/ai-chat', () => {
         fakeStream([
           {
             tool_calls: [
-              { index: 0, id: 'call_1', function: { name: 'get_net_worth_summary', arguments: '' } },
+              { index: 0, id: 'call_1', function: { name: 'query_net_worth', arguments: '' } },
             ],
           },
           { tool_calls: [{ index: 0, function: { arguments: '{}' } }] },
@@ -225,5 +233,155 @@ describe('applyTransactionTokenBudget', () => {
     expect(res.items.map((r) => r.id)).toEqual([5, 4, 3]);
     expect(res.truncated).toBe(true);
     expect(res.reason).toBe('row_cap');
+  });
+});
+
+function makeMockSupabase(rows: unknown[] = [], authUserId = 'user_session_1') {
+  const limitSpy = vi.fn();
+  const builder: Record<string, unknown> = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    gte: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    limit: limitSpy,
+    then: (resolve: (val: { data: unknown[]; error: null }) => unknown) =>
+      Promise.resolve({ data: rows, error: null }).then(resolve),
+  };
+  limitSpy.mockReturnValue(builder);
+  const fromSpy = vi.fn(() => builder);
+  const getUserSpy = vi.fn().mockResolvedValue({ data: { user: { id: authUserId } }, error: null });
+  const supabase = {
+    auth: { getUser: getUserSpy },
+    from: fromSpy,
+  } as unknown as SupabaseClient<Database>;
+
+  return {
+    supabase,
+    fromSpy,
+    limitSpy,
+    getUserSpy,
+    builder: builder as {
+      eq: ReturnType<typeof vi.fn>;
+      gte: ReturnType<typeof vi.fn>;
+      lte: ReturnType<typeof vi.fn>;
+    },
+  };
+}
+
+describe('executeTool (Feature 2)', () => {
+  it('validates args and runs parameterized query_transactions using the user session client', async () => {
+    const { supabase, fromSpy, limitSpy, getUserSpy, builder } = makeMockSupabase([
+      {
+        id: 'tx_1',
+        user_id: 'user_session_1',
+        date: '2025-01-15',
+        type: 'Expense',
+        amount: 1200,
+        notes: 'Lunch',
+        category: { name: 'Food' },
+        from_account: { name: 'HDFC' },
+        to_account: null,
+      },
+    ]);
+
+    const result = await executeTool(
+      'query_transactions',
+      { start_date: '2025-01-01', end_date: '2025-01-31', type: 'Expense', limit: 50 },
+      supabase
+    );
+
+    expect(getUserSpy).toHaveBeenCalledTimes(1);
+    expect(fromSpy).toHaveBeenCalledWith('transactions');
+    expect(builder.eq).toHaveBeenCalledWith('user_id', 'user_session_1');
+    expect(builder.gte).toHaveBeenCalledWith('date', '2025-01-01');
+    expect(builder.lte).toHaveBeenCalledWith('date', '2025-01-31');
+    expect(limitSpy).toHaveBeenCalledWith(50);
+    expect(result).toEqual([
+      {
+        date: '2025-01-15',
+        type: 'Expense',
+        amount: 1200,
+        category: 'Food',
+        from_account: 'HDFC',
+        to_account: null,
+        notes: 'Lunch',
+      },
+    ]);
+  });
+
+  it('throws before querying on bad date string', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool('query_transactions', { start_date: '2025-02-31', end_date: '2025-03-01' }, supabase, 'user_1')
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('clamps limit=99999 to 2000', async () => {
+    const { supabase, limitSpy } = makeMockSupabase([]);
+    await executeTool(
+      'query_transactions',
+      { start_date: '2025-01-01', end_date: '2025-01-31', limit: 99999 },
+      supabase,
+      'user_1'
+    );
+    expect(limitSpy).toHaveBeenCalledWith(2000);
+  });
+
+  it('throws when limit is negative (limit=-1)', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool(
+        'query_transactions',
+        { start_date: '2025-01-01', end_date: '2025-01-31', limit: -1 },
+        supabase,
+        'user_1'
+      )
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown fields in args', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool(
+        'query_transactions',
+        { start_date: '2025-01-01', end_date: '2025-01-31', user_id: 'other_user' },
+        supabase,
+        'user_1'
+      )
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('discards rows and returns empty array if user_id does not match auth.uid()', async () => {
+    const { supabase } = makeMockSupabase([
+      {
+        id: 'tx_leak',
+        user_id: 'user_b',
+        date: '2025-01-15',
+        type: 'Expense',
+        amount: 999,
+        notes: null,
+        category: null,
+        from_account: null,
+        to_account: null,
+      },
+    ]);
+    const result = await executeTool(
+      'query_transactions',
+      { start_date: '2025-01-01', end_date: '2025-01-31' },
+      supabase,
+      'user_a'
+    );
+    expect(result).toEqual([]);
+  });
+
+  it('system prompt contains mandatory tool-calling and INR guardrails', () => {
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('MUST call a tool');
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('No records found for that period.');
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('CURRENT user');
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('1,23,456');
   });
 });

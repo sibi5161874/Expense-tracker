@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import type { ChatCompletionMessageParam, ChatCompletionTool } from 'groq-sdk/resources/chat/completions';
+import { z } from 'zod';
+import type { ChatCompletionMessageParam } from 'groq-sdk/resources/chat/completions';
 import { createClient } from '@/lib/supabase/server';
-import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET } from '@/lib/groq';
+import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET, AI_CHAT_TOOLS } from '@/lib/groq';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { kvGet } from '@/lib/kvStore';
 import { logError, logWarn } from '@/lib/logger';
@@ -10,14 +11,10 @@ import { computeUserNetWorth } from '@/lib/computeUserNetWorth';
 import { aiChatSchema } from '@repo/shared/schemas';
 import { resolveEffectiveTier, isUnlimitedTier, groupInvestmentsBySymbol, type FxRates } from '@repo/shared/logic';
 import { getUserProfile } from '@repo/shared/queries/profile';
-import { getAllTransactionsForReports, getMonthlyCategoryBreakdown } from '@repo/shared/queries/transactions';
+import { getMonthlyCategoryBreakdown } from '@repo/shared/queries/transactions';
 import { getAllInvestmentLog } from '@repo/shared/queries/investmentLog';
 import { getHoldings } from '@repo/shared/queries/holdings';
 import { getBudgetLimits } from '@repo/shared/queries/budgetLimits';
-import { getGoals } from '@repo/shared/queries/goals';
-import { getRecurringTransactions } from '@repo/shared/queries/recurringTransactions';
-import { getInsurancePolicies } from '@repo/shared/queries/insurance';
-import { formatMonth } from '@repo/shared/utils';
 import { FREE_TIER_LIMITS } from '@repo/shared/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@repo/shared/types';
@@ -28,93 +25,21 @@ const MAX_TOOL_ROUNDS = 4;
 /** Human-readable step labels for the chat UI's step trace — shown only for tools the model
  * actually called this turn, never a fixed/fake list. */
 const TOOL_STEP_LABELS: Record<string, string> = {
-  get_net_worth_summary: 'Checked your net worth',
-  get_recent_transactions: 'Checked your transactions',
-  get_portfolio_holdings: 'Checked your investments',
-  get_budget_status: 'Checked your budgets',
-  get_goals: 'Checked your goals',
-  get_recurring_bills_and_sips: 'Checked your recurring bills',
-  get_insurance_policies: 'Checked your insurance',
+  query_transactions: 'Checked your transactions',
+  query_holdings: 'Checked your investments',
+  query_budgets: 'Checked your budgets',
+  query_net_worth: 'Checked your net worth',
 };
 
-const SYSTEM_PROMPT = `You are KashMap's in-app financial assistant. You answer questions about the CURRENT user's own transactions, investments, budgets, goals, recurring bills, insurance policies, and net worth — nothing else.
+export const AI_CHAT_SYSTEM_PROMPT = `You are KashMap's in-app financial assistant.
 
 Rules:
-- Use the provided tools to fetch real data before answering. Never invent numbers.
-- All amounts are in INR (₹) unless a tool result says otherwise.
-- Keep answers short, clear, and conversational — 2-4 sentences unless the user asks for a detailed breakdown or analysis.
-- If asked for something outside your scope (predicting markets, "should I buy X", tax/legal advice), say plainly that you can only analyze their existing data, not give financial advice.
-- If a tool returns no data for what's asked, say so directly instead of guessing.`;
-
-const TOOLS: ChatCompletionTool[] = [
-  {
-    type: 'function',
-    function: {
-      name: 'get_net_worth_summary',
-      description:
-        "Get the user's total net worth broken down by category: cash & bank, fixed deposits, gold, EPF, NPS, SSY, SGB, ULIP, real estate, PPF, recurring deposits, NSC, vehicles, stock/mutual fund portfolio, and liabilities.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_recent_transactions',
-      description: "Get the user's recent income, expense, and transfer transactions, most recent first.",
-      parameters: {
-        type: 'object',
-        properties: {
-          days: { type: 'number', description: 'Optional: how many days back to look. Omit for all-time history (newest-first).' },
-        },
-        required: [],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_portfolio_holdings',
-      description:
-        "Get the user's current stock/mutual fund holdings — symbol, quantity held, average buy price, current value, and unrealized profit/loss per holding.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_budget_status',
-      description:
-        "Get the user's monthly budget limit per category alongside how much they've actually spent this month in that category.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_goals',
-      description: "Get the user's savings goals — name, target amount, amount saved so far, target date, and priority.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_recurring_bills_and_sips',
-      description:
-        "Get the user's scheduled recurring transactions, recurring bills, subscriptions, SIP investments, and EMIs.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_insurance_policies',
-      description:
-        "Get the user's active insurance policies — insurer, policy type, policy number, coverage amount, premium amount, premium due date, and nominee.",
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-];
+- For ANY question about the user's transactions, holdings, budgets, net worth, or dates, you MUST call a tool. Do not answer from memory or training data.
+- If a tool returns zero rows, respond 'No records found for that period.' Never invent or estimate numbers.
+- You only have access to the CURRENT user's data. Never mention another user, account, or data the tools did not return.
+- All amounts are INR. Format with Indian comma grouping (e.g. 1,23,456).
+- Keep answers short, clear, and conversational unless the user asks for a detailed breakdown or analysis.
+- If asked for something outside your scope (predicting markets, "should I buy X", tax/legal advice), say plainly that you can only analyze their existing data, not give financial advice.`;
 
 const MAX_TRANSACTION_ROWS = 2000;
 
@@ -156,42 +81,128 @@ async function resolveFxRates(): Promise<FxRates> {
   return cached?.rates ?? {};
 }
 
-/** Every branch reads through the request's own cookie-scoped Supabase client — RLS applies
- * exactly as it does everywhere else in the app, so the model can only ever see tool results
- * for rows the signed-in user already owns. Nothing here uses a service-role client. */
-async function runTool(
+const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
+  .refine((val) => {
+    const parsed = new Date(`${val}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
+  }, 'Invalid calendar date');
+
+const isoMonthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM');
+
+const queryTransactionsArgsSchema = z
+  .object({
+    start_date: isoDateSchema,
+    end_date: isoDateSchema,
+    category: z.string().trim().min(1).max(100).optional(),
+    type: z.enum(['Income', 'Expense', 'Transfer']).optional(),
+    limit: z.number().int().positive('Limit must be at least 1').optional(),
+  })
+  .strict()
+  .refine((data) => data.start_date <= data.end_date, 'start_date must be on or before end_date');
+
+const queryHoldingsArgsSchema = z.object({}).strict();
+const queryBudgetsArgsSchema = z.object({ month: isoMonthSchema }).strict();
+const queryNetWorthArgsSchema = z.object({ as_of: isoDateSchema.optional() }).strict();
+
+/** Belt-and-suspenders RLS guard: if any returned row carries a `user_id` column that does
+ * not match `authUserId`, discard the entire batch, log `ai_tool_rls_violation`, and return `[]`. */
+function assertOwnedByUser<T extends Record<string, unknown>>(
+  rows: T[],
+  authUserId: string,
+  toolName: string
+): T[] {
+  const hasViolation = rows.some((row) => 'user_id' in row && row.user_id !== authUserId);
+  if (hasViolation) {
+    logError('ai_tool_rls_violation', new Error('Returned row user_id does not match auth.uid()'), {
+      tool: toolName,
+      authUserId,
+    });
+    return [];
+  }
+  return rows;
+}
+
+/**
+ * Parameterized, RLS-scoped tool executor.
+ * SECURITY: Always uses the caller's session-scoped Supabase client (from `@/lib/supabase/server`),
+ * NEVER a service-role client. A service-role client in the AI path is a data-breach bug.
+ */
+export async function executeTool(
   name: string,
   args: Record<string, unknown>,
   supabase: SupabaseClient<Database>,
-  userId: string
+  userId?: string
 ): Promise<unknown> {
-  switch (name) {
-    case 'get_net_worth_summary': {
-      const fxRates = await resolveFxRates();
-      const { unconvertedCurrencies, ...breakdown } = await computeUserNetWorth(supabase, userId, fxRates);
-      return { ...breakdown, unconvertedCurrencies };
+  let resolvedUserId = userId;
+  if (!resolvedUserId) {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      throw new Error('Not authenticated');
     }
-    case 'get_recent_transactions': {
-      const requestedDays = typeof args.days === 'number' && Number.isFinite(args.days) && args.days > 0
-        ? Math.floor(args.days)
-        : null;
-      const from = requestedDays
-        ? new Date(Date.now() - requestedDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-        : undefined;
-      const transactions = await getAllTransactionsForReports(supabase, userId, from ? { from } : {});
-      const mapped = (transactions ?? []).map((t) => ({
-        date: t.date,
-        type: t.type,
-        amount: t.amount,
-        category: t.category?.name ?? null,
-        from_account: t.from_account?.name ?? null,
-        to_account: t.to_account?.name ?? null,
-      }));
-      const budgeted = applyTransactionTokenBudget(mapped);
+    resolvedUserId = user.id;
+  }
+
+  switch (name) {
+    case 'query_transactions': {
+      const parsed = queryTransactionsArgsSchema.parse(args);
+      const effectiveLimit = Math.min(Math.max(parsed.limit ?? 200, 1), MAX_TRANSACTION_ROWS);
+
+      let query = supabase
+        .from('transactions')
+        .select(
+          'id, user_id, date, type, amount, notes, category:categories(name), from_account:accounts!transactions_from_account_id_fkey(name), to_account:accounts!transactions_to_account_id_fkey(name)'
+        )
+        .eq('user_id', resolvedUserId)
+        .gte('date', parsed.start_date)
+        .lte('date', parsed.end_date)
+        .order('date', { ascending: false })
+        .limit(effectiveLimit);
+
+      if (parsed.type) {
+        query = query.eq('type', parsed.type);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const ownedRows = assertOwnedByUser((data ?? []) as Array<Record<string, unknown>>, resolvedUserId, name);
+      const categoryFilter = parsed.category?.toLowerCase();
+      const filtered = categoryFilter
+        ? ownedRows.filter((row) => {
+            const cat = row.category as { name?: string } | null | undefined;
+            return cat?.name?.toLowerCase() === categoryFilter;
+          })
+        : ownedRows;
+
+      const mapped = filtered.map((t) => {
+        const cat = t.category as { name?: string } | null | undefined;
+        const fromAcc = t.from_account as { name?: string } | null | undefined;
+        const toAcc = t.to_account as { name?: string } | null | undefined;
+        return {
+          date: t.date,
+          type: t.type,
+          amount: t.amount,
+          category: cat?.name ?? null,
+          from_account: fromAcc?.name ?? null,
+          to_account: toAcc?.name ?? null,
+          notes: t.notes ?? null,
+        };
+      });
+
+      // applyTransactionTokenBudget iterates from the end (expects oldest-first), so reverse
+      // before budgeting to preserve newest-first output order.
+      const budgeted = applyTransactionTokenBudget([...mapped].reverse(), effectiveLimit, AI_CHAT_TOKEN_BUDGET);
       if (budgeted.truncated) {
-        logWarn('ai-chat.budget_truncation', 'Transaction history truncated to fit token/row budget', {
-          userId,
-          tool: 'get_recent_transactions',
+        logWarn('ai-chat.budget_truncation', 'Transaction query truncated to fit token/row budget', {
+          userId: resolvedUserId,
+          tool: name,
           totalFetched: mapped.length,
           returnedCount: budgeted.items.length,
           estimatedTokens: budgeted.estimatedTokens,
@@ -200,11 +211,20 @@ async function runTool(
       }
       return budgeted.items;
     }
-    case 'get_portfolio_holdings': {
+    case 'query_holdings': {
+      queryHoldingsArgsSchema.parse(args);
       const [investments, holdingRows] = await Promise.all([
-        getAllInvestmentLog(supabase, userId),
-        getHoldings(supabase, userId),
+        getAllInvestmentLog(supabase, resolvedUserId),
+        getHoldings(supabase, resolvedUserId),
       ]);
+      const ownedHoldings = assertOwnedByUser(
+        (holdingRows ?? []) as Array<Record<string, unknown>>,
+        resolvedUserId,
+        name
+      );
+      if ((holdingRows ?? []).length > 0 && ownedHoldings.length === 0) {
+        return [];
+      }
       const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
       const holdings = groupInvestmentsBySymbol(investments ?? [], livePriceOverrides);
       return holdings.map((h) => ({
@@ -217,57 +237,36 @@ async function runTool(
         unrealisedPnl: h.unrealisedPnl,
       }));
     }
-    case 'get_budget_status': {
-      const currentMonth = formatMonth(new Date());
+    case 'query_budgets': {
+      const parsed = queryBudgetsArgsSchema.parse(args);
       const [limits, actuals] = await Promise.all([
-        getBudgetLimits(supabase, userId),
-        getMonthlyCategoryBreakdown(supabase, userId, currentMonth),
+        getBudgetLimits(supabase, resolvedUserId),
+        getMonthlyCategoryBreakdown(supabase, resolvedUserId, parsed.month),
       ]);
+      const ownedLimits = assertOwnedByUser(
+        (limits ?? []) as Array<Record<string, unknown>>,
+        resolvedUserId,
+        name
+      );
+      if ((limits ?? []).length > 0 && ownedLimits.length === 0) {
+        return [];
+      }
       const actualByCategoryName = new Map((actuals ?? []).map((a) => [a.category_name, a.amount]));
       return (limits ?? []).map((l) => ({
+        month: parsed.month,
         category: l.category?.name ?? 'Unknown',
         monthlyLimit: l.monthly_limit,
-        spentThisMonth: actualByCategoryName.get(l.category?.name ?? '') ?? 0,
+        spent: actualByCategoryName.get(l.category?.name ?? '') ?? 0,
       }));
     }
-    case 'get_goals': {
-      const goals = await getGoals(supabase, userId);
-      return (goals ?? []).map((g) => ({
-        name: g.goal_name,
-        targetAmount: g.target_amount,
-        savedAmount: g.saved_amount,
-        targetDate: g.target_date,
-        priority: g.priority,
-      }));
-    }
-    case 'get_recurring_bills_and_sips': {
-      const recurring = await getRecurringTransactions(supabase, userId);
-      return (recurring ?? []).map((r) => ({
-        notes: r.notes,
-        amount: r.amount,
-        type: r.type,
-        frequency: r.frequency,
-        category: r.category?.name ?? null,
-        from_account: r.from_account?.name ?? null,
-        to_account: r.to_account?.name ?? null,
-        next_run_date: r.next_run_date,
-        is_active: r.is_active,
-      }));
-    }
-    case 'get_insurance_policies': {
-      const policies = await getInsurancePolicies(supabase, userId);
-      return (policies ?? []).map((p) => ({
-        insurer: p.insurer,
-        policy_type: p.policy_type,
-        policy_number: p.policy_number,
-        coverage_amount: p.coverage_amount,
-        premium_amount: p.premium_amount,
-        premium_due_date: p.premium_due_date,
-        nominee: p.nominee,
-      }));
+    case 'query_net_worth': {
+      queryNetWorthArgsSchema.parse(args);
+      const fxRates = await resolveFxRates();
+      const { unconvertedCurrencies, ...breakdown } = await computeUserNetWorth(supabase, resolvedUserId, fxRates);
+      return { ...breakdown, unconvertedCurrencies };
     }
     default:
-      return { error: `Unknown tool: ${name}` };
+      throw new Error(`Unknown tool: ${name}`);
   }
 }
 
@@ -325,7 +324,7 @@ export async function POST(req: Request) {
   }
 
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: AI_CHAT_SYSTEM_PROMPT },
     ...parsed.data.messages.map((m): ChatCompletionMessageParam => ({
       role: m.role as 'user' | 'assistant',
       content: m.content,
@@ -367,7 +366,7 @@ export async function POST(req: Request) {
             {
               model: AI_CHAT_MODEL,
               messages,
-              tools: TOOLS,
+              tools: AI_CHAT_TOOLS,
               tool_choice: 'auto',
               temperature: 0.2,
               stream: true,
@@ -446,7 +445,7 @@ export async function POST(req: Request) {
 
             let toolResult: unknown;
             try {
-              toolResult = await runTool(tc.name, fnArgs, supabase, user.id);
+              toolResult = await executeTool(tc.name, fnArgs, supabase, user.id);
             } catch (e) {
               logError('ai-chat.tool', e, { userId: user.id, tool: tc.name, requestId });
               toolResult = { error: 'Failed to fetch that data.' };
