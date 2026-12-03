@@ -40,6 +40,7 @@ export * from './chargesAndFees';
 export * from './nlpParser';
 export * from './aiRateLimit';
 export * from './quickAddParser';
+export * from './quickAddLLM';
 
 
 
