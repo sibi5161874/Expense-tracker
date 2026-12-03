@@ -10,10 +10,12 @@ import { cn } from '@/lib/utils';
 import {
   barChartPropsSchema,
   calloutPropsSchema,
+  columnPropsSchema,
   dataTablePropsSchema,
   donutChartPropsSchema,
   metricPropsSchema,
   quickRepliesPropsSchema,
+  rowPropsSchema,
 } from './schema';
 
 const CHART_COLORS = [
@@ -27,6 +29,29 @@ const CHART_COLORS = [
 const BAR_CHART_CONFIG: ChartConfig = {
   value: { label: 'Amount', color: 'var(--chart-1)' },
 };
+
+const ColumnComponent = defineComponent({
+  name: 'Column',
+  props: columnPropsSchema,
+  description:
+    'Vertical layout container. Wrap multiple components (e.g. several Metric cards, a chart, a table) in a Column to show them together — every `root` with more than one piece of content must be a Column or Row.',
+  component: ({ props, bindSource, renderNode }) => (
+    <div {...(bindSource ? bindSource() : {})} className="flex flex-col gap-3">
+      {renderNode(props.children)}
+    </div>
+  ),
+});
+
+const RowComponent = defineComponent({
+  name: 'Row',
+  props: rowPropsSchema,
+  description: 'Horizontal layout container, for components that should sit side by side (e.g. 2-3 Metric cards in a row).',
+  component: ({ props, bindSource, renderNode }) => (
+    <div {...(bindSource ? bindSource() : {})} className="flex flex-row flex-wrap gap-3">
+      {renderNode(props.children)}
+    </div>
+  ),
+});
 
 const MetricComponent = defineComponent({
   name: 'Metric',
@@ -243,6 +268,8 @@ const QuickRepliesComponent = defineComponent({
 
 export const kashmapAiLibrary = createLibrary({
   components: [
+    ColumnComponent,
+    RowComponent,
     MetricComponent,
     DataTableComponent,
     BarChartComponent,

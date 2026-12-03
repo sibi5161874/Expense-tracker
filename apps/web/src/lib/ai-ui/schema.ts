@@ -37,10 +37,34 @@ export const quickRepliesPropsSchema = z.object({
   options: z.array(z.string()),
 });
 
+/** `children` holds references to other statements (e.g. `Column([metricA, metricB])`), so the
+ * parser's own component-prop validation — not this schema — checks each child resolves to a
+ * defined component; `z.any()` here only shapes the array itself. */
+export const columnPropsSchema = z.object({
+  children: z.array(z.any()),
+});
+
+export const rowPropsSchema = z.object({
+  children: z.array(z.any()),
+});
+
 const noopComponent = () => null;
 
 const promptLibrary = createLibrary({
   components: [
+    defineComponent({
+      name: 'Column',
+      props: columnPropsSchema,
+      description:
+        'Vertical layout container. Wrap multiple components (e.g. several Metric cards, a chart, a table) in a Column to show them together — every `root` with more than one piece of content must be a Column or Row.',
+      component: noopComponent,
+    }),
+    defineComponent({
+      name: 'Row',
+      props: rowPropsSchema,
+      description: 'Horizontal layout container, for components that should sit side by side (e.g. 2-3 Metric cards in a row).',
+      component: noopComponent,
+    }),
     defineComponent({
       name: 'Metric',
       props: metricPropsSchema,
@@ -94,7 +118,8 @@ export function getOpenUiSystemPrompt(): string {
 
 Formatting guidance:
 - For simple greetings or short 1-2 sentence conversational replies (e.g. "hi", "thanks"), respond in plain Markdown — do NOT emit OpenUI Lang.
-- For spending breakdowns, portfolio summaries, comparisons, or multi-row financial answers, respond using the OpenUI Lang components above.`;
+- For spending breakdowns, portfolio summaries, comparisons, or multi-row financial answers, respond using the OpenUI Lang components above.
+- Only Column, Row, Metric, DataTable, BarChart, DonutChart, Callout, and QuickReplies exist — never invent a component name (e.g. "Root", "Stack", "Card", "Div"). A single component may be the root directly (e.g. \`root = Metric(...)\`); use Column or Row only when combining more than one.`;
   }
   return cachedPrompt;
 }

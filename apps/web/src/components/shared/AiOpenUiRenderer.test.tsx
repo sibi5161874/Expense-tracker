@@ -19,6 +19,21 @@ describe('AiOpenUiRenderer', () => {
     expect(container).toBeTruthy();
   });
 
+  it('renders multiple components composed inside a Column container', () => {
+    render(
+      <AiOpenUiRenderer
+        content={
+          'root = Column([total, pnl])\n' +
+          'total = Metric("Total Value", "₹1,25,356.12")\n' +
+          'pnl = Metric("Unrealised P&L", "₹12,500", "+8%", "up")'
+        }
+      />
+    );
+    expect(screen.getByText('Total Value')).toBeInTheDocument();
+    expect(screen.getByText('₹1,25,356.12')).toBeInTheDocument();
+    expect(screen.getByText('Unrealised P&L')).toBeInTheDocument();
+  });
+
   it('fires onQuickReply callback when a QuickReplies option is clicked', () => {
     const onQuickReply = vi.fn();
     render(
