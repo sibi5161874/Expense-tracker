@@ -69,6 +69,19 @@ banks/brokers with a confidence tier (`verified`/`partial`/`heuristic`); column 
 resolution and balance self-reconciliation (bank statements verify against the file's own
 running balance) live in `packages/shared/src/logic/{columnHeuristics,bankStatementImport,brokerImport}.ts`.
 
+**Quick-add NLP (shared)**: `packages/shared/src/logic/quickAddParser.ts`'s `parseQuickAdd`
+does a local, typo-tolerant (hand-written Levenshtein, no ML/deps) parse of a free-form line
+into a `transaction`/`investment`/`cashbook`/`unknown` candidate — always available offline.
+When online and the user has a Groq key (BYOK, read from each app's own key storage —
+`groqStorage.ts` on web, `quickAddKey.ts` on mobile), `quickAddLLM.ts`'s `refineWithLLM` asks
+Groq to refine it and `mergeLLMWithLocal` merges the two: the LLM can only override a
+confidently-parsed local `amount`/`symbol` if it says so in its reasoning, is itself ≥0.9
+confidence, and (for `amount`) disagrees by more than 5%. `quickAddPipeline.ts`'s
+`runQuickAddPipeline` and the `useQuickAdd` hook wrap this for both apps. The result only ever
+pre-fills the existing `TransactionForm`/`InvestmentForm`/`CashbookForm` (web) or
+`AddTransactionSheet`/`AddInvestmentSheet`/`AddCashbookSheet` (mobile) — nothing is saved
+until the user submits that form.
+
 **PDF export**: table-driven via `jsPDF` + `jspdf-autotable`, never a DOM screenshot. See
 RULES.md §4 for why.
 

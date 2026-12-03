@@ -294,6 +294,22 @@ current plan.
 - **Phase 8 (CLAUDE.md update) — DONE.** See root `CLAUDE.md`'s Commands/Mobile parity
   sections.
 
+## Quick-add NLP pipeline (shared) — DONE
+
+A separate effort, unrelated to the APK work above: unifying quick-add's free-form-text
+parsing between both apps instead of each reimplementing it. `packages/shared/src/logic/
+quickAddParser.ts` replaces the ad-hoc parsing mobile's quick-add screen had been doing with
+`nlpParser.ts` directly — same local, offline, typo-tolerant parse, now shared with web and
+extended with cashbook (`gave`/`lent`/`borrowed`/`took`) detection. `app/quick-add.tsx` was
+rewritten to run input through the shared `useQuickAdd` hook and open a confirm sheet
+(`AddTransactionSheet`/`AddInvestmentSheet`/`AddCashbookSheet`, each now accepting
+`initialValues`/`parseHints`) instead of saving directly — nothing is written until the user
+submits that sheet. An "AI parser (optional)" section was added to the Settings screen for the
+BYOK Groq key that enables online refinement, stored via `apps/mobile/src/lib/quickAddKey.ts`
+using `AsyncStorage` rather than `expo-secure-store` (not an installed dependency, and adding
+one for a single low-sensitivity BYOK key was judged unnecessary — see `CLAUDE.md`'s
+"Quick-add NLP (shared)" section for the merge-guard details shared with web).
+
 Still unverified end-to-end: the EAS baseline/Phase-1/Phase-2 APK size comparison (an EAS cloud
 build was kicked off early in this effort; the final before/after numbers across all phases
 have not yet been confirmed), and the on-device pass for Phase 6 above.
