@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'groq-sdk/resources/chat/completions';
 import { createClient } from '@/lib/supabase/server';
-import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_TIMEOUT_MS } from '@/lib/groq';
+import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET } from '@/lib/groq';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { kvGet } from '@/lib/kvStore';
-import { logError } from '@/lib/logger';
+import { logError, logWarn } from '@/lib/logger';
 import { getRequestId } from '@/lib/requestId';
 import { computeUserNetWorth } from '@/lib/computeUserNetWorth';
 import { aiChatSchema } from '@repo/shared/schemas';
@@ -64,7 +64,7 @@ const TOOLS: ChatCompletionTool[] = [
       parameters: {
         type: 'object',
         properties: {
-          days: { type: 'number', description: 'How many days back to look. Default 30, max 180.' },
+          days: { type: 'number', description: 'Optional: how many days back to look. Omit for all-time history (newest-first).' },
         },
         required: [],
       },
@@ -116,6 +116,41 @@ const TOOLS: ChatCompletionTool[] = [
   },
 ];
 
+const MAX_TRANSACTION_ROWS = 2000;
+
+/**
+ * Selects rows newest-first until the accumulated estimated token count reaches ~60% of the
+ * model's context window OR `maxRows` (default 2000) is hit, whichever comes first.
+ */
+export function applyTransactionTokenBudget<T>(
+  rowsOldestFirst: T[],
+  maxRows = MAX_TRANSACTION_ROWS,
+  maxTokens = AI_CHAT_TOKEN_BUDGET
+): {
+  items: T[];
+  truncated: boolean;
+  reason: 'token_budget' | 'row_cap' | null;
+  estimatedTokens: number;
+} {
+  const items: T[] = [];
+  let estimatedTokens = 0;
+
+  for (let i = rowsOldestFirst.length - 1; i >= 0; i--) {
+    const row = rowsOldestFirst[i]!;
+    if (items.length >= maxRows) {
+      return { items, truncated: true, reason: 'row_cap', estimatedTokens };
+    }
+    const rowTokens = Math.ceil(JSON.stringify(row).length / 4);
+    if (items.length > 0 && estimatedTokens + rowTokens > maxTokens) {
+      return { items, truncated: true, reason: 'token_budget', estimatedTokens };
+    }
+    items.push(row);
+    estimatedTokens += rowTokens;
+  }
+
+  return { items, truncated: false, reason: null, estimatedTokens };
+}
+
 async function resolveFxRates(): Promise<FxRates> {
   const cached = await kvGet<{ rates: FxRates }>(FX_CACHE_KEY);
   return cached?.rates ?? {};
@@ -137,20 +172,33 @@ async function runTool(
       return { ...breakdown, unconvertedCurrencies };
     }
     case 'get_recent_transactions': {
-      const days = Math.min(Math.max(Number(args.days) || 30, 1), 180);
-      const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const transactions = await getAllTransactionsForReports(supabase, userId, { from });
-      return (transactions ?? [])
-        .slice(-50)
-        .reverse()
-        .map((t) => ({
-          date: t.date,
-          type: t.type,
-          amount: t.amount,
-          category: t.category?.name ?? null,
-          from_account: t.from_account?.name ?? null,
-          to_account: t.to_account?.name ?? null,
-        }));
+      const requestedDays = typeof args.days === 'number' && Number.isFinite(args.days) && args.days > 0
+        ? Math.floor(args.days)
+        : null;
+      const from = requestedDays
+        ? new Date(Date.now() - requestedDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        : undefined;
+      const transactions = await getAllTransactionsForReports(supabase, userId, from ? { from } : {});
+      const mapped = (transactions ?? []).map((t) => ({
+        date: t.date,
+        type: t.type,
+        amount: t.amount,
+        category: t.category?.name ?? null,
+        from_account: t.from_account?.name ?? null,
+        to_account: t.to_account?.name ?? null,
+      }));
+      const budgeted = applyTransactionTokenBudget(mapped);
+      if (budgeted.truncated) {
+        logWarn('ai-chat.budget_truncation', 'Transaction history truncated to fit token/row budget', {
+          userId,
+          tool: 'get_recent_transactions',
+          totalFetched: mapped.length,
+          returnedCount: budgeted.items.length,
+          estimatedTokens: budgeted.estimatedTokens,
+          reason: budgeted.reason,
+        });
+      }
+      return budgeted.items;
     }
     case 'get_portfolio_holdings': {
       const [investments, holdingRows] = await Promise.all([

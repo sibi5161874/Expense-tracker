@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { POST } from './route';
+import { POST, applyTransactionTokenBudget } from './route';
 
 const {
   getUserMock,
@@ -29,6 +29,7 @@ vi.mock('@/lib/groq', () => ({
   getGroqClient: getGroqClientMock,
   AI_CHAT_MODEL: 'openai/gpt-oss-120b',
   AI_CHAT_TIMEOUT_MS: 25_000,
+  AI_CHAT_TOKEN_BUDGET: 78_643,
 }));
 vi.mock('@/lib/computeUserNetWorth', () => ({ computeUserNetWorth: computeUserNetWorthMock }));
 vi.mock('@/lib/kvStore', () => ({ kvGet: vi.fn().mockResolvedValue(null) }));
@@ -201,5 +202,28 @@ describe('POST /api/ai-chat', () => {
     const res = await POST(makeRequest(validBody));
     const events = await readEvents(res);
     expect(events).toEqual([{ type: 'error', message: "The assistant didn't respond in time — please try again." }]);
+  });
+});
+
+describe('applyTransactionTokenBudget', () => {
+  it('returns rows newest-first and stops when token budget is reached', () => {
+    const rows = [
+      { id: 1, note: 'a'.repeat(40) },
+      { id: 2, note: 'b'.repeat(40) },
+      { id: 3, note: 'c'.repeat(40) },
+    ];
+    // Each row is ~60 chars (~15 tokens); budget of 30 tokens keeps newest 2 rows.
+    const res = applyTransactionTokenBudget(rows, 2000, 30);
+    expect(res.items.map((r) => r.id)).toEqual([3, 2]);
+    expect(res.truncated).toBe(true);
+    expect(res.reason).toBe('token_budget');
+  });
+
+  it('stops when row cap is reached even if token budget has headroom', () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ id: i + 1 }));
+    const res = applyTransactionTokenBudget(rows, 3, 100_000);
+    expect(res.items.map((r) => r.id)).toEqual([5, 4, 3]);
+    expect(res.truncated).toBe(true);
+    expect(res.reason).toBe('row_cap');
   });
 });

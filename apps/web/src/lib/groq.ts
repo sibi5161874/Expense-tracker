@@ -26,6 +26,12 @@ export function getGroqClient(apiKeyOverride?: string | null): Groq | null {
 /** High-accuracy model with function calling supported on Groq. */
 export const AI_CHAT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
+/** Context window for the default Groq model (`openai/gpt-oss-120b` = 128K tokens). */
+export const AI_CHAT_CONTEXT_WINDOW_TOKENS = 131_072;
+
+/** ~60% of the model's context window reserved for retrieved tool data before truncation. */
+export const AI_CHAT_TOKEN_BUDGET = Math.floor(AI_CHAT_CONTEXT_WINDOW_TOKENS * 0.6);
+
 /** Hard per-call ceiling so a slow/hung upstream request fails fast with a clear error instead
  * of leaving the chat widget spinning indefinitely. */
 export const AI_CHAT_TIMEOUT_MS = 25_000;
