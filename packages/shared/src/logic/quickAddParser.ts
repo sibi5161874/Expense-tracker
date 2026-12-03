@@ -19,6 +19,8 @@ const BUY_WORDS = ["bought", "buy", "purchased"];
 const SELL_WORDS = ["sold", "sell"];
 const DIVIDEND_WORDS = ["dividend", "div"];
 const INCOME_WORDS = ["received", "salary", "got", "earned", "credited"];
+const CASHBOOK_GAVE_WORDS = ["gave", "lent"];
+const CASHBOOK_RECEIVED_WORDS = ["borrowed", "took"];
 const CURRENCY_NOISE = /(₹|\$|\brs\.?\b|\brupe\w*\b|\binr\b)/gi;
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -37,13 +39,16 @@ function levenshtein(a: string, b: string): number {
   return dp[a.length]![b.length]!;
 }
 
-/** Short trigger words (≤3 chars) must match exactly — fuzzy matching on them produces
- * false positives (e.g. "buy" vs "bus"). Longer words tolerate a typo distance of 2. */
+/** Short trigger words (≤4 chars) must match exactly — a distance-2 typo budget on a
+ * 4-letter word is wide enough to misfire on unrelated real words (e.g. "rent" is
+ * distance 1 from "lent", which would wrongly route a rent expense into the cashbook
+ * flow). Only longer words, where a 2-letter typo still clearly resembles the original,
+ * get fuzzy matching. */
 function findTriggerToken(text: string, words: string[]): string | undefined {
   const tokens = text.toLowerCase().match(/[a-z]+/g) ?? [];
   for (const token of tokens) {
     for (const word of words) {
-      if (word.length <= 3 ? token === word : Math.abs(token.length - word.length) <= 2 && levenshtein(token, word) <= 2) {
+      if (word.length <= 4 ? token === word : Math.abs(token.length - word.length) <= 2 && levenshtein(token, word) <= 2) {
         return token;
       }
     }
@@ -136,6 +141,13 @@ function extractDate(text: string, today: Date): { date?: string; raw?: string }
   if (isoMatch) return { date: isoMatch[0], raw: isoMatch[0] };
 
   return {};
+}
+
+function parseCashbookFields(text: string, flowWord: string): { flow: "Gave" | "Received"; counterparty?: string } {
+  const flow: "Gave" | "Received" = CASHBOOK_GAVE_WORDS.includes(flowWord) ? "Gave" : "Received";
+  const m = text.match(/\b(?:to|from)\s+([A-Za-z]{2,20})\b/i);
+  const counterparty = m?.[1] ? m[1][0]!.toUpperCase() + m[1].slice(1).toLowerCase() : undefined;
+  return { flow, counterparty };
 }
 
 function matchCategory(text: string): { category?: string; keyword?: string } {
@@ -249,6 +261,34 @@ function parseInternal(text: string, today: Date): ParseResult {
       reason: "multiple numbers found in text",
       alternatives: extraNumbers.map((n) => String(n.value)),
     });
+  }
+
+  const gaveToken = findTriggerToken(trimmed, CASHBOOK_GAVE_WORDS);
+  const receivedToken = findTriggerToken(trimmed, CASHBOOK_RECEIVED_WORDS);
+  if (gaveToken || receivedToken) {
+    const { flow, counterparty } = parseCashbookFields(trimmed, (gaveToken ?? receivedToken) as string);
+    candidate.flow = flow;
+    sourceSpans.flow = (gaveToken ?? receivedToken) as string;
+    if (firstNumber) {
+      candidate.amount = firstNumber.value;
+      sourceSpans.amount = firstNumber.raw;
+    }
+    if (counterparty) {
+      candidate.counterparty = counterparty;
+      sourceSpans.counterparty = counterparty;
+    }
+
+    const missing = computeMissing("cashbook", candidate);
+    return {
+      kind: "cashbook",
+      candidate,
+      confidence: computeConfidence("cashbook", missing, candidate),
+      sourceSpans,
+      missing,
+      ambiguities,
+      source: "local",
+      sourceText: trimmed,
+    };
   }
 
   const buyToken = findTriggerToken(trimmed, BUY_WORDS);

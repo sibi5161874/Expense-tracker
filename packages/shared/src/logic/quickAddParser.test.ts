@@ -116,6 +116,21 @@ describe("parseQuickAdd", () => {
     expect(() => parseQuickAdd(null as unknown as string)).not.toThrow();
   });
 
+  it("detects a cashbook 'Gave' flow with counterparty", () => {
+    const r = parseQuickAdd("gave 500 to rahul");
+    expect(r.kind).toBe("cashbook");
+    expect(r.candidate.flow).toBe("Gave");
+    expect(r.candidate.amount).toBe(500);
+    expect(r.candidate.counterparty).toBe("Rahul");
+  });
+
+  it("detects a cashbook 'Received' flow from 'borrowed from'", () => {
+    const r = parseQuickAdd("borrowed 200 from priya");
+    expect(r.kind).toBe("cashbook");
+    expect(r.candidate.flow).toBe("Received");
+    expect(r.candidate.counterparty).toBe("Priya");
+  });
+
   it("populates sourceSpans for every parsed field", () => {
     const r = parseQuickAdd("bought 10 reliance at 2500");
     for (const key of Object.keys(r.candidate) as Array<keyof typeof r.candidate>) {

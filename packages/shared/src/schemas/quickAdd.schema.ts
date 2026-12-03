@@ -19,6 +19,7 @@ export const QuickAddCandidate = z.object({
   price: z.number().nonnegative().optional(),
   fees: z.number().nonnegative().optional(),
   counterparty: z.string().optional(),
+  flow: z.enum(["Gave", "Received"]).optional(),
 });
 
 export const QuickAddAmbiguity = z.object({
