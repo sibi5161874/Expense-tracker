@@ -12,7 +12,7 @@ pnpm install                    # once, at the root — before running either ap
 pnpm dev                        # turbo run dev — fans out to every workspace with a dev/start script
 pnpm build                      # turbo run build
 pnpm lint                       # turbo run lint (web only today — mobile/shared have no lint script)
-pnpm test                       # turbo run test (packages/shared only — vitest)
+pnpm test                       # turbo run test — fans out to packages/shared (vitest) and mobile (jest)
 pnpm typecheck                  # turbo run typecheck — all three workspaces
 
 pnpm --filter web dev           # web app only, http://localhost:3000
@@ -30,7 +30,9 @@ pnpm --filter mobile start      # Expo dev server / QR code
 pnpm --filter mobile android    # Android emulator/device
 pnpm --filter mobile ios        # iOS simulator (macOS only)
 pnpm --filter mobile web        # Expo app in a browser tab
-pnpm --filter mobile typecheck  # mobile's only automated gate — no lint/build/test script exists
+pnpm --filter mobile typecheck
+pnpm --filter mobile test                        # jest --runInBand (no lint/build script exists)
+pnpm --filter mobile test -- <pattern>            # run only test files matching <pattern>
 ```
 
 Migrations:
@@ -87,12 +89,21 @@ bypass list, the verification gate order).
 classes, multi-currency FX conversion, institution-aware import, PDF/Excel report export, the
 combined Overall Report, account/data management, and the remaining web-only feature ports)
 plus a post-audit fix pass are done. Don't assume mobile still lacks any of these — check
-`MOBILE_ROADMAP.md` for what shipped and how, since the mechanism sometimes differs from web
-(e.g. mobile's entitlement-gated checkout opens a WebView bridge to web's own Razorpay flow
-rather than a native SDK; report export uses `expo-print`/`xlsx`, not `jsPDF`). Still genuinely
-mobile-only gaps, if any, would need to be found by checking the actual code — this file
-previously listed a set of "missing" features that had already been shipped, so treat any
-parity claim (including this section) as a starting point to verify, not a fact to cite.
+`MOBILE_ROADMAP.md` for what shipped and how. Still genuinely mobile-only gaps, if any, would
+need to be found by checking the actual code — this file previously listed a set of "missing"
+features that had already been shipped, so treat any parity claim (including this section) as
+a starting point to verify, not a fact to cite.
+
+A later, separate effort (`MOBILE_APK_PLAN.md`, tracked in `MOBILE_ROADMAP.md`'s "APK
+slimming, offline-first & quick-add widget" section) removed payments, Google OAuth, AI chat,
+and live-price refresh from mobile again — each now links out to the web app via
+`Linking.openURL(WEB_APP_URL)` instead of the WebView-bridge/native-SDK approaches described
+above, and Excel export was replaced by CSV (`papaparse`), not `xlsx` — plus extended mobile's
+offline coverage (all asset classes, budget limits, net-worth snapshots, recurring
+transactions now survive a cold restart while offline) and added Android app shortcuts + a
+home-screen quick-add widget. That section is the current source of truth for mobile's
+payments/AI/OAuth/offline/widget behavior; the two efforts' phase numbering is unrelated — "a
+phase" always means phases within its own plan.
 
 <!-- de-slop:start -->
 <!-- Managed by de-slop. Keep custom project rules outside these markers. -->

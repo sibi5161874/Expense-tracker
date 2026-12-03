@@ -232,3 +232,68 @@ few real gaps this roadmap's phases had missed. All closed:
 script exists) plus a manual Expo Go smoke test of the new screen/flow. Phase 0 additionally
 needs `PAID_TIER_ENABLED` flipped on temporarily in a dev build to confirm gating actually
 blocks free-tier access, not just that it compiles.
+
+## APK slimming, offline-first & quick-add widget — IN PROGRESS
+
+A separate effort from the parity work above: shrinking the release APK from ~120 MB to a
+35–40 MB budget, making daily use work offline, and adding a home-screen quick-add path. Full
+spec in `MOBILE_APK_PLAN.md` at the repo root — that file predates one significant scope
+change below, so treat its Phase 3/4 text as superseded by what's described here, not as the
+current plan.
+
+- **Phase 1 (build config + assets) — DONE.** `expo-build-properties` (ProGuard + resource
+  shrinking), `expo-splash-screen` migration, ABI splits in `eas.json`, all raster assets
+  converted to WebP via `scripts/optimize-assets.mjs`.
+- **Phase 2 (web-only feature removal) — DONE.** Payments WebView, Google OAuth, AI chat,
+  `expo-blur`, and `xlsx` all removed from mobile; each now links out to the web app instead
+  (`WEB_APP_URL`). CSV export via `papaparse` replaces Excel export.
+- **Phase 3 (offline coverage) — DONE, architecture changed from the original plan.**
+  The original plan called for a new local SQLite source of truth + a hand-rolled
+  `sync_queue`/PowerSync sync engine (Phases 3–4 as originally written). Mid-implementation,
+  investigation found the app already had a working offline mechanism — React Query's
+  `PersistQueryClientProvider` (AsyncStorage-backed cache) plus `networkMode: "offlineFirst"`
+  and paused/auto-resumed mutations (`mutationDefaults.ts`) — covering transactions, accounts,
+  and categories. Rather than build a second, parallel offline system, that mechanism was
+  extended instead: all 13 asset-class hooks, budget limits, net-worth snapshots, and
+  recurring transactions now register `mutationKey` + `setMutationDefaults`, so their writes
+  also survive a cold app restart while offline. `OfflineBanner.tsx` now shows three states
+  ("Offline • N changes queued" / "Syncing N changes…" / "Connected • Synced") via
+  `useIsMutating()`. **No local SQLite database and no custom sync engine were built** — this
+  is a deliberate, user-approved deviation from `MOBILE_APK_PLAN.md`'s Phase 3/4 text.
+  Known gap: the two Postgres-RPC-backed dashboard aggregates (`useMonthlyOverview`,
+  `useMonthlyTrend`) have no offline-computed fallback — reimplementing them client-side would
+  risk the aggregate-duplication problem RULES.md §13/§14 warns against, so this was left as a
+  known limitation rather than patched with unverified logic.
+- **Phase 5 (web-companion links in Settings) — functionally satisfied, no dedicated section
+  added.** Google sign-in, AI chat, live prices, billing, and data export already link out to
+  `WEB_APP_URL` from their own screens (added across Phases 2–3). A single consolidated
+  "KashMap on the web" Settings section was judged redundant on top of that and not added.
+- **Phase 6 (Android shortcuts + home-screen widget) — DONE, scoped down from two widgets to
+  one.** Long-press app-icon shortcuts ("Add expense" / "Add income") via a small custom Expo
+  config plugin (`plugins/withAndroidShortcuts.ts`) — no extra native dependency, since the
+  intent resolves through the app's own `moneymanager://` deep-link scheme. One 2×2
+  home-screen widget (`widgets/QuickAddWidget.tsx`, via `react-native-android-widget`) with
+  expense/income tap targets, instead of the originally-specified separate 1×1 `+` launcher
+  icon plus 2×2 widget — one widget covering both actions was judged sufficient and halves the
+  native surface area to get right without an emulator to test on. `quick-add.tsx` now reads a
+  `type` query param from either entry point to preset the transaction type. The shared
+  NLP parser this phase would have added (`quickAddParser.ts`) already existed as
+  `packages/shared/src/logic/nlpParser.ts`, with its own tests — reused as-is.
+  **Verified via `npx expo prebuild` + `npx expo-doctor` only** (manifest, shortcuts.xml,
+  widget provider, and drawables all generate correctly, no new doctor warnings) — neither an
+  Android emulator nor a physical device was available in this environment, so an on-device
+  pass (tap both shortcuts, place and tap the widget, confirm the deep link opens
+  `quick-add.tsx` with the right preset) is still outstanding before shipping.
+- **Phase 7 (CI size gate + docs) — DONE.** `.github/workflows/android-build.yml` (the
+  workflow that actually assembles a signed release APK — not `ci.yml`, which doesn't build
+  Android) now fails the build if the APK exceeds 42 MB. Budget + bloat-diagnosis steps
+  documented in `apps/mobile/README.md`. Note: this workflow only runs on push to
+  `main`/`master` and on `v*` tags, not on pull requests, so the gate currently catches bloat
+  before a release, not before a PR merges — extending it to PRs would mean every PR triggers
+  a full signed Gradle build, a CI-cost tradeoff left for a separate decision.
+- **Phase 8 (CLAUDE.md update) — DONE.** See root `CLAUDE.md`'s Commands/Mobile parity
+  sections.
+
+Still unverified end-to-end: the EAS baseline/Phase-1/Phase-2 APK size comparison (an EAS cloud
+build was kicked off early in this effort; the final before/after numbers across all phases
+have not yet been confirmed), and the on-device pass for Phase 6 above.

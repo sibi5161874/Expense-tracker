@@ -154,6 +154,19 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Prepared APK at: $OUTPUT_APK for release: $TAG_NAME"
 
+      - name: Enforce APK size budget (42 MB)
+        if: ${{ github.event.inputs.build_type != 'debug' }}
+        run: |
+          APK_PATH="${{ steps.release_meta.outputs.apk_path }}"
+          MAX_BYTES=$((42 * 1024 * 1024))
+          ACTUAL_BYTES=$(stat -c%s "$APK_PATH")
+          ACTUAL_MB=$(awk "BEGIN { printf \"%.1f\", $ACTUAL_BYTES / 1024 / 1024 }")
+          echo "Release APK: ${ACTUAL_MB} MB (budget: 42 MB)"
+          if [ "$ACTUAL_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "::error::Release APK is ${ACTUAL_MB} MB, over the 42 MB budget. See apps/mobile/README.md (APK size budget) for how to diagnose bloat."
+            exit 1
+          fi
+
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
