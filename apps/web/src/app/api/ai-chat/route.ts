@@ -627,7 +627,13 @@ export async function POST(req: Request) {
     ? (requestedModel as string)
     : AI_CHAT_MODEL;
 
-  const fullSystemPrompt = `${AI_CHAT_SYSTEM_PROMPT}\n\n${getOpenUiSystemPrompt()}`;
+  // The model has no clock of its own — without this it resolves "last month" or "past 12
+  // months" against its training cutoff instead of the real date, silently returning empty
+  // results for every relative date range (query_financial_data still runs, just against the
+  // wrong start_date/end_date the model guessed).
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dateContextPrompt = `Today's date is ${todayIso} (Asia/Kolkata). Resolve "today", "this month", "last month", "past N months", and similar relative date phrases against this date, not your training data, when computing start_date/end_date for a tool call.`;
+  const fullSystemPrompt = `${AI_CHAT_SYSTEM_PROMPT}\n\n${dateContextPrompt}\n\n${getOpenUiSystemPrompt()}`;
 
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: fullSystemPrompt },
