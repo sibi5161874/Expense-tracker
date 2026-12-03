@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { View, ScrollView, Alert, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { User, Mail, DollarSign, Users, LogOut, Check, Zap, Bell } from "lucide-react-native";
+import { User, Mail, DollarSign, Users, LogOut, Check, Zap, Bell, Sparkles, Trash2 } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { AppHeader } from "@/components/common/AppHeader";
@@ -15,6 +15,12 @@ import { AppearanceCard } from "@/components/settings/AppearanceCard";
 import { DataManagementCard } from "@/components/settings/DataManagementCard";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openQuickAddScreen } from "@/services/quickNotificationService";
+import { getGroqKey, setGroqKey, clearGroqKey } from "@/lib/quickAddKey";
+
+function maskKey(key: string): string {
+  if (key.length <= 8) return "••••••••";
+  return `${key.slice(0, 4)}${"•".repeat(8)}${key.slice(-4)}`;
+}
 
 export default function SettingsScreen() {
   const { theme } = useTheme();
@@ -27,6 +33,10 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
+  const [groqKey, setGroqKeyState] = useState<string | undefined>(undefined);
+  const [groqKeyInput, setGroqKeyInput] = useState("");
+  const [savingGroqKey, setSavingGroqKey] = useState(false);
+
   useEffect(() => {
     if (profile) {
       setIncome(profile.monthly_income ? String(profile.monthly_income) : "");
@@ -34,6 +44,28 @@ export default function SettingsScreen() {
       setDependents(String(profile.number_of_dependents ?? 0));
     }
   }, [profile]);
+
+  useEffect(() => {
+    getGroqKey().then(setGroqKeyState);
+  }, []);
+
+  async function handleSaveGroqKey() {
+    const trimmed = groqKeyInput.trim();
+    if (!trimmed) return;
+    setSavingGroqKey(true);
+    try {
+      await setGroqKey(trimmed);
+      setGroqKeyState(trimmed);
+      setGroqKeyInput("");
+    } finally {
+      setSavingGroqKey(false);
+    }
+  }
+
+  async function handleRemoveGroqKey() {
+    await clearGroqKey();
+    setGroqKeyState(undefined);
+  }
 
   async function handleSaveProfile() {
     setSaving(true);
@@ -173,6 +205,62 @@ export default function SettingsScreen() {
           >
             Open Quick-Add Overlay
           </Button>
+        </Card>
+
+        {/* AI Parser (Quick-Add Groq Refinement) Card */}
+        <Card variant="outlined" className="p-4 gap-3">
+          <View className="flex-row items-center gap-3">
+            <View
+              className="size-10 items-center justify-center rounded-xl"
+              style={{ backgroundColor: theme.primaryContainer }}
+            >
+              <Sparkles size={20} color={theme.primary} />
+            </View>
+            <View className="flex-1">
+              <AppText className="text-sm font-bold text-foreground">
+                AI parser (optional)
+              </AppText>
+              <AppText className="text-xs text-muted-foreground">
+                Used only when online. Stored on this device only. Get a free key at console.groq.com.
+              </AppText>
+            </View>
+          </View>
+
+          {groqKey ? (
+            <View className="flex-row items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
+              <AppText className="text-sm font-medium text-foreground">
+                {maskKey(groqKey)}
+              </AppText>
+              <Button
+                variant="ghost"
+                size="sm"
+                onPress={handleRemoveGroqKey}
+                leadingIcon={<Trash2 size={14} color={theme.destructive} />}
+              >
+                Remove
+              </Button>
+            </View>
+          ) : (
+            <View className="gap-2">
+              <TextField
+                label="Groq API key"
+                placeholder="gsk_..."
+                value={groqKeyInput}
+                onChangeText={setGroqKeyInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+              />
+              <Button
+                variant="tonal"
+                onPress={handleSaveGroqKey}
+                loading={savingGroqKey}
+                disabled={!groqKeyInput.trim()}
+              >
+                Save key
+              </Button>
+            </View>
+          )}
         </Card>
 
         {/* Data Management Card */}

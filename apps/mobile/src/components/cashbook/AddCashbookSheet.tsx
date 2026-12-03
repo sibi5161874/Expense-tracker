@@ -9,6 +9,7 @@ import { AppText } from "@/components/common/AppText";
 import { TextField } from "@/components/common/TextField";
 import { PickerField } from "@/components/common/PickerField";
 import { Button } from "@/components/common/Button";
+import { QuickAddParseHints, type QuickAddParseHintsProps } from "@/components/common/QuickAddParseHints";
 import { useTheme } from "@/theme/ThemeProvider";
 
 interface AddCashbookSheetProps {
@@ -17,6 +18,8 @@ interface AddCashbookSheetProps {
   onSubmit: (data: CashbookInput) => void;
   accounts: Account[];
   editing?: CashbookInput;
+  initialValues?: Partial<CashbookInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
 const FLOW_OPTIONS = [
@@ -25,11 +28,25 @@ const FLOW_OPTIONS = [
 ];
 
 /** Mobile equivalent of CashbookForm.tsx. */
-export function AddCashbookSheet({ visible, onClose, onSubmit, accounts, editing }: AddCashbookSheetProps) {
+export function AddCashbookSheet({
+  visible,
+  onClose,
+  onSubmit,
+  accounts,
+  editing,
+  initialValues,
+  parseHints,
+}: AddCashbookSheetProps) {
   const { theme } = useTheme();
   const form = useForm<CashbookInput>({
     resolver: zodResolver(cashbookSchema),
-    defaultValues: editing ?? { flow: "Gave", date: new Date().toISOString().split("T")[0] },
+    defaultValues: editing ?? {
+      flow: initialValues?.flow ?? "Gave",
+      amount: initialValues?.amount,
+      counterparty: initialValues?.counterparty,
+      notes: initialValues?.notes,
+      date: initialValues?.date ?? new Date().toISOString().split("T")[0],
+    },
   });
   const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
 
@@ -58,6 +75,8 @@ export function AddCashbookSheet({ visible, onClose, onSubmit, accounts, editing
             <X size={18} color={theme.foreground} />
           </Pressable>
         </View>
+
+        {parseHints && <QuickAddParseHints {...parseHints} />}
 
         <ScrollView
           contentContainerClassName="gap-4 p-4"

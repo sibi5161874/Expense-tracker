@@ -9,6 +9,7 @@ import { AppText } from "@/components/common/AppText";
 import { TextField } from "@/components/common/TextField";
 import { PickerField } from "@/components/common/PickerField";
 import { Button } from "@/components/common/Button";
+import { QuickAddParseHints, type QuickAddParseHintsProps } from "@/components/common/QuickAddParseHints";
 import { useTheme } from "@/theme/ThemeProvider";
 
 interface AddInvestmentSheetProps {
@@ -17,6 +18,8 @@ interface AddInvestmentSheetProps {
   onSubmit: (data: InvestmentLogInput) => void;
   accounts: Account[];
   editing?: InvestmentLogInput;
+  initialValues?: Partial<InvestmentLogInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
 const ACTION_OPTIONS = ["BUY", "SELL", "SIP", "DIVIDEND", "BONUS", "SPLIT"].map((a) => ({ label: a, value: a }));
@@ -25,14 +28,25 @@ const ASSET_TYPE_OPTIONS = ["Stock", "ETF", "Mutual Fund", "Crypto", "Bond", "Ot
   value: a,
 }));
 
-export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editing }: AddInvestmentSheetProps) {
+export function AddInvestmentSheet({
+  visible,
+  onClose,
+  onSubmit,
+  accounts,
+  editing,
+  initialValues,
+  parseHints,
+}: AddInvestmentSheetProps) {
   const { theme } = useTheme();
   const form = useForm<InvestmentLogInput>({
     resolver: zodResolver(investmentLogSchema),
     defaultValues: editing ?? {
-      action: "BUY",
-      asset_type: "Stock",
-      date: new Date().toISOString().split("T")[0],
+      action: initialValues?.action ?? "BUY",
+      asset_type: initialValues?.asset_type ?? "Stock",
+      symbol: initialValues?.symbol ?? "",
+      quantity: initialValues?.quantity,
+      price: initialValues?.price,
+      date: initialValues?.date ?? new Date().toISOString().split("T")[0],
       fees: 0,
     },
   });
@@ -85,6 +99,8 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
               <X size={18} color={theme.foreground} />
             </Pressable>
           </View>
+
+          {parseHints && <QuickAddParseHints {...parseHints} />}
 
           <ScrollView
             contentContainerClassName="gap-5 p-5 pb-10"

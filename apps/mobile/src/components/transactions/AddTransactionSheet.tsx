@@ -9,6 +9,7 @@ import { AppText } from "@/components/common/AppText";
 import { TextField } from "@/components/common/TextField";
 import { PickerField } from "@/components/common/PickerField";
 import { Button } from "@/components/common/Button";
+import { QuickAddParseHints, type QuickAddParseHintsProps } from "@/components/common/QuickAddParseHints";
 import { useTheme } from "@/theme/ThemeProvider";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +20,8 @@ interface AddTransactionSheetProps {
   accounts: Account[];
   categories: Category[];
   editing?: TransactionInput;
+  initialValues?: Partial<TransactionInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
 const TYPE_CONFIG = [
@@ -52,11 +55,19 @@ export function AddTransactionSheet({
   accounts,
   categories,
   editing,
+  initialValues,
+  parseHints,
 }: AddTransactionSheetProps) {
   const { theme } = useTheme();
   const form = useForm<TransactionInput>({
     resolver: zodResolver(transactionSchema),
-    defaultValues: editing ?? { type: "Expense", date: new Date().toISOString().split("T")[0] },
+    defaultValues: editing ?? {
+      type: initialValues?.type ?? "Expense",
+      amount: initialValues?.amount,
+      category_id: initialValues?.category_id,
+      notes: initialValues?.notes,
+      date: initialValues?.date ?? new Date().toISOString().split("T")[0],
+    },
   });
 
   const type = form.watch("type");
@@ -98,6 +109,8 @@ export function AddTransactionSheet({
               <X size={18} color={theme.foreground} />
             </Pressable>
           </View>
+
+          {parseHints && <QuickAddParseHints {...parseHints} />}
 
           <ScrollView
             contentContainerClassName="gap-5 p-5 pb-10"
