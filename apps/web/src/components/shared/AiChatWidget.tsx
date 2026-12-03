@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useOrblingMood } from '@/hooks/useOrblingMood';
 import { getStoredGroqKey, getStoredGroqModel } from '@/lib/groqStorage';
+import { loadChatHistory, saveChatHistory } from '@/lib/aiChatStorage';
 import { estimatePromptTokens, shouldWarnTokenLimit, type GroqRateLimitUsage } from '@repo/shared/logic';
 import { OrblingFloatingOrb } from './OrblingFloatingOrb';
 import { OrblingChatPanel, type ChatMessage } from './OrblingChatPanel';
@@ -55,7 +56,7 @@ export function AiChatWidget() {
   const pathname = usePathname();
   const [hasOpenModal, setHasOpenModal] = useState(false);
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory());
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingSteps, setPendingSteps] = useState<string[]>([]);
@@ -64,6 +65,10 @@ export function AiChatWidget() {
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
   const [pendingTokenWarningText, setPendingTokenWarningText] = useState<string | null>(null);
   const [mood, act] = useOrblingMood('idle');
+
+  useEffect(() => {
+    saveChatHistory(messages);
+  }, [messages]);
 
   useEffect(() => {
     if (rateLimitSecondsLeft <= 0) return;
