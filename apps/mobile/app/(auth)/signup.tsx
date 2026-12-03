@@ -112,7 +112,7 @@ export default function SignupScreen() {
           {/* Header */}
           <View className="items-center gap-2">
             <Image
-              source={require("../../assets/logo.jpg")}
+              source={require("../../assets/logo.webp")}
               style={{ width: 56, height: 56, borderRadius: 28 }}
               resizeMode="cover"
             />

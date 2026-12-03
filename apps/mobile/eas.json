@@ -1,7 +1,6 @@
 {
   "cli": {
     "version": ">= 12.0.0",
-    "packageManager": "pnpm",
     "appVersionSource": "remote"
   },
   "build": {
@@ -60,7 +59,8 @@
       "corepack": true,
       "pnpm": "11.11.0",
       "android": {
-        "image": "latest"
+        "image": "latest",
+        "buildType": "app-bundle"
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://wkfyfslgfpcybyajjndl.supabase.co",

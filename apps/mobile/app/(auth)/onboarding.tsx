@@ -84,7 +84,7 @@ export default function OnboardingScreen() {
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Image
-            source={require("../../assets/logo.jpg")}
+            source={require("../../assets/logo.webp")}
             style={{ width: 28, height: 28, borderRadius: 14 }}
             resizeMode="cover"
           />

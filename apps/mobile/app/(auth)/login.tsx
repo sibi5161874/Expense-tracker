@@ -120,7 +120,7 @@ export default function LoginScreen() {
           {/* Logo / Brand Header */}
           <View className="items-center gap-3">
             <Image
-              source={require("../../assets/logo.jpg")}
+              source={require("../../assets/logo.webp")}
               style={{ width: 64, height: 64, borderRadius: 32 }}
               resizeMode="cover"
             />

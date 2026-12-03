@@ -114,7 +114,7 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
           >
             {/* Real Web App Logo */}
             <Image
-              source={require("../../../assets/logo.jpg")}
+              source={require("../../../assets/logo.webp")}
               style={{
                 width: 32,
                 height: 32,
