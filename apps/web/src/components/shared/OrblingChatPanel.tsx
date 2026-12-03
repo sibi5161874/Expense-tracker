@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/action-buttons';
 import { Input } from '@/components/ui/input';
 import { AiMarkdown } from './AiMarkdown';
+import { AiRateLimitMeter } from './AiRateLimitMeter';
 
 const AiOpenUiRenderer = dynamic(
   () => import('./AiOpenUiRenderer').then((m) => m.AiOpenUiRenderer),
@@ -123,18 +124,6 @@ interface OrblingChatPanelProps {
   tokenLimitWarning?: boolean;
   onConfirmTokenWarning?: () => void;
   onDismissTokenWarning?: () => void;
-}
-
-function formatMeterRow(
-  remaining: number | null | undefined,
-  limit: number | null | undefined,
-  resetSeconds: number | null | undefined
-): string {
-  if (remaining === null || remaining === undefined || limit === null || limit === undefined) {
-    return '—';
-  }
-  const resetSuffix = resetSeconds !== null && resetSeconds !== undefined ? ` (${resetSeconds}s)` : '';
-  return `${remaining.toLocaleString('en-IN')} / ${limit.toLocaleString('en-IN')} left${resetSuffix}`;
 }
 
 export function OrblingChatPanel({
@@ -264,20 +253,7 @@ export function OrblingChatPanel({
         {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
-      <div className="border-t border-border/60 bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
-        <div className="flex items-center justify-between gap-2">
-          <span>Requests:</span>
-          <span className="font-mono tabular-nums text-foreground">
-            {formatMeterRow(usage?.requests_remaining, usage?.requests_limit, usage?.requests_reset_seconds)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span>Tokens:</span>
-          <span className="font-mono tabular-nums text-foreground">
-            {formatMeterRow(usage?.tokens_remaining, usage?.tokens_limit, usage?.tokens_reset_seconds)}
-          </span>
-        </div>
-      </div>
+      <AiRateLimitMeter usage={usage} />
 
       {rateLimitSecondsLeft > 0 && (
         <div className="border-t border-warning/30 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground">
