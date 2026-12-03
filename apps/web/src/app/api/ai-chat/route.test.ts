@@ -27,23 +27,27 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({ auth: { getUser: getUserMock } }),
 }));
 vi.mock('@/lib/rateLimit', () => ({ enforceRateLimit: enforceRateLimitMock }));
-vi.mock('@/lib/groq', () => ({
-  getGroqClient: getGroqClientMock,
-  AI_CHAT_MODEL: 'openai/gpt-oss-120b',
-  AI_CHAT_MODELS: [
-    { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Recommended)' },
-    { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
-    { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Fast)' },
-  ],
-  AI_CHAT_TIMEOUT_MS: 25_000,
-  AI_CHAT_TOKEN_BUDGET: 78_643,
-  AI_CHAT_TOOLS: [
-    { type: 'function', function: { name: 'query_transactions', parameters: {} } },
-    { type: 'function', function: { name: 'query_holdings', parameters: {} } },
-    { type: 'function', function: { name: 'query_budgets', parameters: {} } },
-    { type: 'function', function: { name: 'query_net_worth', parameters: {} } },
-  ],
-}));
+vi.mock('@/lib/groq', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/groq')>();
+  return {
+    ...actual,
+    getGroqClient: getGroqClientMock,
+    AI_CHAT_MODEL: 'openai/gpt-oss-120b',
+    AI_CHAT_MODELS: [
+      { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Recommended)' },
+      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
+      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Fast)' },
+    ],
+    AI_CHAT_TIMEOUT_MS: 25_000,
+    AI_CHAT_TOKEN_BUDGET: 78_643,
+    AI_CHAT_TOOLS: [
+      { type: 'function', function: { name: 'query_transactions', parameters: {} } },
+      { type: 'function', function: { name: 'query_holdings', parameters: {} } },
+      { type: 'function', function: { name: 'query_budgets', parameters: {} } },
+      { type: 'function', function: { name: 'query_net_worth', parameters: {} } },
+    ],
+  };
+});
 vi.mock('@/lib/computeUserNetWorth', () => ({ computeUserNetWorth: computeUserNetWorthMock }));
 vi.mock('@/lib/kvStore', () => ({ kvGet: vi.fn().mockResolvedValue(null) }));
 vi.mock('@repo/shared/queries/profile', () => ({ getUserProfile: getUserProfileMock }));
@@ -249,6 +253,7 @@ function makeMockSupabase(rows: unknown[] = [], authUserId = 'user_session_1') {
     gte: vi.fn().mockReturnThis(),
     lte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockReturnThis(),
     limit: limitSpy,
     then: (resolve: (val: { data: unknown[]; error: null }) => unknown) =>
       Promise.resolve({ data: rows, error: null }).then(resolve),
@@ -388,6 +393,151 @@ describe('executeTool (Feature 2)', () => {
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('No records found for that period.');
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('CURRENT user');
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('1,23,456');
+  });
+});
+
+describe('executeTool query_financial_data (universal aggregation tool)', () => {
+  it('computes a server-side sum over the user-session-scoped client, never service_role', async () => {
+    const { supabase, fromSpy, builder } = makeMockSupabase([
+      { user_id: 'user_1', date: '2025-01-05', amount: 500 },
+      { user_id: 'user_1', date: '2025-01-20', amount: 700 },
+    ]);
+
+    const result = await executeTool(
+      'query_financial_data',
+      { table: 'transactions', aggregation: 'sum', target_column: 'amount', start_date: '2025-01-01', end_date: '2025-01-31' },
+      supabase,
+      'user_1'
+    );
+
+    expect(fromSpy).toHaveBeenCalledWith('transactions');
+    expect(builder.eq).toHaveBeenCalledWith('user_id', 'user_1');
+    expect(builder.gte).toHaveBeenCalledWith('date', '2025-01-01');
+    expect(builder.lte).toHaveBeenCalledWith('date', '2025-01-31');
+    expect(result).toEqual({ value: 1200, row_count: 2 });
+  });
+
+  it('computes an average, e.g. "average investment over 12 months"', async () => {
+    const { supabase } = makeMockSupabase([
+      { user_id: 'user_1', quantity: 10 },
+      { user_id: 'user_1', quantity: 20 },
+      { user_id: 'user_1', quantity: 30 },
+    ]);
+
+    const result = await executeTool(
+      'query_financial_data',
+      { table: 'investment_log', aggregation: 'avg', target_column: 'quantity' },
+      supabase,
+      'user_1'
+    );
+
+    expect(result).toEqual({ value: 20, row_count: 3 });
+  });
+
+  it('breaks an aggregate down per group_by value', async () => {
+    const { supabase } = makeMockSupabase([
+      { user_id: 'user_1', type: 'Expense', amount: 100 },
+      { user_id: 'user_1', type: 'Expense', amount: 50 },
+      { user_id: 'user_1', type: 'Income', amount: 1000 },
+    ]);
+
+    const result = await executeTool(
+      'query_financial_data',
+      { table: 'transactions', aggregation: 'sum', target_column: 'amount', group_by: 'type' },
+      supabase,
+      'user_1'
+    );
+
+    expect(result).toEqual(
+      expect.arrayContaining([
+        { group: 'Expense', value: 150, row_count: 2 },
+        { group: 'Income', value: 1000, row_count: 1 },
+      ])
+    );
+  });
+
+  it('returns raw rows, newest first and without user_id, for aggregation "none"', async () => {
+    const { supabase } = makeMockSupabase([
+      { user_id: 'user_1', date: '2025-01-01', counterparty: 'Alice', amount: 500 },
+      { user_id: 'user_1', date: '2025-02-01', counterparty: 'Bob', amount: 700 },
+    ]);
+
+    const result = await executeTool(
+      'query_financial_data',
+      { table: 'cashbook', aggregation: 'none', limit: 5 },
+      supabase,
+      'user_1'
+    );
+
+    expect(result).toEqual([
+      { date: '2025-02-01', counterparty: 'Bob', amount: 700 },
+      { date: '2025-01-01', counterparty: 'Alice', amount: 500 },
+    ]);
+  });
+
+  it('counts rows without requiring a target_column', async () => {
+    const { supabase } = makeMockSupabase([{ user_id: 'user_1' }, { user_id: 'user_1' }]);
+    const result = await executeTool('query_financial_data', { table: 'assets_fixed_deposits', aggregation: 'count' }, supabase, 'user_1');
+    expect(result).toEqual({ value: 2, row_count: 2 });
+  });
+
+  it('rejects a table outside the allowlist', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool('query_financial_data', { table: 'payment_events', aggregation: 'sum', target_column: 'amount_paise' }, supabase, 'user_1')
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects a target_column not in that table\'s numeric column allowlist', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool('query_financial_data', { table: 'transactions', aggregation: 'sum', target_column: 'notes' }, supabase, 'user_1')
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects filtering on a column not in that table\'s filterable allowlist', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool(
+        'query_financial_data',
+        { table: 'transactions', aggregation: 'count', filters: { id: 'tx_1' } },
+        supabase,
+        'user_1'
+      )
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects a date range against a table with no date column', async () => {
+    const { supabase, fromSpy } = makeMockSupabase();
+    await expect(
+      executeTool(
+        'query_financial_data',
+        { table: 'assets_gold', aggregation: 'sum', target_column: 'grams', start_date: '2025-01-01', end_date: '2025-01-31' },
+        supabase,
+        'user_1'
+      )
+    ).rejects.toThrow();
+    expect(fromSpy).not.toHaveBeenCalled();
+  });
+
+  it('discards rows and returns a zero sum if a returned row user_id does not match auth.uid()', async () => {
+    const { supabase } = makeMockSupabase([{ user_id: 'user_b', amount: 999 }]);
+    const result = await executeTool(
+      'query_financial_data',
+      { table: 'transactions', aggregation: 'sum', target_column: 'amount' },
+      supabase,
+      'user_a'
+    );
+    expect(result).toEqual({ value: 0, row_count: 0 });
+  });
+
+  it('lists every table in the schema prompt injected into the system prompt', () => {
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('query_financial_data');
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('transactions:');
+    expect(AI_CHAT_SYSTEM_PROMPT).toContain('assets_crypto:');
   });
 });
 

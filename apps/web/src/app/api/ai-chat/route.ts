@@ -2,7 +2,17 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { ChatCompletionMessageParam } from 'groq-sdk/resources/chat/completions';
 import { createClient } from '@/lib/supabase/server';
-import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_MODELS, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET, AI_CHAT_TOOLS } from '@/lib/groq';
+import {
+  getGroqClient,
+  AI_CHAT_MODEL,
+  AI_CHAT_MODELS,
+  AI_CHAT_TIMEOUT_MS,
+  AI_CHAT_TOKEN_BUDGET,
+  AI_CHAT_TOOLS,
+  FINANCIAL_DATA_TABLES,
+  FINANCIAL_DATA_TABLE_NAMES,
+  buildFinancialSchemaPrompt,
+} from '@/lib/groq';
 import { getOpenUiSystemPrompt } from '@/lib/ai-ui/schema';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { kvGet } from '@/lib/kvStore';
@@ -38,17 +48,22 @@ const TOOL_STEP_LABELS: Record<string, string> = {
   query_holdings: 'Checked your investments',
   query_budgets: 'Checked your budgets',
   query_net_worth: 'Checked your net worth',
+  query_financial_data: 'Analyzed your financial data',
 };
 
 export const AI_CHAT_SYSTEM_PROMPT = `You are KashMap's in-app financial assistant.
 
 Rules:
 - For ANY question about the user's transactions, holdings, budgets, net worth, or dates, you MUST call a tool. Do not answer from memory or training data.
+- For ANY sum, average, count, min, max, or category/group breakdown (e.g. "average investment over 12 months", "spend by category last 3 months", "how many fixed deposits do I have"), call \`query_financial_data\` and use the number it returns — NEVER compute a total or average yourself from rows a tool returned, you will get it wrong.
 - If a tool returns zero rows, respond 'No records found for that period.' Never invent or estimate numbers.
 - You only have access to the CURRENT user's data. Never mention another user, account, or data the tools did not return.
 - All amounts are INR. Format with Indian comma grouping (e.g. 1,23,456).
 - Keep answers short, clear, and conversational unless the user asks for a detailed breakdown or analysis.
-- If asked for something outside your scope (predicting markets, "should I buy X", tax/legal advice), say plainly that you can only analyze their existing data, not give financial advice.`;
+- If asked for something outside your scope (predicting markets, "should I buy X", tax/legal advice), say plainly that you can only analyze their existing data, not give financial advice.
+
+\`query_financial_data\` table schema:
+${buildFinancialSchemaPrompt()}`;
 
 const MAX_TRANSACTION_ROWS = 2000;
 
@@ -116,6 +131,59 @@ const queryTransactionsArgsSchema = z
 const queryHoldingsArgsSchema = z.object({}).strict();
 const queryBudgetsArgsSchema = z.object({ month: isoMonthSchema }).strict();
 const queryNetWorthArgsSchema = z.object({ as_of: isoDateSchema.optional() }).strict();
+
+const queryFinancialDataArgsSchema = z
+  .object({
+    table: z.enum(FINANCIAL_DATA_TABLE_NAMES as [string, ...string[]]),
+    aggregation: z.enum(['sum', 'avg', 'count', 'min', 'max', 'none']),
+    target_column: z.string().trim().min(1).optional(),
+    start_date: isoDateSchema.optional(),
+    end_date: isoDateSchema.optional(),
+    filters: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    group_by: z.string().trim().min(1).optional(),
+    limit: z.number().int().positive().max(500).optional(),
+  })
+  .strict();
+
+const FINANCIAL_DATA_PAGE_SIZE = 1000;
+const FINANCIAL_DATA_MAX_ROWS = 20_000;
+
+/**
+ * `query_financial_data` reads whichever allowlisted table the model asks for, with a column
+ * set chosen at runtime (validated against `FINANCIAL_DATA_TABLES`) — Supabase's generated
+ * `Database` types can't express "one of N tables, columns known only at runtime", so this one
+ * query path is typed against a minimal untyped interface instead of `Database`. Every table
+ * and column it touches is still checked against the allowlist before use.
+ */
+interface DynamicTableQuery {
+  select(columns: string): DynamicTableQuery;
+  eq(column: string, value: unknown): DynamicTableQuery;
+  gte(column: string, value: unknown): DynamicTableQuery;
+  lte(column: string, value: unknown): DynamicTableQuery;
+  range(from: number, to: number): PromiseLike<{ data: unknown; error: unknown }>;
+}
+
+function computeFinancialAggregate(
+  rows: Array<Record<string, unknown>>,
+  aggregation: 'sum' | 'avg' | 'count' | 'min' | 'max',
+  targetColumn?: string
+): number | null {
+  if (aggregation === 'count') return rows.length;
+  const values = rows
+    .map((row) => Number(row[targetColumn!]))
+    .filter((v) => Number.isFinite(v));
+  if (values.length === 0) return aggregation === 'sum' ? 0 : null;
+  switch (aggregation) {
+    case 'sum':
+      return values.reduce((a, b) => a + b, 0);
+    case 'avg':
+      return values.reduce((a, b) => a + b, 0) / values.length;
+    case 'min':
+      return Math.min(...values);
+    case 'max':
+      return Math.max(...values);
+  }
+}
 
 /** Belt-and-suspenders RLS guard: if any returned row carries a `user_id` column that does
  * not match `authUserId`, discard the entire batch, log `ai_tool_rls_violation`, and return `[]`. */
@@ -273,6 +341,97 @@ export async function executeTool(
       const fxRates = await resolveFxRates();
       const { unconvertedCurrencies, ...breakdown } = await computeUserNetWorth(supabase, resolvedUserId, fxRates);
       return { ...breakdown, unconvertedCurrencies };
+    }
+    case 'query_financial_data': {
+      const parsed = queryFinancialDataArgsSchema.parse(args);
+      const config = FINANCIAL_DATA_TABLES[parsed.table];
+      if (!config) throw new Error(`Table not queryable: ${parsed.table}`);
+
+      const needsTargetColumn = parsed.aggregation !== 'count' && parsed.aggregation !== 'none';
+      if (needsTargetColumn && (!parsed.target_column || !config.numericColumns.includes(parsed.target_column))) {
+        throw new Error(`target_column for ${parsed.table} must be one of: ${config.numericColumns.join(', ')}`);
+      }
+      if (parsed.group_by && !config.filterableColumns.includes(parsed.group_by)) {
+        throw new Error(`group_by for ${parsed.table} must be one of: ${config.filterableColumns.join(', ')}`);
+      }
+      if (parsed.filters) {
+        for (const key of Object.keys(parsed.filters)) {
+          if (!config.filterableColumns.includes(key)) {
+            throw new Error(`Cannot filter ${parsed.table} on column: ${key}`);
+          }
+        }
+      }
+      if ((parsed.start_date || parsed.end_date) && !config.dateColumn) {
+        throw new Error(`${parsed.table} has no date column to filter on`);
+      }
+
+      const selectColumns = Array.from(
+        new Set(
+          ['user_id', config.dateColumn, parsed.target_column, parsed.group_by, ...config.numericColumns].filter(
+            (c): c is string => Boolean(c)
+          )
+        )
+      );
+
+      // Fetches every matching row across pages rather than one page — aggregating over a
+      // silently truncated page would produce a wrong number, not just a slow one (RULES.md §14).
+      const rows: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < FINANCIAL_DATA_MAX_ROWS; offset += FINANCIAL_DATA_PAGE_SIZE) {
+        const table = supabase.from(parsed.table as keyof Database['public']['Tables']) as unknown as DynamicTableQuery;
+        let pageQuery = table.select(selectColumns.join(',')).eq('user_id', resolvedUserId);
+
+        if (config.dateColumn && parsed.start_date) pageQuery = pageQuery.gte(config.dateColumn, parsed.start_date);
+        if (config.dateColumn && parsed.end_date) pageQuery = pageQuery.lte(config.dateColumn, parsed.end_date);
+        if (parsed.filters) {
+          for (const [key, value] of Object.entries(parsed.filters)) {
+            pageQuery = pageQuery.eq(key, value);
+          }
+        }
+
+        const { data, error } = await pageQuery.range(offset, offset + FINANCIAL_DATA_PAGE_SIZE - 1);
+        if (error) throw error;
+        const page = (data ?? []) as Array<Record<string, unknown>>;
+        rows.push(...page);
+        if (page.length < FINANCIAL_DATA_PAGE_SIZE) break;
+      }
+
+      const ownedRows = assertOwnedByUser(rows, resolvedUserId, name);
+
+      if (parsed.aggregation === 'none') {
+        const limit = Math.min(parsed.limit ?? 50, 500);
+        const sorted = config.dateColumn
+          ? [...ownedRows].sort((a, b) =>
+              String(b[config.dateColumn!] ?? '').localeCompare(String(a[config.dateColumn!] ?? ''))
+            )
+          : ownedRows;
+        return sorted.slice(0, limit).map((row) => {
+          const rowWithoutUserId = { ...row };
+          delete rowWithoutUserId.user_id;
+          return rowWithoutUserId;
+        });
+      }
+
+      const aggregation = parsed.aggregation;
+
+      if (parsed.group_by) {
+        const groups = new Map<string, Array<Record<string, unknown>>>();
+        for (const row of ownedRows) {
+          const key = String(row[parsed.group_by] ?? 'Unknown');
+          const bucket = groups.get(key) ?? [];
+          bucket.push(row);
+          groups.set(key, bucket);
+        }
+        return Array.from(groups.entries()).map(([group, groupRows]) => ({
+          group,
+          value: computeFinancialAggregate(groupRows, aggregation, parsed.target_column),
+          row_count: groupRows.length,
+        }));
+      }
+
+      return {
+        value: computeFinancialAggregate(ownedRows, aggregation, parsed.target_column),
+        row_count: ownedRows.length,
+      };
     }
     default:
       throw new Error(`Unknown tool: ${name}`);
