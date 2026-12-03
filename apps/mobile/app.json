@@ -45,7 +45,25 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "QuickAdd",
+              "label": "KashMap Quick Add",
+              "description": "Log an expense or income without opening the app.",
+              "minWidth": "180dp",
+              "minHeight": "80dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal"
+            }
+          ]
+        }
+      ],
+      "./plugins/withAndroidShortcuts"
     ],
     "extra": {
       "router": {},

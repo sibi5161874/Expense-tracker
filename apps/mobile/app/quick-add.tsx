@@ -7,7 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Sparkles, X, Check, ArrowRight, Wallet } from "lucide-react-native";
 import { parseTransactionText } from "@repo/shared/logic";
@@ -21,16 +21,23 @@ import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { useTheme } from "@/theme/ThemeProvider";
 
-const QUICK_PRESETS = [
+const EXPENSE_PRESETS = [
   { label: "₹100 Coffee", text: "Spent 100 on coffee" },
   { label: "₹250 Uber", text: "Paid 250 for uber" },
   { label: "₹500 Groceries", text: "500 groceries" },
   { label: "₹1,200 Fuel", text: "Spent 1200 petrol" },
 ];
 
+const INCOME_PRESETS = [
+  { label: "₹500 Cashback", text: "500 cashback" },
+  { label: "₹2,000 Freelance", text: "2000 freelance payment" },
+  { label: "₹5,000 Refund", text: "5000 refund" },
+];
+
 export default function QuickAddScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
+  const { type: presetType } = useLocalSearchParams<{ type?: string }>();
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
   const { createTransaction } = useTransactions({});
@@ -38,6 +45,9 @@ export default function QuickAddScreen() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  const isIncomePreset = presetType === "income";
+  const quickPresets = isIncomePreset ? INCOME_PRESETS : EXPENSE_PRESETS;
 
   // Instant deterministic NLP extraction
   const parsed = useMemo(() => {
@@ -54,7 +64,7 @@ export default function QuickAddScreen() {
     try {
       const txData = parsed?.transaction;
       const amount = txData?.amount || 0;
-      const type = txData?.type || "Expense";
+      const type = isIncomePreset ? "Income" : txData?.type || "Expense";
       const notes = txData?.notes || input;
 
       // Find matching category ID or fallback to uncategorized
@@ -138,7 +148,7 @@ export default function QuickAddScreen() {
               <Sparkles size={18} color={theme.primary} />
             </View>
             <AppText style={{ fontSize: 18, fontWeight: "700", color: theme.foreground }}>
-              Quick-Add Transaction
+              {isIncomePreset ? "Quick-Add Income" : "Quick-Add Transaction"}
             </AppText>
           </View>
 
@@ -209,7 +219,7 @@ export default function QuickAddScreen() {
 
         {/* Preset Chips */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {QUICK_PRESETS.map((p) => (
+          {quickPresets.map((p) => (
             <Pressable
               key={p.label}
               onPress={() => setInput(p.text)}
