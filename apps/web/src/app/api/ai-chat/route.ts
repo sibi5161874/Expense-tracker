@@ -56,6 +56,7 @@ export const AI_CHAT_SYSTEM_PROMPT = `You are KashMap's in-app financial assista
 Rules:
 - For ANY question about the user's transactions, holdings, budgets, net worth, or dates, you MUST call a tool. Do not answer from memory or training data.
 - For ANY sum, average, count, min, max, or category/group breakdown (e.g. "average investment over 12 months", "spend by category last 3 months", "how many fixed deposits do I have"), call \`query_financial_data\` and use the number it returns — NEVER compute a total or average yourself from rows a tool returned, you will get it wrong.
+- For a relative date range ("this month", "last month", "past 3/6/12 months", "this year", "last year", "all time", "today"), ALWAYS pass \`relative_range\` on \`query_financial_data\` instead of computing start_date/end_date yourself — the backend resolves it against the real current date. Only compute start_date/end_date yourself for a specific named date/month/year (e.g. "in November 2025").
 - If a tool returns zero rows, respond 'No records found for that period.' Never invent or estimate numbers.
 - You only have access to the CURRENT user's data. Never mention another user, account, or data the tools did not return.
 - All amounts are INR. Format with Indian comma grouping (e.g. 1,23,456).
@@ -132,11 +133,81 @@ const queryHoldingsArgsSchema = z.object({}).strict();
 const queryBudgetsArgsSchema = z.object({ month: isoMonthSchema }).strict();
 const queryNetWorthArgsSchema = z.object({ as_of: isoDateSchema.optional() }).strict();
 
+export const RELATIVE_RANGES = [
+  'today',
+  'this_week',
+  'this_month',
+  'last_month',
+  'this_year',
+  'last_year',
+  'past_3_months',
+  'past_6_months',
+  'past_12_months',
+  'all_time',
+] as const;
+export type RelativeRange = (typeof RELATIVE_RANGES)[number];
+
+function toIsoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Computes an exact start/end date for a named relative range against the real server clock —
+ * the model never does this arithmetic itself. The model guessing "past 12 months" or "last
+ * month" against its training-data assumption of the current date (rather than the real one)
+ * silently produces a date range matching zero rows, which is indistinguishable from "no data"
+ * in the chat. `relative_range` removes that failure mode for the common phrasings; explicit
+ * `start_date`/`end_date` still work for anything this list doesn't cover.
+ */
+export function resolveRelativeRange(
+  range: RelativeRange,
+  today: Date = new Date()
+): { start_date?: string; end_date?: string } {
+  const y = today.getUTCFullYear();
+  const m = today.getUTCMonth();
+  const todayStr = toIsoDate(today);
+
+  switch (range) {
+    case 'today':
+      return { start_date: todayStr, end_date: todayStr };
+    case 'this_week': {
+      const dow = today.getUTCDay();
+      const diffToMonday = (dow + 6) % 7;
+      const monday = new Date(today);
+      monday.setUTCDate(today.getUTCDate() - diffToMonday);
+      return { start_date: toIsoDate(monday), end_date: todayStr };
+    }
+    case 'this_month':
+      return { start_date: toIsoDate(new Date(Date.UTC(y, m, 1))), end_date: todayStr };
+    case 'last_month':
+      return {
+        start_date: toIsoDate(new Date(Date.UTC(y, m - 1, 1))),
+        end_date: toIsoDate(new Date(Date.UTC(y, m, 0))),
+      };
+    case 'this_year':
+      return { start_date: toIsoDate(new Date(Date.UTC(y, 0, 1))), end_date: todayStr };
+    case 'last_year':
+      return {
+        start_date: toIsoDate(new Date(Date.UTC(y - 1, 0, 1))),
+        end_date: toIsoDate(new Date(Date.UTC(y - 1, 11, 31))),
+      };
+    case 'past_3_months':
+      return { start_date: toIsoDate(new Date(Date.UTC(y, m - 3, today.getUTCDate()))), end_date: todayStr };
+    case 'past_6_months':
+      return { start_date: toIsoDate(new Date(Date.UTC(y, m - 6, today.getUTCDate()))), end_date: todayStr };
+    case 'past_12_months':
+      return { start_date: toIsoDate(new Date(Date.UTC(y, m - 12, today.getUTCDate()))), end_date: todayStr };
+    case 'all_time':
+      return {};
+  }
+}
+
 const queryFinancialDataArgsSchema = z
   .object({
     table: z.enum(FINANCIAL_DATA_TABLE_NAMES as [string, ...string[]]),
     aggregation: z.enum(['sum', 'avg', 'count', 'min', 'max', 'none']),
     target_column: z.string().trim().min(1).optional(),
+    relative_range: z.enum(RELATIVE_RANGES).optional(),
     start_date: isoDateSchema.optional(),
     end_date: isoDateSchema.optional(),
     filters: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
@@ -361,7 +432,14 @@ export async function executeTool(
           }
         }
       }
-      if ((parsed.start_date || parsed.end_date) && !config.dateColumn) {
+
+      // `relative_range` is computed against the real server clock and always wins over any
+      // start_date/end_date the model also guessed — see resolveRelativeRange's comment.
+      const resolvedRange = parsed.relative_range ? resolveRelativeRange(parsed.relative_range) : undefined;
+      const effectiveStartDate = resolvedRange?.start_date ?? parsed.start_date;
+      const effectiveEndDate = resolvedRange?.end_date ?? parsed.end_date;
+
+      if ((effectiveStartDate || effectiveEndDate) && !config.dateColumn) {
         throw new Error(`${parsed.table} has no date column to filter on`);
       }
 
@@ -380,8 +458,8 @@ export async function executeTool(
         const table = supabase.from(parsed.table as keyof Database['public']['Tables']) as unknown as DynamicTableQuery;
         let pageQuery = table.select(selectColumns.join(',')).eq('user_id', resolvedUserId);
 
-        if (config.dateColumn && parsed.start_date) pageQuery = pageQuery.gte(config.dateColumn, parsed.start_date);
-        if (config.dateColumn && parsed.end_date) pageQuery = pageQuery.lte(config.dateColumn, parsed.end_date);
+        if (config.dateColumn && effectiveStartDate) pageQuery = pageQuery.gte(config.dateColumn, effectiveStartDate);
+        if (config.dateColumn && effectiveEndDate) pageQuery = pageQuery.lte(config.dateColumn, effectiveEndDate);
         if (parsed.filters) {
           for (const [key, value] of Object.entries(parsed.filters)) {
             pageQuery = pageQuery.eq(key, value);

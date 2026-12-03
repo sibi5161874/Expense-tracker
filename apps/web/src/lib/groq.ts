@@ -325,8 +325,14 @@ export const AI_CHAT_TOOLS: ChatCompletionTool[] = [
             description: "'none' returns raw rows (e.g. 'show me my last 5 cashbook entries') instead of a computed number.",
           },
           target_column: { type: 'string', description: 'Numeric column to aggregate. Required unless aggregation is "count" or "none".' },
-          start_date: { type: 'string', description: 'Inclusive YYYY-MM-DD start of the date range, if the table has a date column.' },
-          end_date: { type: 'string', description: 'Inclusive YYYY-MM-DD end of the date range, if the table has a date column.' },
+          relative_range: {
+            type: 'string',
+            enum: ['today', 'this_week', 'this_month', 'last_month', 'this_year', 'last_year', 'past_3_months', 'past_6_months', 'past_12_months', 'all_time'],
+            description:
+              'Preferred way to express a date range relative to today — the backend computes the exact dates against the real current date, so use this instead of calculating start_date/end_date yourself whenever the user\'s phrasing matches one of these (e.g. "last month", "past 12 months", "this year", "all time"). Takes priority over start_date/end_date if both are given.',
+          },
+          start_date: { type: 'string', description: 'Inclusive YYYY-MM-DD start of the date range. Only compute this yourself for a specific date/month/year the user named (e.g. "in November 2025") that relative_range does not cover — otherwise prefer relative_range.' },
+          end_date: { type: 'string', description: 'Inclusive YYYY-MM-DD end of the date range. Same rule as start_date — prefer relative_range when it applies.' },
           filters: {
             type: 'object',
             description: 'Exact-match filters, e.g. { "type": "Expense" }. Keys must be one of that table\'s filter/group columns.',
