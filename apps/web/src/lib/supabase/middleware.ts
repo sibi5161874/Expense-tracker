@@ -42,11 +42,6 @@ const PUBLIC_PATHS = [
   // the route. Same bug class as the payment webhook above: without this,
   // every cron invocation would 307 to /login before ever reaching the route.
   "/api/cron/monthly-summary",
-  // Opened inside the mobile app's WebView with no cookie session yet — it establishes
-  // one client-side from tokens in the URL hash (see the page's own header comment) after
-  // this first request lands, so it can't be gated behind a cookie session that doesn't
-  // exist until after the redirect would already have fired.
-  "/mobile-checkout",
   // Called directly by the mobile app via plain fetch with an Authorization: Bearer
   // header, never a cookie — resolveRequestUser (apps/web/src/lib/supabase/bearer.ts)
   // authenticates the request itself from that header. Same bug class as the entries

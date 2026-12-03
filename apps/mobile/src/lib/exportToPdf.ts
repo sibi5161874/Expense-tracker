@@ -1,7 +1,7 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
-import type { ExcelSheet } from "@/lib/exportToExcel";
+import type { ExcelSheet } from "@/lib/exportToCsv";
 
 /**
  * Mirrors apps/web/src/lib/exportToPdf.ts's contract (same tabular ExcelSheet[] input, same

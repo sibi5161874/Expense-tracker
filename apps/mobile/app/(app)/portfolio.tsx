@@ -1,14 +1,13 @@
 import { useState, useMemo } from "react";
-import { View, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
+import { View, ScrollView, Pressable, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { RefreshCw, Plus, TrendingUp, TrendingDown } from "lucide-react-native";
+import { Plus, TrendingUp, TrendingDown, ArrowUpRight } from "lucide-react-native";
 import { useAllInvestmentLog, useInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useHoldings } from "@/hooks/useHoldings";
 import { useAccounts } from "@/hooks/useAccounts";
-import { useRefreshPrices } from "@/hooks/useRefreshPrices";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { groupInvestmentsBySymbol, summarizeHoldings } from "@repo/shared/logic";
 import { formatINR } from "@repo/shared/utils";
+import { WEB_APP_URL } from "@/lib/webApi";
 
 import { AppText } from "@/components/common/AppText";
 import { Card } from "@/components/common/Card";
@@ -26,7 +25,6 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 export default function PortfolioScreen() {
   const { theme } = useTheme();
-  const isOnline = useNetworkStatus();
   const [activeTab, setActiveTab] = useState<"holdings" | "heatmap" | "tax">("holdings");
   const [showAddSheet, setShowAddSheet] = useState(false);
 
@@ -34,7 +32,6 @@ export default function PortfolioScreen() {
   const { data: allInvestments, isLoading, error } = useAllInvestmentLog();
   const { createInvestmentLog } = useInvestmentLog();
   const { data: holdingRows } = useHoldings();
-  const { refresh, isRefreshing } = useRefreshPrices();
 
   const livePriceOverrides = useMemo(
     () => Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price])),
@@ -76,35 +73,14 @@ export default function PortfolioScreen() {
             </AppText>
           </View>
 
-          {/* Refresh Action */}
+          {/* Live prices refresh on the web app, not here */}
           <Pressable
-            disabled={isRefreshing}
-            onPress={() => {
-              if (!isOnline) {
-                Alert.alert(
-                  "Offline Mode",
-                  "Live prices cannot be refreshed without an active internet connection. Showing your cached portfolio values.",
-                  [{ text: "OK" }]
-                );
-                return;
-              }
-              refresh();
-            }}
+            onPress={() => Linking.openURL(WEB_APP_URL)}
             className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
-            style={{
-              borderColor: theme.border,
-              backgroundColor: theme.card,
-              opacity: isOnline ? 1 : 0.7,
-            }}
+            style={{ borderColor: theme.border, backgroundColor: theme.card }}
           >
-            <RefreshCw
-              size={14}
-              color={theme.primary}
-              className={isRefreshing ? "animate-spin" : ""}
-            />
-            <AppText className="text-xs font-semibold text-primary">
-              {isRefreshing ? "Updating..." : isOnline ? "Refresh" : "Offline"}
-            </AppText>
+            <AppText className="text-xs font-semibold text-primary">Live prices on web</AppText>
+            <ArrowUpRight size={14} color={theme.primary} />
           </Pressable>
         </View>
 

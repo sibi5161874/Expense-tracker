@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { BlurView } from "expo-blur";
 import { Lock } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { AppText } from "@/components/common/AppText";
@@ -58,16 +57,17 @@ interface ProBlurredPreviewProps {
 }
 
 /** A softer upsell than ProGate's hide-entirely default — mirrors apps/web's
- * ProBlurredPreview, using expo-blur's BlurView for the native equivalent of a CSS blur
- * filter (RN has no blur filter of its own). */
+ * ProBlurredPreview. RN has no CSS blur filter and `expo-blur`'s native BlurView isn't worth
+ * the dependency for this: a translucent scrim over the still-visible (but non-interactive)
+ * content reads the same as a blur at a glance and needs no native module. */
 export function ProBlurredPreview({ feature, children, title, description, onUpgradePress, className }: ProBlurredPreviewProps) {
   const { hasFeature } = useEntitlements();
   if (hasFeature(feature)) return <>{children}</>;
 
   return (
     <View className={cn("relative overflow-hidden rounded-2xl", className)}>
-      <View pointerEvents="none">{children}</View>
-      <BlurView intensity={40} tint="default" className="absolute inset-0 items-center justify-center p-4">
+      <View pointerEvents="none" style={{ opacity: 0.4 }}>{children}</View>
+      <View className="absolute inset-0 items-center justify-center bg-background/60 p-4">
         <View className="max-w-xs items-center gap-2 rounded-2xl bg-card p-5">
           <View className="rounded bg-warning-subtle px-1.5 py-0.5">
             <AppText className="text-[10px] font-semibold uppercase text-warning-foreground">Pro</AppText>
@@ -78,7 +78,7 @@ export function ProBlurredPreview({ feature, children, title, description, onUpg
             Upgrade to Pro
           </Button>
         </View>
-      </BlurView>
+      </View>
     </View>
   );
 }

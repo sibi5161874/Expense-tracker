@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { FileSpreadsheet, Download, Lock } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { exportReportToPdf } from "@/lib/exportToPdf";
-import { exportReportToExcel, type ExcelSheet } from "@/lib/exportToExcel";
+import { exportReportToCsv, type ExcelSheet } from "@/lib/exportToCsv";
 import { Button } from "@/components/common/Button";
 import { AppText } from "@/components/common/AppText";
 import { useThemeColor } from "@/lib/colors";
@@ -29,7 +29,7 @@ export function ReportExportBar({ title, description, sheets }: ReportExportBarP
   const { hasFeature } = useEntitlements();
   const canExport = hasFeature("reportExport");
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
   const foreground = useThemeColor("foreground");
 
   const hasExportableData = sheets.some((s) => s.rows.length > 0);
@@ -54,23 +54,23 @@ export function ReportExportBar({ title, description, sheets }: ReportExportBarP
     }
   }
 
-  async function handleExcelExport() {
+  async function handleCsvExport() {
     if (!canExport) return goToUpgrade();
-    setIsExportingExcel(true);
+    setIsExportingCsv(true);
     try {
-      await exportReportToExcel(slugify(title), sheets);
+      await exportReportToCsv(slugify(title), sheets);
     } catch (e) {
-      Alert.alert("Export failed", e instanceof Error ? e.message : "Couldn't export Excel.");
+      Alert.alert("Export failed", e instanceof Error ? e.message : "Couldn't export CSV.");
     } finally {
-      setIsExportingExcel(false);
+      setIsExportingCsv(false);
     }
   }
 
   return (
     <View className="flex-row gap-2">
-      <Button variant="outline" className="flex-1" onPress={handleExcelExport} disabled={isExportingExcel}>
+      <Button variant="outline" className="flex-1" onPress={handleCsvExport} disabled={isExportingCsv}>
         {canExport ? <FileSpreadsheet size={16} color={foreground} /> : <Lock size={16} color={foreground} />}
-        <AppText className="text-sm font-medium">{isExportingExcel ? "Exporting…" : "Excel"}</AppText>
+        <AppText className="text-sm font-medium">{isExportingCsv ? "Exporting…" : "CSV"}</AppText>
       </Button>
       <Button variant="outline" className="flex-1" onPress={handlePdfExport} disabled={isExportingPdf}>
         {canExport ? <Download size={16} color={foreground} /> : <Lock size={16} color={foreground} />}

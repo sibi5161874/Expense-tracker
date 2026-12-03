@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { View, ScrollView, Image, ActivityIndicator } from "react-native";
+import { View, ScrollView, Image, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Mail, Lock, Sparkles, UserCheck, ArrowRight, WifiOff } from "lucide-react-native";
+import { Mail, Lock, UserCheck, ArrowRight, WifiOff } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { AppText } from "@/components/common/AppText";
@@ -10,11 +10,12 @@ import { TextField } from "@/components/common/TextField";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { useTheme } from "@/theme/ThemeProvider";
+import { WEB_APP_URL } from "@/lib/webApi";
 
 export default function LoginScreen() {
   const { theme } = useTheme();
   const isOnline = useNetworkStatus();
-  const { user, loading: authLoading, signIn, signInWithGoogle, signInAnonymously } = useAuth();
+  const { user, loading: authLoading, signIn, signInAnonymously } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,32 +49,6 @@ export default function LoginScreen() {
       router.replace("/dashboard");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to sign in. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleGoogle() {
-    if (!isOnline) {
-      setError("You are currently offline. An active internet connection is required to sign in.");
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    try {
-      const { error: err, cancelled } = await signInWithGoogle();
-      if (cancelled) {
-        setLoading(false);
-        return;
-      }
-      if (err) {
-        setError(err.message);
-        setLoading(false);
-        return;
-      }
-      router.replace("/dashboard");
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Google sign in failed.");
     } finally {
       setLoading(false);
     }
@@ -196,26 +171,6 @@ export default function LoginScreen() {
               Sign In
             </Button>
 
-            <View className="flex-row items-center gap-3 my-1">
-              <View
-                className="flex-1 h-[1px]"
-                style={{ backgroundColor: theme.outlineVariant ? `${theme.outlineVariant}44` : theme.border }}
-              />
-              <AppText className="text-xs text-muted-foreground">or</AppText>
-              <View
-                className="flex-1 h-[1px]"
-                style={{ backgroundColor: theme.outlineVariant ? `${theme.outlineVariant}44` : theme.border }}
-              />
-            </View>
-
-            <Button
-              variant="outline"
-              onPress={handleGoogle}
-              disabled={loading}
-            >
-              Continue with Google
-            </Button>
-
             <Button
               variant="tonal"
               onPress={handleGuest}
@@ -223,6 +178,14 @@ export default function LoginScreen() {
               leadingIcon={<UserCheck size={16} color={theme.primary} />}
             >
               Try Demo as Guest
+            </Button>
+
+            <Button
+              variant="text"
+              size="sm"
+              onPress={() => Linking.openURL(WEB_APP_URL)}
+            >
+              Sign in with Google on the web app
             </Button>
           </Card>
 

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ScrollView, View, ActivityIndicator, Pressable } from "react-native";
+import { useMemo } from "react";
+import { ScrollView, View, ActivityIndicator, Pressable, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
@@ -28,12 +28,12 @@ import { NetWorthHero } from "@/components/dashboard/NetWorthHero";
 import { KpiGrid, type KpiStatItem } from "@/components/dashboard/KpiGrid";
 import { FinancialEssentialsCard } from "@/components/dashboard/FinancialEssentialsCard";
 import { QuickAddInput } from "@/components/dashboard/QuickAddInput";
-import { AiChatSheet } from "@/components/shared/AiChatSheet";
 import { AppHeader } from "@/components/common/AppHeader";
 import { HistoricalNetWorthChart } from "@/components/dashboard/HistoricalNetWorthChart";
 import { BudgetHealthCard } from "@/components/dashboard/BudgetHealthCard";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { useTheme } from "@/theme/ThemeProvider";
+import { WEB_APP_URL } from "@/lib/webApi";
 
 function getSavingsRateTone(rate: number): "success" | "warning" | "destructive" {
   if (rate >= 20) return "success";
@@ -49,8 +49,6 @@ function getSavingsRateTone(rate: number): "success" | "warning" | "destructive"
 export default function DashboardScreen() {
   const { theme } = useTheme();
   const currentMonth = formatMonth(new Date());
-
-  const [aiChatOpen, setAiChatOpen] = useState(false);
 
   const {
     income: monthlyIncome,
@@ -156,9 +154,9 @@ export default function DashboardScreen() {
             </AppText>
           </View>
 
-          {/* Tactile AI Assistant Pill Button */}
+          {/* AI Assistant — Pro feature, runs on web only */}
           <Pressable
-            onPress={() => setAiChatOpen(true)}
+            onPress={() => Linking.openURL(WEB_APP_URL)}
             className="flex-row items-center gap-2 rounded-full border border-border/70 px-4 py-2 shadow-sm active:scale-95 active:opacity-90"
             style={{
               backgroundColor: theme.primaryContainer || theme.card,
@@ -169,7 +167,7 @@ export default function DashboardScreen() {
               className="text-xs font-bold"
               style={{ color: theme.onPrimaryContainer || theme.primary }}
             >
-              Ask AI
+              Ask AI on web
             </AppText>
           </Pressable>
         </View>
@@ -278,12 +276,6 @@ export default function DashboardScreen() {
           </Card>
         )}
       </ScrollView>
-
-      {/* Floating AI Assistant Modal Sheet */}
-      <AiChatSheet
-        visible={aiChatOpen}
-        onClose={() => setAiChatOpen(false)}
-      />
     </SafeAreaView>
   );
 }
