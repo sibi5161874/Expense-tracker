@@ -18,6 +18,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { AccountSelectField } from '@/components/shared/form-fields/AccountSelectField';
 import { ContactSelectField } from '@/components/shared/form-fields/ContactSelectField';
 import { NotesField } from '@/components/shared/form-fields/NotesField';
+import { QuickAddParseHints, type QuickAddParseHintsProps } from '@/components/shared/QuickAddParseHints';
 import { useDialogState } from '@/hooks/useDialogState';
 
 interface CashbookFormProps {
@@ -25,9 +26,10 @@ interface CashbookFormProps {
   onCancel: () => void;
   editing?: { id: string } & CashbookInput;
   initialValues?: Partial<CashbookInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
-export function CashbookForm({ onSuccess, onCancel, editing, initialValues }: CashbookFormProps) {
+export function CashbookForm({ onSuccess, onCancel, editing, initialValues, parseHints }: CashbookFormProps) {
   const { open, setOpen, handleClose, handleSuccess, onOpenChangeComplete } = useDialogState({
     onSuccess,
     onCancel,
@@ -80,6 +82,7 @@ export function CashbookForm({ onSuccess, onCancel, editing, initialValues }: Ca
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? 'Edit Cashbook Entry' : 'Add Cashbook Entry'}</DialogTitle>
+          {parseHints && <QuickAddParseHints {...parseHints} />}
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col overflow-hidden">

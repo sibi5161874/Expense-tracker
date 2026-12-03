@@ -1,14 +1,18 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { Sparkles, ArrowRight, CornerDownLeft, Receipt, Users, TrendingUp } from 'lucide-react';
-import { parseTransactionText, type ParsedQuickAddResult } from '@repo/shared/logic';
+import { useQuickAdd } from '@repo/shared/hooks';
+import type { ParseResult } from '@repo/shared/schemas';
 import { useCategories } from '@/hooks/useCategories';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { getStoredGroqKey, getStoredGroqModel } from '@/lib/groqStorage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TransactionForm } from '@/components/TransactionForm';
 import { CashbookForm } from '@/components/CashbookForm';
 import { InvestmentForm } from '@/components/InvestmentForm';
+import type { QuickAddParseHintsProps } from '@/components/shared/QuickAddParseHints';
 import { cn } from '@/lib/utils';
 import type { TransactionInput, CashbookInput, InvestmentLogInput } from '@repo/shared/schemas';
 
@@ -17,80 +21,83 @@ interface QuickAddInputProps {
   className?: string;
 }
 
+function toParseHints(result: ParseResult): QuickAddParseHintsProps {
+  return {
+    sourceText: result.sourceText,
+    ambiguities: result.ambiguities,
+    usedLLM: result.source === 'merged',
+    reasoning: result.reasoning,
+  };
+}
+
+function toTransactionPrefill(result: ParseResult, categories: Array<{ id: string; name: string }> | undefined): Partial<TransactionInput> {
+  const { candidate } = result;
+  const catLower = candidate.category?.toLowerCase();
+  const matched = catLower
+    ? categories?.find((c) => c.name.toLowerCase().includes(catLower) || catLower.includes(c.name.toLowerCase()))
+    : undefined;
+
+  return {
+    type: candidate.type === 'income' ? 'Income' : candidate.type === 'transfer' ? 'Transfer' : 'Expense',
+    amount: candidate.amount,
+    category_id: matched?.id,
+    notes: candidate.description,
+    date: candidate.date,
+  };
+}
+
+function toInvestmentPrefill(result: ParseResult): Partial<InvestmentLogInput> {
+  const { candidate } = result;
+  return {
+    action: candidate.action ?? 'BUY',
+    asset_type: 'Stock',
+    symbol: candidate.symbol,
+    quantity: candidate.quantity,
+    price: candidate.price,
+    date: candidate.date,
+  };
+}
+
+function toCashbookPrefill(result: ParseResult): Partial<CashbookInput> {
+  const { candidate } = result;
+  return {
+    flow: candidate.flow ?? 'Gave',
+    amount: candidate.amount,
+    counterparty: candidate.counterparty,
+    notes: candidate.description,
+    date: candidate.date,
+  };
+}
+
 export function QuickAddInput({ onSuccess, className }: QuickAddInputProps) {
   const [text, setText] = useState('');
-  const [isPending, startTransition] = useTransition();
   const { data: categories } = useCategories();
+  const isOnline = useOnlineStatus();
 
-  // Active form modal states
-  const [activeModal, setActiveModal] = useState<'transaction' | 'cashbook' | 'investment' | null>(null);
-  const [transactionPrefill, setTransactionPrefill] = useState<Partial<TransactionInput> | null>(null);
-  const [cashbookPrefill, setCashbookPrefill] = useState<Partial<CashbookInput> | null>(null);
-  const [investmentPrefill, setInvestmentPrefill] = useState<Partial<InvestmentLogInput> | null>(null);
+  const { parse, result, reset } = useQuickAdd({
+    isOnline,
+    getApiKey: () => getStoredGroqKey() ?? undefined,
+    model: getStoredGroqModel(),
+  });
+
+  const activeModal: 'transaction' | 'cashbook' | 'investment' | null = !result
+    ? null
+    : result.kind === 'cashbook'
+      ? 'cashbook'
+      : result.kind === 'investment'
+        ? 'investment'
+        : 'transaction';
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = text.trim();
     if (!trimmed) return;
-
-    startTransition(() => {
-      const parsed: ParsedQuickAddResult = parseTransactionText(trimmed);
-
-      if (parsed.intent === 'cashbook' && parsed.cashbook) {
-        setCashbookPrefill({
-          flow: parsed.cashbook.flow,
-          amount: parsed.cashbook.amount,
-          counterparty: parsed.cashbook.counterparty,
-          notes: parsed.cashbook.notes,
-          date: parsed.cashbook.date,
-        });
-        setActiveModal('cashbook');
-      } else if (parsed.intent === 'investment' && parsed.investment) {
-        setInvestmentPrefill({
-          action: parsed.investment.action,
-          asset_type: parsed.investment.asset_type,
-          symbol: parsed.investment.symbol,
-          quantity: parsed.investment.quantity,
-          price: parsed.investment.price,
-          date: parsed.investment.date,
-          notes: parsed.investment.notes,
-        });
-        setActiveModal('investment');
-      } else {
-        // Transaction intent (default)
-        const tx = parsed.transaction;
-        let matchedCategoryId: string | undefined;
-
-        if (tx?.category && categories?.length) {
-          const catLower = tx.category.toLowerCase();
-          const found = categories.find((c) =>
-            c.name.toLowerCase().includes(catLower) ||
-            catLower.includes(c.name.toLowerCase())
-          );
-          if (found) {
-            matchedCategoryId = found.id;
-          }
-        }
-
-        setTransactionPrefill({
-          type: tx?.type ?? 'Expense',
-          amount: tx?.amount,
-          category_id: matchedCategoryId,
-          notes: tx?.notes,
-          date: tx?.date,
-        });
-        setActiveModal('transaction');
-      }
-
-      setText('');
-    });
+    parse(trimmed);
+    setText('');
   };
 
   const handleClose = () => {
-    setActiveModal(null);
-    setTransactionPrefill(null);
-    setCashbookPrefill(null);
-    setInvestmentPrefill(null);
+    reset();
   };
 
   const handleFormSuccess = () => {
@@ -124,7 +131,7 @@ export function QuickAddInput({ onSuccess, className }: QuickAddInputProps) {
             <Button
               type="submit"
               size="sm"
-              disabled={!text.trim() || isPending}
+              disabled={!text.trim()}
               className="gap-1.5 rounded-xl font-medium px-3 sm:px-4 shrink-0 transition-transform active:scale-95"
             >
               <span>Add</span>
@@ -152,26 +159,35 @@ export function QuickAddInput({ onSuccess, className }: QuickAddInputProps) {
         </form>
       </div>
 
-      {/* Pre-filled Modals — never auto-saved; user reviews & confirms */}
-      {activeModal === 'transaction' && transactionPrefill && (
+      {/* Pre-filled Modals — never auto-saved; user reviews & confirms. Keyed by the
+          result's source so a late-arriving Groq refinement remounts the form with the
+          improved defaults instead of silently patching a form the user may have already
+          started editing. */}
+      {activeModal === 'transaction' && result && (
         <TransactionForm
-          initialValues={transactionPrefill}
+          key={result.source}
+          initialValues={toTransactionPrefill(result, categories)}
+          parseHints={toParseHints(result)}
           onSuccess={handleFormSuccess}
           onCancel={handleClose}
         />
       )}
 
-      {activeModal === 'cashbook' && cashbookPrefill && (
+      {activeModal === 'cashbook' && result && (
         <CashbookForm
-          initialValues={cashbookPrefill}
+          key={result.source}
+          initialValues={toCashbookPrefill(result)}
+          parseHints={toParseHints(result)}
           onSuccess={handleFormSuccess}
           onCancel={handleClose}
         />
       )}
 
-      {activeModal === 'investment' && investmentPrefill && (
+      {activeModal === 'investment' && result && (
         <InvestmentForm
-          initialValues={investmentPrefill}
+          key={result.source}
+          initialValues={toInvestmentPrefill(result)}
+          parseHints={toParseHints(result)}
           onSuccess={handleFormSuccess}
           onCancel={handleClose}
         />

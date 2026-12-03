@@ -19,6 +19,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { AccountSelectField } from '@/components/shared/form-fields/AccountSelectField';
 import { CategorySelectField } from '@/components/shared/form-fields/CategorySelectField';
 import { NotesField } from '@/components/shared/form-fields/NotesField';
+import { QuickAddParseHints, type QuickAddParseHintsProps } from '@/components/shared/QuickAddParseHints';
 import { useTranslation } from '@/contexts/LocaleContext';
 import { useDialogState } from '@/hooks/useDialogState';
 
@@ -27,9 +28,10 @@ interface TransactionFormProps {
   onCancel: () => void;
   editing?: { id: string } & TransactionInput;
   initialValues?: Partial<TransactionInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
-export function TransactionForm({ onSuccess, onCancel, editing, initialValues }: TransactionFormProps) {
+export function TransactionForm({ onSuccess, onCancel, editing, initialValues, parseHints }: TransactionFormProps) {
   const { open, setOpen, handleClose, handleSuccess, onOpenChangeComplete } = useDialogState({
     onSuccess,
     onCancel,
@@ -77,6 +79,7 @@ export function TransactionForm({ onSuccess, onCancel, editing, initialValues }:
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
+          {parseHints && <QuickAddParseHints {...parseHints} />}
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col overflow-hidden">

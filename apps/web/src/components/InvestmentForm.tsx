@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AccountSelectField } from '@/components/shared/form-fields/AccountSelectField';
 import { NotesField } from '@/components/shared/form-fields/NotesField';
+import { QuickAddParseHints, type QuickAddParseHintsProps } from '@/components/shared/QuickAddParseHints';
 import { InvestmentActionFields } from '@/components/investments/InvestmentActionFields';
 import { MutualFundPicker } from '@/components/investments/MutualFundPicker';
 import { useDialogState } from '@/hooks/useDialogState';
@@ -98,9 +99,10 @@ interface InvestmentFormProps {
   onCancel: () => void;
   editing?: { id: string } & InvestmentLogInput;
   initialValues?: Partial<InvestmentLogInput>;
+  parseHints?: QuickAddParseHintsProps;
 }
 
-export function InvestmentForm({ onSuccess, onCancel, editing, initialValues }: InvestmentFormProps) {
+export function InvestmentForm({ onSuccess, onCancel, editing, initialValues, parseHints }: InvestmentFormProps) {
   const { open, setOpen, handleClose, handleSuccess, onOpenChangeComplete } = useDialogState({
     onSuccess,
     onCancel,
@@ -206,6 +208,7 @@ export function InvestmentForm({ onSuccess, onCancel, editing, initialValues }: 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? 'Edit Investment' : 'Add Investment'}</DialogTitle>
+          {parseHints && <QuickAddParseHints {...parseHints} />}
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col overflow-hidden">
