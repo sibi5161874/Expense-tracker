@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useOrblingMood } from '@/hooks/useOrblingMood';
 import { getStoredGroqKey } from '@/lib/groqStorage';
+import { estimatePromptTokens, shouldWarnTokenLimit, type GroqRateLimitUsage } from '@repo/shared/logic';
 import { OrblingFloatingOrb } from './OrblingFloatingOrb';
 import { OrblingChatPanel, type ChatMessage } from './OrblingChatPanel';
 
@@ -17,8 +18,8 @@ type ChatStreamEvent =
   | { type: 'start' }
   | { type: 'token'; text: string }
   | { type: 'step'; label: string }
-  | { type: 'done' }
-  | { type: 'error'; message: string };
+  | { type: 'done'; usage?: GroqRateLimitUsage }
+  | { type: 'error'; message: string; code?: string; retry_after_seconds?: number; usage?: GroqRateLimitUsage };
 
 async function* readChatStream(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatStreamEvent> {
   const reader = body.getReader();
@@ -59,7 +60,36 @@ export function AiChatWidget() {
   const [error, setError] = useState<string | null>(null);
   const [pendingSteps, setPendingSteps] = useState<string[]>([]);
   const [isAwaitingFirstToken, setIsAwaitingFirstToken] = useState(false);
+  const [usage, setUsage] = useState<GroqRateLimitUsage | null>(null);
+  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
+  const [pendingTokenWarningText, setPendingTokenWarningText] = useState<string | null>(null);
   const [mood, act] = useOrblingMood('idle');
+
+  useEffect(() => {
+    if (rateLimitSecondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setRateLimitSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rateLimitSecondsLeft]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch('/api/ai-chat')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.usage) {
+          setUsage(data.usage as GroqRateLimitUsage);
+        }
+      })
+      .catch(() => {
+        // Non-blocking initial usage hydration
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     const checkModal = () => {
@@ -109,9 +139,21 @@ export function AiChatWidget() {
     act({ type: 'INPUT_CHANGED', hasText: value.trim().length > 0 });
   }
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, bypassTokenWarning = false) {
     const trimmed = text.trim();
-    if (!trimmed || isBusy) return;
+    if (!trimmed || isBusy || rateLimitSecondsLeft > 0) return;
+
+    if (
+      !bypassTokenWarning &&
+      shouldWarnTokenLimit(
+        usage?.tokens_remaining,
+        estimatePromptTokens([...messages, { content: trimmed }])
+      )
+    ) {
+      setPendingTokenWarningText(trimmed);
+      return;
+    }
+    setPendingTokenWarningText(null);
 
     setError(null);
     setPendingSteps([]);
@@ -162,6 +204,16 @@ export function AiChatWidget() {
 
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => null);
+        if (res.status === 429 && body?.error === 'rate_limited') {
+          if (body.usage) setUsage(body.usage as GroqRateLimitUsage);
+          const retryAfter = typeof body.retry_after_seconds === 'number' ? body.retry_after_seconds : 60;
+          setRateLimitSecondsLeft(Math.max(1, Math.ceil(retryAfter)));
+          act({ type: 'ERROR' });
+          setMessages((prev) => prev.filter((m) => m.id !== userMsgId));
+          setInput(trimmed);
+          setIsAwaitingFirstToken(false);
+          return;
+        }
         if (body?.error === 'GROQ_KEY_REQUIRED') {
           act({ type: 'FIRST_TOKEN' });
           setIsAwaitingFirstToken(false);
@@ -197,8 +249,13 @@ export function AiChatWidget() {
             prev.map((m) => (m.id === assistantMsgId ? { ...m, content: m.content + event.text } : m))
           );
         } else if (event.type === 'error') {
+          if (event.usage) setUsage(event.usage);
+          if (event.code === 'rate_limited' && typeof event.retry_after_seconds === 'number') {
+            setRateLimitSecondsLeft(Math.max(1, Math.ceil(event.retry_after_seconds)));
+          }
           throw new Error(event.message);
         } else if (event.type === 'done') {
+          if (event.usage) setUsage(event.usage);
           act({ type: 'STREAM_DONE' });
         }
       }
@@ -240,6 +297,15 @@ export function AiChatWidget() {
               onClose={handleClose}
               isBusy={isBusy}
               error={error}
+              usage={usage}
+              rateLimitSecondsLeft={rateLimitSecondsLeft}
+              tokenLimitWarning={pendingTokenWarningText !== null}
+              onConfirmTokenWarning={() => {
+                if (pendingTokenWarningText) {
+                  void sendMessage(pendingTokenWarningText, true);
+                }
+              }}
+              onDismissTokenWarning={() => setPendingTokenWarningText(null)}
             />
           </motion.div>
         )}

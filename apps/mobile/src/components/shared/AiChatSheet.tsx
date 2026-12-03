@@ -15,6 +15,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/theme/ThemeProvider";
 import { usePressScale } from "@/theme/usePressScale";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import {
+  estimatePromptTokens,
+  shouldWarnTokenLimit,
+  type GroqRateLimitUsage,
+} from "@repo/shared/logic";
 
 interface Message {
   id: string;
@@ -58,6 +63,37 @@ export function AiChatSheet({
   ]);
   const [loading, setLoading] = useState(false);
   const [currentSteps, setCurrentSteps] = useState<string[]>([]);
+  const [usage, setUsage] = useState<GroqRateLimitUsage | null>(null);
+  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
+  const [pendingTokenWarningText, setPendingTokenWarningText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (rateLimitSecondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setRateLimitSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rateLimitSecondsLeft]);
+
+  useEffect(() => {
+    if (!visible || !session?.access_token) return;
+    let cancelled = false;
+    fetch(`${WEB_APP_URL}/api/ai-chat`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.usage) {
+          setUsage(data.usage as GroqRateLimitUsage);
+        }
+      })
+      .catch(() => {
+        // Non-blocking initial usage hydration
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, session?.access_token]);
 
   useEffect(() => {
     if (visible) {
@@ -67,9 +103,21 @@ export function AiChatSheet({
     }
   }, [visible, messages]);
 
-  const handleSend = async (customPrompt?: string) => {
+  const handleSend = async (customPrompt?: string, bypassTokenWarning = false) => {
     const textToSend = (customPrompt ?? input).trim();
-    if (!textToSend || loading) return;
+    if (!textToSend || loading || rateLimitSecondsLeft > 0) return;
+
+    if (
+      !bypassTokenWarning &&
+      shouldWarnTokenLimit(
+        usage?.tokens_remaining,
+        estimatePromptTokens([...messages, { content: textToSend }])
+      )
+    ) {
+      setPendingTokenWarningText(textToSend);
+      return;
+    }
+    setPendingTokenWarningText(null);
 
     if (!isOnline) {
       const offlineMsg: Message = {
@@ -111,6 +159,14 @@ export function AiChatSheet({
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
+        if (res.status === 429 && errJson?.error === "rate_limited") {
+          if (errJson.usage) setUsage(errJson.usage as GroqRateLimitUsage);
+          const retryAfter = typeof errJson.retry_after_seconds === "number" ? errJson.retry_after_seconds : 60;
+          setRateLimitSecondsLeft(Math.max(1, Math.ceil(retryAfter)));
+          setMessages((prev) => prev.filter((m) => m.id !== userMessage.id));
+          setInput(textToSend);
+          return;
+        }
         throw new Error(errJson.error || "Failed to reach AI assistant");
       }
 
@@ -130,6 +186,13 @@ export function AiChatSheet({
             } else if (event.type === "step" && event.label) {
               stepsCollected.push(event.label);
               setCurrentSteps([...stepsCollected]);
+            } else if (event.type === "done" && event.usage) {
+              setUsage(event.usage as GroqRateLimitUsage);
+            } else if (event.type === "error") {
+              if (event.usage) setUsage(event.usage as GroqRateLimitUsage);
+              if (event.code === "rate_limited" && typeof event.retry_after_seconds === "number") {
+                setRateLimitSecondsLeft(Math.max(1, Math.ceil(event.retry_after_seconds)));
+              }
             }
           } catch {
             // Ignore parse errors on individual SSE frames
@@ -321,6 +384,81 @@ export function AiChatSheet({
           </View>
         )}
 
+        {/* Two-dimension Rate-Limit Meter */}
+        <View
+          className="border-t px-4 py-1.5"
+          style={{
+            borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
+            backgroundColor: theme.surfaceContainerLow || theme.card,
+          }}
+        >
+          <View className="flex-row items-center justify-between">
+            <AppText className="text-[11px] text-muted-foreground">Requests:</AppText>
+            <AppText className="text-[11px] font-medium text-foreground">
+              {usage?.requests_remaining !== null &&
+              usage?.requests_remaining !== undefined &&
+              usage?.requests_limit !== null &&
+              usage?.requests_limit !== undefined
+                ? `${usage.requests_remaining} / ${usage.requests_limit} left${usage.requests_reset_seconds !== null ? ` (${usage.requests_reset_seconds}s)` : ""}`
+                : "—"}
+            </AppText>
+          </View>
+          <View className="flex-row items-center justify-between">
+            <AppText className="text-[11px] text-muted-foreground">Tokens:</AppText>
+            <AppText className="text-[11px] font-medium text-foreground">
+              {usage?.tokens_remaining !== null &&
+              usage?.tokens_remaining !== undefined &&
+              usage?.tokens_limit !== null &&
+              usage?.tokens_limit !== undefined
+                ? `${usage.tokens_remaining} / ${usage.tokens_limit} left${usage.tokens_reset_seconds !== null ? ` (${usage.tokens_reset_seconds}s)` : ""}`
+                : "—"}
+            </AppText>
+          </View>
+        </View>
+
+        {rateLimitSecondsLeft > 0 && (
+          <View
+            className="border-t px-4 py-2"
+            style={{
+              backgroundColor: theme.surfaceContainerHigh || theme.card,
+              borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
+            }}
+          >
+            <AppText className="text-xs text-foreground">
+              Rate limit reached — retry in {rateLimitSecondsLeft}s
+            </AppText>
+          </View>
+        )}
+
+        {pendingTokenWarningText !== null && (
+          <View
+            className="flex-row items-center justify-between gap-2 border-t px-4 py-2"
+            style={{
+              backgroundColor: theme.surfaceContainerHigh || theme.card,
+              borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
+            }}
+          >
+            <AppText className="flex-1 text-xs text-foreground">
+              This message may hit your token limit
+            </AppText>
+            <Pressable onPress={() => setPendingTokenWarningText(null)} className="px-2 py-1">
+              <AppText className="text-xs text-muted-foreground">Cancel</AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                const msg = pendingTokenWarningText;
+                if (msg) void handleSend(msg, true);
+              }}
+              className="rounded-md px-2.5 py-1"
+              style={{ backgroundColor: theme.primary }}
+            >
+              <AppText className="text-xs font-medium" style={{ color: theme.onPrimary }}>
+                Send anyway
+              </AppText>
+            </Pressable>
+          </View>
+        )}
+
         {/* Input Bar */}
         <View
           className="border-t p-3"
@@ -350,15 +488,15 @@ export function AiChatSheet({
               onPress={() => handleSend()}
               onPressIn={onPressIn}
               onPressOut={onPressOut}
-              disabled={!input.trim() || loading || !isOnline}
+              disabled={!input.trim() || loading || !isOnline || rateLimitSecondsLeft > 0}
               className="size-8 items-center justify-center rounded-full"
               style={{
-                backgroundColor: input.trim() && !loading && isOnline ? theme.primary : "transparent",
+                backgroundColor: input.trim() && !loading && isOnline && rateLimitSecondsLeft === 0 ? theme.primary : "transparent",
               }}
             >
               <Send
                 size={16}
-                color={input.trim() && !loading && isOnline ? theme.onPrimary : theme.mutedForeground}
+                color={input.trim() && !loading && isOnline && rateLimitSecondsLeft === 0 ? theme.onPrimary : theme.mutedForeground}
               />
             </Pressable>
           </View>

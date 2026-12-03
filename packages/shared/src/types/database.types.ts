@@ -939,6 +939,32 @@ export interface Database {
           },
         ];
       };
+      ai_rate_limit_state: {
+        Row: {
+          user_id: string;
+          model: string;
+          requests_limit: number | null;
+          requests_remaining: number | null;
+          requests_reset_at: string | null;
+          tokens_limit: number | null;
+          tokens_remaining: number | null;
+          tokens_reset_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          model: string;
+          requests_limit?: number | null;
+          requests_remaining?: number | null;
+          requests_reset_at?: string | null;
+          tokens_limit?: number | null;
+          tokens_remaining?: number | null;
+          tokens_reset_at?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["ai_rate_limit_state"]["Insert"]>;
+        Relationships: [];
+      };
       transactions_archive: Database["public"]["Tables"]["transactions"];
       investment_log_archive: Database["public"]["Tables"]["investment_log"];
       cashbook_archive: Database["public"]["Tables"]["cashbook"];

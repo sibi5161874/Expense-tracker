@@ -9,7 +9,15 @@ import { logError, logWarn } from '@/lib/logger';
 import { getRequestId } from '@/lib/requestId';
 import { computeUserNetWorth } from '@/lib/computeUserNetWorth';
 import { aiChatSchema } from '@repo/shared/schemas';
-import { resolveEffectiveTier, isUnlimitedTier, groupInvestmentsBySymbol, type FxRates } from '@repo/shared/logic';
+import {
+  resolveEffectiveTier,
+  isUnlimitedTier,
+  groupInvestmentsBySymbol,
+  parseGroqRateLimitHeaders,
+  parseRetryAfterSeconds,
+  type FxRates,
+  type GroqRateLimitUsage,
+} from '@repo/shared/logic';
 import { getUserProfile } from '@repo/shared/queries/profile';
 import { getMonthlyCategoryBreakdown } from '@repo/shared/queries/transactions';
 import { getAllInvestmentLog } from '@repo/shared/queries/investmentLog';
@@ -270,6 +278,136 @@ export async function executeTool(
   }
 }
 
+type GroqStream = AsyncIterable<{
+  choices?: Array<{
+    delta?: {
+      content?: string | null;
+      tool_calls?: Array<{
+        index: number;
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }>;
+    };
+  }>;
+}>;
+
+async function callGroqWithHeaders(
+  groq: NonNullable<ReturnType<typeof getGroqClient>>,
+  messages: ChatCompletionMessageParam[]
+): Promise<{ stream: GroqStream; usage: GroqRateLimitUsage }> {
+  const pending = groq.chat.completions.create(
+    {
+      model: AI_CHAT_MODEL,
+      messages,
+      tools: AI_CHAT_TOOLS,
+      tool_choice: 'auto',
+      temperature: 0.2,
+      stream: true,
+    },
+    { signal: AbortSignal.timeout(AI_CHAT_TIMEOUT_MS) }
+  ) as unknown as Promise<GroqStream> & {
+    withResponse?: () => Promise<{ data: GroqStream; response: Response }>;
+  };
+
+  if (typeof pending.withResponse === 'function') {
+    const { data, response } = await pending.withResponse();
+    return { stream: data, usage: parseGroqRateLimitHeaders(response?.headers) };
+  }
+
+  const data = await pending;
+  return { stream: data, usage: parseGroqRateLimitHeaders(null) };
+}
+
+function extractRateLimitError(e: unknown): {
+  isRateLimited: boolean;
+  retryAfterSeconds: number;
+  usage: GroqRateLimitUsage;
+} | null {
+  if (!e || typeof e !== 'object') return null;
+  const status = 'status' in e ? (e as { status?: unknown }).status : undefined;
+  if (status !== 429) return null;
+  const headers = 'headers' in e ? (e as { headers?: Headers | Record<string, string | undefined> }).headers : undefined;
+  const usage = parseGroqRateLimitHeaders(headers);
+  const retryAfterSeconds = parseRetryAfterSeconds(headers) ?? 60;
+  return { isRateLimited: true, retryAfterSeconds, usage };
+}
+
+async function persistRateLimitState(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  usage: GroqRateLimitUsage
+): Promise<void> {
+  if (
+    usage.requests_limit === null &&
+    usage.requests_remaining === null &&
+    usage.tokens_limit === null &&
+    usage.tokens_remaining === null
+  ) {
+    return;
+  }
+  const now = Date.now();
+  const requestsResetAt =
+    usage.requests_reset_seconds !== null
+      ? new Date(now + usage.requests_reset_seconds * 1000).toISOString()
+      : null;
+  const tokensResetAt =
+    usage.tokens_reset_seconds !== null
+      ? new Date(now + usage.tokens_reset_seconds * 1000).toISOString()
+      : null;
+
+  await supabase.from('ai_rate_limit_state').upsert(
+    {
+      user_id: userId,
+      model: AI_CHAT_MODEL,
+      requests_limit: usage.requests_limit,
+      requests_remaining: usage.requests_remaining,
+      requests_reset_at: requestsResetAt,
+      tokens_limit: usage.tokens_limit,
+      tokens_remaining: usage.tokens_remaining,
+      tokens_reset_at: tokensResetAt,
+      updated_at: new Date(now).toISOString(),
+    },
+    { onConflict: 'user_id' }
+  );
+}
+
+function computeRemainingSeconds(resetAt: string | null): number | null {
+  if (!resetAt) return null;
+  const diff = Math.ceil((new Date(resetAt).getTime() - Date.now()) / 1000);
+  return diff > 0 ? diff : 0;
+}
+
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+
+  const { data } = await supabase
+    .from('ai_rate_limit_state')
+    .select(
+      'requests_limit, requests_remaining, requests_reset_at, tokens_limit, tokens_remaining, tokens_reset_at, model'
+    )
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (!data) {
+    return NextResponse.json({ usage: null, model: AI_CHAT_MODEL });
+  }
+
+  const usage: GroqRateLimitUsage = {
+    requests_limit: data.requests_limit,
+    requests_remaining: data.requests_remaining,
+    requests_reset_seconds: computeRemainingSeconds(data.requests_reset_at),
+    tokens_limit: data.tokens_limit,
+    tokens_remaining: data.tokens_remaining,
+    tokens_reset_seconds: computeRemainingSeconds(data.tokens_reset_at),
+  };
+
+  return NextResponse.json({ usage, model: data.model || AI_CHAT_MODEL });
+}
+
 export async function POST(req: Request) {
   if (process.env.E2E_MODE === 'true') {
     // Matches the real SSE contract (see the stream below) so the chat UI's own stream
@@ -334,6 +472,56 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   const requestId = getRequestId(req);
 
+  // Execute round 0 before starting the SSE stream so a 429 from Groq returns a genuine
+  // HTTP 429 JSON response with `{ error: 'rate_limited', retry_after_seconds, usage }`
+  // without auto-retrying.
+  let round0Result: { stream: GroqStream; usage: GroqRateLimitUsage };
+  try {
+    round0Result = await callGroqWithHeaders(groq, messages);
+  } catch (e) {
+    const rateLimited = extractRateLimitError(e);
+    if (rateLimited) {
+      try {
+        await persistRateLimitState(supabase, user.id, rateLimited.usage);
+      } catch {
+        // Non-blocking persistence
+      }
+      return NextResponse.json(
+        {
+          error: 'rate_limited',
+          retry_after_seconds: rateLimited.retryAfterSeconds,
+          usage: rateLimited.usage,
+        },
+        { status: 429 }
+      );
+    }
+
+    const isTimeout = e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError');
+    const errorMessage = e instanceof Error ? e.message.toLowerCase() : '';
+    const isAuthError =
+      errorMessage.includes('api key') ||
+      errorMessage.includes('unauthorized') ||
+      errorMessage.includes('invalid_api_key') ||
+      (typeof e === 'object' && e !== null && 'status' in e && (e as { status: unknown }).status === 401);
+
+    logError('ai-chat.send', e, { userId: user.id, requestId });
+    const message = isAuthError
+      ? 'Invalid Groq API Key. Please verify or update your key in Config > AI Bot or Settings > Preferences.'
+      : isTimeout
+        ? "The assistant didn't respond in time — please try again."
+        : "Couldn't reach the AI assistant, please try again.";
+
+    const errStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', message })}\n\n`));
+        controller.close();
+      },
+    });
+    return new Response(errStream, {
+      headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
+    });
+  }
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
@@ -342,8 +530,8 @@ export async function POST(req: Request) {
           | { type: 'start' }
           | { type: 'token'; text: string }
           | { type: 'step'; label: string }
-          | { type: 'done' }
-          | { type: 'error'; message: string }
+          | { type: 'done'; usage?: GroqRateLimitUsage }
+          | { type: 'error'; message: string; code?: string; retry_after_seconds?: number; usage?: GroqRateLimitUsage }
       ) {
         if (closed) return;
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
@@ -355,24 +543,13 @@ export async function POST(req: Request) {
       }
 
       const startedAt = Date.now();
+      let latestUsage: GroqRateLimitUsage = round0Result.usage;
 
       try {
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-          // Tool-call rounds (the model deciding which data to fetch) and the final text round
-          // both go through the same streamed call — Groq streams tool-call argument deltas the
-          // same way it streams content deltas, keyed by `index`, so we accumulate either kind
-          // as chunks arrive and only know which round this was once the stream ends.
-          const chatStream = await groq.chat.completions.create(
-            {
-              model: AI_CHAT_MODEL,
-              messages,
-              tools: AI_CHAT_TOOLS,
-              tool_choice: 'auto',
-              temperature: 0.2,
-              stream: true,
-            },
-            { signal: AbortSignal.timeout(AI_CHAT_TIMEOUT_MS) }
-          );
+          const roundRes = round === 0 ? round0Result : await callGroqWithHeaders(groq, messages);
+          latestUsage = roundRes.usage;
+          const chatStream = roundRes.stream;
 
           let content = '';
           let sentStart = false;
@@ -418,7 +595,12 @@ export async function POST(req: Request) {
               send({ type: 'start' });
               send({ type: 'token', text: "I couldn't come up with an answer for that — try rephrasing?" });
             }
-            send({ type: 'done' });
+            try {
+              await persistRateLimitState(supabase, user.id, latestUsage);
+            } catch {
+              // Non-blocking persistence
+            }
+            send({ type: 'done', usage: latestUsage });
             close();
             return;
           }
@@ -466,9 +648,26 @@ export async function POST(req: Request) {
           type: 'token',
           text: "That question needed more digging than I can do right now — try breaking it into smaller questions?",
         });
-        send({ type: 'done' });
+        try {
+          await persistRateLimitState(supabase, user.id, latestUsage);
+        } catch {
+          // Non-blocking persistence
+        }
+        send({ type: 'done', usage: latestUsage });
         close();
       } catch (e) {
+        const rateLimited = extractRateLimitError(e);
+        if (rateLimited) {
+          send({
+            type: 'error',
+            code: 'rate_limited',
+            retry_after_seconds: rateLimited.retryAfterSeconds,
+            usage: rateLimited.usage,
+            message: `Rate limit reached — retry in ${rateLimited.retryAfterSeconds}s`,
+          });
+          close();
+          return;
+        }
         const isTimeout = e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError');
         const errorMessage = e instanceof Error ? e.message.toLowerCase() : '';
         const isAuthError =

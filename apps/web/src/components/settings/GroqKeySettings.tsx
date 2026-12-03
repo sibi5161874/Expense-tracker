@@ -100,12 +100,12 @@ export function GroqKeySettings() {
 
         <div className="shrink-0">
           {hasKey ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-success-subtle text-success border border-success/20">
               <CheckCircle2 className="size-3.5" />
               Active & Configured
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-warning-subtle text-warning-foreground border border-warning/20">
               <KeyRound className="size-3.5" />
               Key Required
             </span>
@@ -156,7 +156,7 @@ export function GroqKeySettings() {
             {isVerifying ? (
               <Loader2 className="size-4 animate-spin mr-1.5" />
             ) : (
-              <Zap className="size-4 mr-1.5 text-amber-400" />
+              <Zap className="size-4 mr-1.5 text-warning-foreground" />
             )}
             Test
           </Button>
@@ -168,9 +168,10 @@ export function GroqKeySettings() {
               size="sm"
               onClick={handleRemove}
               className="text-destructive hover:text-destructive hover:bg-destructive/10"
-              title="Remove key"
+              title="Revoke / replace key"
             >
-              <Trash2 className="size-4" />
+              <Trash2 className="size-4 mr-1" />
+              Revoke / replace key
             </Button>
           )}
         </div>

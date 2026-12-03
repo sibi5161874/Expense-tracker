@@ -13,6 +13,7 @@ import { useOrblingPalette } from '@/hooks/useOrblingPalette';
 import { useStaggeredSteps, type StaggeredStep } from '@/hooks/useStaggeredSteps';
 import { useUserGroqKey } from '@/hooks/useUserGroqKey';
 import type { OrblingMood } from '@/hooks/useOrblingMood';
+import type { GroqRateLimitUsage } from '@repo/shared/logic';
 
 const SHOWCASE_MOODS: OrblingMood[] = [
   'thinking',
@@ -111,6 +112,23 @@ interface OrblingChatPanelProps {
   onClose: () => void;
   isBusy: boolean;
   error: string | null;
+  usage?: GroqRateLimitUsage | null;
+  rateLimitSecondsLeft?: number;
+  tokenLimitWarning?: boolean;
+  onConfirmTokenWarning?: () => void;
+  onDismissTokenWarning?: () => void;
+}
+
+function formatMeterRow(
+  remaining: number | null | undefined,
+  limit: number | null | undefined,
+  resetSeconds: number | null | undefined
+): string {
+  if (remaining === null || remaining === undefined || limit === null || limit === undefined) {
+    return '—';
+  }
+  const resetSuffix = resetSeconds !== null && resetSeconds !== undefined ? ` (${resetSeconds}s)` : '';
+  return `${remaining.toLocaleString('en-IN')} / ${limit.toLocaleString('en-IN')} left${resetSuffix}`;
 }
 
 export function OrblingChatPanel({
@@ -125,6 +143,11 @@ export function OrblingChatPanel({
   onClose,
   isBusy,
   error,
+  usage,
+  rateLimitSecondsLeft = 0,
+  tokenLimitWarning = false,
+  onConfirmTokenWarning,
+  onDismissTokenWarning,
 }: OrblingChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const palette = useOrblingPalette();
@@ -230,6 +253,41 @@ export function OrblingChatPanel({
         {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
+      <div className="border-t border-border/60 bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <span>Requests:</span>
+          <span className="font-mono tabular-nums text-foreground">
+            {formatMeterRow(usage?.requests_remaining, usage?.requests_limit, usage?.requests_reset_seconds)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span>Tokens:</span>
+          <span className="font-mono tabular-nums text-foreground">
+            {formatMeterRow(usage?.tokens_remaining, usage?.tokens_limit, usage?.tokens_reset_seconds)}
+          </span>
+        </div>
+      </div>
+
+      {rateLimitSecondsLeft > 0 && (
+        <div className="border-t border-warning/30 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground">
+          Rate limit reached — retry in <span className="font-mono tabular-nums font-semibold">{rateLimitSecondsLeft}s</span>
+        </div>
+      )}
+
+      {tokenLimitWarning && (
+        <div className="flex items-center justify-between gap-2 border-t border-warning/30 bg-warning-subtle px-3 py-2 text-xs text-warning-foreground">
+          <span>This message may hit your token limit</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={onDismissTokenWarning}>
+              Cancel
+            </Button>
+            <Button type="button" size="sm" className="h-6 px-2 text-[11px]" onClick={onConfirmTokenWarning}>
+              Send anyway
+            </Button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-border p-3">
         <Input
           autoFocus
@@ -239,7 +297,7 @@ export function OrblingChatPanel({
           disabled={isBusy}
           className="flex-1"
         />
-        <Button type="submit" size="icon" disabled={isBusy || !input.trim()} aria-label="Send message">
+        <Button type="submit" size="icon" disabled={isBusy || !input.trim() || rateLimitSecondsLeft > 0} aria-label="Send message">
           <Send className="size-4" />
         </Button>
       </form>

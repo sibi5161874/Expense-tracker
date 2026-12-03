@@ -159,7 +159,7 @@ describe('POST /api/ai-chat', () => {
     expect(events.filter((e) => e.type === 'token').map((e) => e.text).join('')).toBe(
       'Your net worth is looking good.'
     );
-    expect(events.at(-1)).toEqual({ type: 'done' });
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
   });
 
   it('runs the requested tool and feeds the result back before streaming the answer, with a step event per tool', async () => {
@@ -383,5 +383,98 @@ describe('executeTool (Feature 2)', () => {
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('No records found for that period.');
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('CURRENT user');
     expect(AI_CHAT_SYSTEM_PROMPT).toContain('1,23,456');
+  });
+});
+
+describe('POST /api/ai-chat rate-limit headers (Feature 3)', () => {
+  beforeEach(() => {
+    getUserMock.mockReset().mockResolvedValue({ data: { user: { id: 'user_1' } } });
+    enforceRateLimitMock.mockClear().mockResolvedValue(null);
+    getGroqClientMock.mockReset().mockReturnValue({
+      chat: { completions: { create: createCompletionMock } },
+    });
+    createCompletionMock.mockReset();
+    getUserProfileMock.mockReset().mockResolvedValue(null);
+    resolveEffectiveTierMock.mockClear().mockReturnValue('free');
+    isUnlimitedTierMock.mockClear().mockReturnValue(false);
+  });
+
+  it('parses Groq x-ratelimit-* headers from withResponse() into the done event usage object', async () => {
+    createCompletionMock.mockReturnValue({
+      withResponse: async () => ({
+        data: fakeStream([{ content: 'Done.' }]),
+        response: new Response(null, {
+          headers: {
+            'x-ratelimit-limit-requests': '14400',
+            'x-ratelimit-remaining-requests': '14399',
+            'x-ratelimit-reset-requests': '1m',
+            'x-ratelimit-limit-tokens': '6000',
+            'x-ratelimit-remaining-tokens': '5400',
+            'x-ratelimit-reset-tokens': '8s',
+          },
+        }),
+      }),
+    });
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(200);
+    const events = await readEvents(res);
+    expect(events.at(-1)).toEqual({
+      type: 'done',
+      usage: {
+        requests_limit: 14400,
+        requests_remaining: 14399,
+        requests_reset_seconds: 60,
+        tokens_limit: 6000,
+        tokens_remaining: 5400,
+        tokens_reset_seconds: 8,
+      },
+    });
+  });
+
+  it('returns HTTP 429 with rate_limited, retry_after_seconds, and usage on Groq 429', async () => {
+    const err429 = Object.assign(new Error('Too Many Requests'), {
+      status: 429,
+      headers: new Headers({
+        'retry-after': '22',
+        'x-ratelimit-limit-requests': '14400',
+        'x-ratelimit-remaining-requests': '0',
+        'x-ratelimit-reset-requests': '22s',
+      }),
+    });
+    createCompletionMock.mockRejectedValue(err429);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body).toEqual({
+      error: 'rate_limited',
+      retry_after_seconds: 22,
+      usage: {
+        requests_limit: 14400,
+        requests_remaining: 0,
+        requests_reset_seconds: 22,
+        tokens_limit: null,
+        tokens_remaining: null,
+        tokens_reset_seconds: null,
+      },
+    });
+  });
+
+  it('returns null usage fields when headers are missing without crashing', async () => {
+    createCompletionMock.mockResolvedValue(fakeStream([{ content: 'Hi' }]));
+    const res = await POST(makeRequest(validBody));
+    const events = await readEvents(res);
+    expect(events.at(-1)).toEqual({
+      type: 'done',
+      usage: {
+        requests_limit: null,
+        requests_remaining: null,
+        requests_reset_seconds: null,
+        tokens_limit: null,
+        tokens_remaining: null,
+        tokens_reset_seconds: null,
+      },
+    });
   });
 });
