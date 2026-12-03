@@ -1,12 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowUpRight, Check, KeyRound, Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/action-buttons';
 import { Input } from '@/components/ui/input';
 import { AiMarkdown } from './AiMarkdown';
+
+const AiOpenUiRenderer = dynamic(
+  () => import('./AiOpenUiRenderer').then((m) => m.AiOpenUiRenderer),
+  { ssr: false }
+);
 import { OrblingHeader } from './OrblingHeader';
 import { OrblingStatus, Orbling } from '@/components/orbling';
 import { useOrblingPalette } from '@/hooks/useOrblingPalette';
@@ -229,7 +235,12 @@ export function OrblingChatPanel({
                   <StepTrace steps={m.steps.map((label) => ({ label, settled: true }))} />
                 )}
                 <div className="rounded-2xl rounded-tl-xs border border-border/80 bg-card px-4 py-2.5">
-                  <AiMarkdown content={m.content} />
+                  <AiOpenUiRenderer
+                    content={m.content}
+                    isStreaming={isBusy && m.id === messages.at(-1)?.id}
+                    onQuickReply={onSuggestion}
+                  />
+                  {!m.content && <AiMarkdown content="" />}
                   {m.content && (
                     <div className="mt-1.5 flex items-center justify-between border-t border-border/40 pt-1.5">
                       <span className="text-[10px] text-muted-foreground">{m.timestamp}</span>

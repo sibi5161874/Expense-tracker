@@ -27,6 +27,12 @@ export function getGroqClient(apiKeyOverride?: string | null): Groq | null {
 /** High-accuracy model with function calling supported on Groq. */
 export const AI_CHAT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
+export const AI_CHAT_MODELS = [
+  { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Recommended)' },
+  { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
+  { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Fast)' },
+] as const;
+
 /** Context window for the default Groq model (`openai/gpt-oss-120b` = 128K tokens). */
 export const AI_CHAT_CONTEXT_WINDOW_TOKENS = 131_072;
 

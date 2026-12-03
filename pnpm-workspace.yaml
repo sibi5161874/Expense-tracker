@@ -5,12 +5,15 @@ allowBuilds:
   # Only downloads the sentry-cli binary for source-map upload — this integration is a
   # minimal manual Sentry.init()/captureException() (see logger.ts), no source-map upload
   # step, so the binary is never invoked. Safe to leave unbuilt.
+  '@openuidev/lang-core': false
   '@sentry/cli': false
   core-js: true
   esbuild: true
   sharp: true
   unrs-resolver: true
 overrides:
+  react: "19.2.3"
+  react-dom: "19.2.3"
   # GHSA-qx2v-qp2m-jg93 (moderate XSS) + GHSA-r28c-9q8g-f849 (high path traversal via
   # sourceMappingURL), both patched same-major — safe transitive bump forced across every
   # nested postcss (mostly pulled in by Expo's Metro tooling, apps/mobile only).

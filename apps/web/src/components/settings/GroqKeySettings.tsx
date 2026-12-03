@@ -5,7 +5,10 @@ import { toast } from 'sonner';
 import { Bot, CheckCircle2, ExternalLink, Eye, EyeOff, KeyRound, Loader2, Trash2, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useUserGroqKey } from '@/hooks/useUserGroqKey';
+import { AI_CHAT_MODELS } from '@/lib/groq';
+import { getStoredGroqModel, setStoredGroqModel } from '@/lib/groqStorage';
 
 export function GroqKeySettings() {
   const { groqKey, hasKey, isLoaded, setKey, removeKey } = useUserGroqKey();
@@ -13,6 +16,7 @@ export function GroqKeySettings() {
   const [prevGroqKey, setPrevGroqKey] = useState(groqKey);
   const [showKey, setShowKey] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<string>(() => getStoredGroqModel());
 
   // Sync inputValue when groqKey loads or changes from storage without effect setState
   if (groqKey !== prevGroqKey) {
@@ -175,6 +179,31 @@ export function GroqKeySettings() {
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Model Selection */}
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium text-foreground block">Groq Model</label>
+        <Select
+          value={selectedModel}
+          onValueChange={(val) => {
+            if (!val) return;
+            setSelectedModel(val);
+            setStoredGroqModel(val);
+            toast.success('AI model updated.');
+          }}
+        >
+          <SelectTrigger className="w-full sm:w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {AI_CHAT_MODELS.map((m) => (
+              <SelectItem key={m.id} value={m.id}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Quick Setup Instructions */}

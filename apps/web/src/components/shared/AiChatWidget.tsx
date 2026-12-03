@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useOrblingMood } from '@/hooks/useOrblingMood';
-import { getStoredGroqKey } from '@/lib/groqStorage';
+import { getStoredGroqKey, getStoredGroqModel } from '@/lib/groqStorage';
 import { estimatePromptTokens, shouldWarnTokenLimit, type GroqRateLimitUsage } from '@repo/shared/logic';
 import { OrblingFloatingOrb } from './OrblingFloatingOrb';
 import { OrblingChatPanel, type ChatMessage } from './OrblingChatPanel';
@@ -190,7 +190,10 @@ export function AiChatWidget() {
     let steps: string[] = [];
 
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-groq-model': getStoredGroqModel(),
+      };
       if (userGroqKey) {
         headers['x-groq-api-key'] = userGroqKey;
       }

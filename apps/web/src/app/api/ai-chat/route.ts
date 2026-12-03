@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { ChatCompletionMessageParam } from 'groq-sdk/resources/chat/completions';
 import { createClient } from '@/lib/supabase/server';
-import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET, AI_CHAT_TOOLS } from '@/lib/groq';
+import { getGroqClient, AI_CHAT_MODEL, AI_CHAT_MODELS, AI_CHAT_TIMEOUT_MS, AI_CHAT_TOKEN_BUDGET, AI_CHAT_TOOLS } from '@/lib/groq';
+import { getOpenUiSystemPrompt } from '@/lib/ai-ui/schema';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { kvGet } from '@/lib/kvStore';
 import { logError, logWarn } from '@/lib/logger';
@@ -293,11 +294,12 @@ type GroqStream = AsyncIterable<{
 
 async function callGroqWithHeaders(
   groq: NonNullable<ReturnType<typeof getGroqClient>>,
-  messages: ChatCompletionMessageParam[]
+  messages: ChatCompletionMessageParam[],
+  model: string = AI_CHAT_MODEL
 ): Promise<{ stream: GroqStream; usage: GroqRateLimitUsage }> {
   const pending = groq.chat.completions.create(
     {
-      model: AI_CHAT_MODEL,
+      model,
       messages,
       tools: AI_CHAT_TOOLS,
       tool_choice: 'auto',
@@ -461,8 +463,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid chat request' }, { status: 400 });
   }
 
+  const requestedModel = req.headers.get('x-groq-model')?.trim();
+  const activeModel = AI_CHAT_MODELS.some((m) => m.id === requestedModel)
+    ? (requestedModel as string)
+    : AI_CHAT_MODEL;
+
+  const fullSystemPrompt = `${AI_CHAT_SYSTEM_PROMPT}\n\n${getOpenUiSystemPrompt()}`;
+
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: AI_CHAT_SYSTEM_PROMPT },
+    { role: 'system', content: fullSystemPrompt },
     ...parsed.data.messages.map((m): ChatCompletionMessageParam => ({
       role: m.role as 'user' | 'assistant',
       content: m.content,
@@ -477,7 +486,7 @@ export async function POST(req: Request) {
   // without auto-retrying.
   let round0Result: { stream: GroqStream; usage: GroqRateLimitUsage };
   try {
-    round0Result = await callGroqWithHeaders(groq, messages);
+    round0Result = await callGroqWithHeaders(groq, messages, activeModel);
   } catch (e) {
     const rateLimited = extractRateLimitError(e);
     if (rateLimited) {
@@ -547,7 +556,7 @@ export async function POST(req: Request) {
 
       try {
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-          const roundRes = round === 0 ? round0Result : await callGroqWithHeaders(groq, messages);
+          const roundRes = round === 0 ? round0Result : await callGroqWithHeaders(groq, messages, activeModel);
           latestUsage = roundRes.usage;
           const chatStream = roundRes.stream;
 

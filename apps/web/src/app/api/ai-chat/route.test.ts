@@ -30,6 +30,11 @@ vi.mock('@/lib/rateLimit', () => ({ enforceRateLimit: enforceRateLimitMock }));
 vi.mock('@/lib/groq', () => ({
   getGroqClient: getGroqClientMock,
   AI_CHAT_MODEL: 'openai/gpt-oss-120b',
+  AI_CHAT_MODELS: [
+    { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Recommended)' },
+    { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
+    { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Fast)' },
+  ],
   AI_CHAT_TIMEOUT_MS: 25_000,
   AI_CHAT_TOKEN_BUDGET: 78_643,
   AI_CHAT_TOOLS: [
