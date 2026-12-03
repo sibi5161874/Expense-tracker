@@ -27,6 +27,7 @@ export function useRecurringTransactions() {
   });
 
   const createMutation = useMutation({
+    mutationKey: ['createRecurringTransaction'],
     mutationFn: (data: RecurringTransactionInput) => {
       if (!userId) throw new Error('User not authenticated');
       return createRecurringTransaction(supabase, userId, data);
@@ -35,6 +36,7 @@ export function useRecurringTransactions() {
   });
 
   const updateMutation = useMutation({
+    mutationKey: ['updateRecurringTransaction'],
     mutationFn: ({ id, data }: { id: string; data: Partial<RecurringTransactionInput> }) => {
       if (!userId) throw new Error('User not authenticated');
       return updateRecurringTransaction(supabase, userId, id, data);
@@ -43,6 +45,7 @@ export function useRecurringTransactions() {
   });
 
   const deleteMutation = useMutation({
+    mutationKey: ['deleteRecurringTransaction'],
     mutationFn: (id: string) => {
       if (!userId) throw new Error('User not authenticated');
       return deleteRecurringTransaction(supabase, userId, id);

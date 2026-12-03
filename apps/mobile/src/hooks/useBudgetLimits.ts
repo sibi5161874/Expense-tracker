@@ -26,6 +26,7 @@ export function useBudgetLimits() {
   }
 
   const createMutation = useMutation({
+    mutationKey: ['createBudgetLimit'],
     mutationFn: (data: BudgetLimitInput) => {
       if (!userId) throw new Error('User not authenticated');
       return createBudgetLimit(supabase, userId, data);
@@ -34,6 +35,7 @@ export function useBudgetLimits() {
   });
 
   const updateMutation = useMutation({
+    mutationKey: ['updateBudgetLimit'],
     mutationFn: ({ id, data }: { id: string; data: Partial<BudgetLimitInput> }) => {
       if (!userId) throw new Error('User not authenticated');
       return updateBudgetLimit(supabase, userId, id, data);
@@ -42,6 +44,7 @@ export function useBudgetLimits() {
   });
 
   const deleteMutation = useMutation({
+    mutationKey: ['deleteBudgetLimit'],
     mutationFn: (id: string) => {
       if (!userId) throw new Error('User not authenticated');
       return deleteBudgetLimit(supabase, userId, id);

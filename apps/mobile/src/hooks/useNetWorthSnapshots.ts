@@ -27,6 +27,7 @@ export function useNetWorthSnapshots() {
   });
 
   const takeSnapshotMutation = useMutation({
+    mutationKey: ['takeNetWorthSnapshot'],
     mutationFn: (data: NetWorthSnapshotInput) => {
       if (!userId) throw new Error('User not authenticated');
       return upsertNetWorthSnapshot(supabase, userId, data);
@@ -35,6 +36,7 @@ export function useNetWorthSnapshots() {
   });
 
   const updateMutation = useMutation({
+    mutationKey: ['updateNetWorthSnapshot'],
     mutationFn: ({ id, data }: { id: string; data: Partial<NetWorthSnapshotInput> }) => {
       if (!userId) throw new Error('User not authenticated');
       return updateNetWorthSnapshot(supabase, userId, id, data);
@@ -43,6 +45,7 @@ export function useNetWorthSnapshots() {
   });
 
   const deleteMutation = useMutation({
+    mutationKey: ['deleteNetWorthSnapshot'],
     mutationFn: (id: string) => {
       if (!userId) throw new Error('User not authenticated');
       return deleteNetWorthSnapshot(supabase, userId, id);

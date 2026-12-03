@@ -85,7 +85,12 @@ export function makeAssetHookFactory({
 
       const invalidate = () => queryClient.invalidateQueries({ queryKey: key });
 
+      // mutationKey lets a mutation paused while offline survive a full app restart, not
+      // just backgrounding (see apps/mobile/src/lib/mutationDefaults.ts, which registers a
+      // matching fallback per queryKey) — without one, the persisted-mutation client has
+      // nothing to rehydrate against and silently drops the queued write.
       const createMutation = useMutation({
+        mutationKey: [queries.queryKey, "create"],
         mutationFn: (data: TInput) => {
           if (!userId) throw new Error("User not authenticated");
           return queries.create(supabase, userId, data);
@@ -94,6 +99,7 @@ export function makeAssetHookFactory({
       });
 
       const updateMutation = useMutation({
+        mutationKey: [queries.queryKey, "update"],
         mutationFn: ({ id, data }: { id: string; data: Partial<TInput> }) => {
           if (!userId) throw new Error("User not authenticated");
           return queries.update(supabase, userId, id, data);
@@ -102,6 +108,7 @@ export function makeAssetHookFactory({
       });
 
       const deleteMutation = useMutation({
+        mutationKey: [queries.queryKey, "remove"],
         mutationFn: (id: string) => {
           if (!userId) throw new Error("User not authenticated");
           return queries.remove(supabase, userId, id);
