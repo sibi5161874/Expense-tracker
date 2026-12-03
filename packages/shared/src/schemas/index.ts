@@ -33,4 +33,5 @@ export * from "./aiChat.schema";
 export * from "./contact.schema";
 export * from "./dividendImport.schema";
 export * from "./brokerageProfile.schema";
+export * from "./quickAdd.schema";
 
