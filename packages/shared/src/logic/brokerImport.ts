@@ -635,9 +635,12 @@ export function parseZerodhaTaxPnlAdvanced(
         const stampDuty = cleanNumber(colMap.stampDuty !== undefined ? row[colMap.stampDuty] : 0);
         const stt = cleanNumber(colMap.stt !== undefined ? row[colMap.stt] : 0);
 
-        const tradeCharges = Math.round(
-          (brokerage + exchangeCharges + ipft + sebiCharges + cgst + sgst + igst + stampDuty + stt) * 100
-        ) / 100;
+        const tradeCharges = Math.max(
+          0,
+          Math.round(
+            (brokerage + exchangeCharges + ipft + sebiCharges + cgst + sgst + igst + stampDuty + stt) * 100
+          ) / 100
+        );
 
         totalPerTradeCharges = Math.round((totalPerTradeCharges + tradeCharges) * 100) / 100;
 
@@ -768,40 +771,68 @@ export function parseZerodhaTaxPnlAdvanced(
         const postingDate = parseDate(rawDate) ?? parseBankDate(rawDate);
         if (!postingDate) continue;
 
-        const debit = debitCol !== -1 ? cleanNumber(row[debitCol]) : 0;
-        const credit = creditCol !== -1 ? cleanNumber(row[creditCol]) : 0;
+        const rawDebit = debitCol !== -1 ? cleanNumber(row[debitCol]) : 0;
+        const rawCredit = creditCol !== -1 ? cleanNumber(row[creditCol]) : 0;
+        const debit = rawDebit > 0 ? rawDebit : rawCredit < 0 ? Math.abs(rawCredit) : 0;
+        const credit = rawCredit > 0 ? rawCredit : rawDebit < 0 ? Math.abs(rawDebit) : 0;
         if (debit === 0 && credit === 0) continue;
 
-        const fee = debit > 0 ? debit : -credit;
-        totalOtherDebitsCharges = Math.round((totalOtherDebitsCharges + fee) * 100) / 100;
+        const netFee = debit - credit;
+        totalOtherDebitsCharges = Math.round((totalOtherDebitsCharges + netFee) * 100) / 100;
 
         const feeOutOfRange = reportFrom && reportTo ? (postingDate < reportFrom || postingDate > reportTo) : false;
         if (feeOutOfRange) outOfRangeCount++;
 
-        const feeRow: InvestmentLogInput = {
-          date: postingDate,
-          symbol: 'CHARGES',
-          exchange: 'NSE',
-          action: 'FEE',
-          quantity: 0,
-          price: 0,
-          fees: Math.round(fee * 100) / 100,
-          fees_source: 'broker_tax_pnl',
-          account_id: ctx.brokerAccountId,
-          linked_account_id: ctx.brokerAccountId,
-          asset_type: 'Other',
-          description: particulars,
-          notes: `Zerodha: ${particulars}`,
-          source_metadata: {
-            particulars,
-            debit,
-            credit,
-            postingDate: rawDate,
-            reportFrom,
-            reportTo,
-            outOfRange: feeOutOfRange,
-          },
-        };
+        const feeRow: InvestmentLogInput =
+          debit > 0
+            ? {
+                date: postingDate,
+                symbol: 'CHARGES',
+                exchange: 'NSE',
+                action: 'FEE',
+                quantity: 0,
+                price: 0,
+                fees: Math.round(debit * 100) / 100,
+                fees_source: 'broker_tax_pnl',
+                account_id: ctx.brokerAccountId,
+                linked_account_id: ctx.brokerAccountId,
+                asset_type: 'Other',
+                description: particulars,
+                notes: `Zerodha: ${particulars}`,
+                source_metadata: {
+                  particulars,
+                  debit,
+                  credit,
+                  postingDate: rawDate,
+                  reportFrom,
+                  reportTo,
+                  outOfRange: feeOutOfRange,
+                },
+              }
+            : {
+                date: postingDate,
+                symbol: 'CREDIT',
+                exchange: 'NSE',
+                action: 'DIVIDEND',
+                quantity: 0,
+                price: Math.round(credit * 100) / 100,
+                fees: 0,
+                fees_source: 'broker_tax_pnl',
+                account_id: ctx.brokerAccountId,
+                linked_account_id: ctx.brokerAccountId,
+                asset_type: 'Other',
+                description: particulars,
+                notes: `Zerodha Credit: ${particulars}`,
+                source_metadata: {
+                  particulars,
+                  debit,
+                  credit,
+                  postingDate: rawDate,
+                  reportFrom,
+                  reportTo,
+                  outOfRange: feeOutOfRange,
+                },
+              };
 
         const feeKey = buildInvestmentDedupKey(feeRow);
         if (existingSet.has(feeKey) || seenInBatch.has(feeKey)) {

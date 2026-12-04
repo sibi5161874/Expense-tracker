@@ -344,4 +344,29 @@ describe('parseZerodhaTaxPnlAdvanced', () => {
     expect(result.duplicateCount).toBe(1);
     expect(result.validRows.some((r) => r.symbol === 'INFY' && r.action === 'BUY')).toBe(false);
   });
+
+  it('never emits negative fees on Credit rows in Other Debits and Credits (investment_log_fees_check)', () => {
+    const wb = createSampleZerodhaWorkbook();
+    wb.sheets['Other Debits and Credits'] = [
+      ['', 'Particulars', 'Posting Date', 'Debit', 'Credit'],
+      ['', 'DP Charges for INFY', '2024-06-16', '15.93', '0'],
+      ['', 'Interest Credit / Refund', '2024-06-20', '0', '42.50'],
+      ['', 'Fee Reversal', '2024-06-25', '-10.00', '0'],
+    ];
+
+    const result = parseZerodhaTaxPnlAdvanced(wb, ctx);
+    for (const row of result.validRows) {
+      expect(row.fees ?? 0).toBeGreaterThanOrEqual(0);
+      expect(row.price ?? 0).toBeGreaterThanOrEqual(0);
+      expect(row.quantity ?? 0).toBeGreaterThanOrEqual(0);
+    }
+
+    const creditRow = result.validRows.find((r) => r.description === 'Interest Credit / Refund');
+    expect(creditRow).toMatchObject({
+      action: 'DIVIDEND',
+      symbol: 'CREDIT',
+      price: 42.5,
+      fees: 0,
+    });
+  });
 });
