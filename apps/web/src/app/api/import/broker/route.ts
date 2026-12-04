@@ -22,6 +22,29 @@ import { brokerImportSchema } from '@repo/shared/schemas';
 
 const REQUIRED = ['date', 'symbol', 'tradeType', 'quantity', 'price'] as const;
 
+/**
+ * Dev-only error-to-string for the broker import route's catch block. A thrown Supabase/Postgrest
+ * error isn't an `Error` instance — it's a plain object shaped `{ message, code, details, hint }`
+ * — so `String(e)` on it collapses to the useless "[object Object]"; this pulls out its real
+ * fields instead.
+ */
+function describeError(e: unknown): string {
+  if (e instanceof Error) return `${e.name}: ${e.message}`;
+  if (e && typeof e === 'object') {
+    const obj = e as Record<string, unknown>;
+    const parts = ['message', 'code', 'details', 'hint']
+      .map((k) => (obj[k] ? `${k}=${obj[k]}` : null))
+      .filter((v): v is string => v !== null);
+    if (parts.length > 0) return parts.join(' ');
+    try {
+      return JSON.stringify(obj);
+    } catch {
+      return Object.prototype.toString.call(obj);
+    }
+  }
+  return String(e);
+}
+
 function validateManualMapping(mapping: unknown, headers: string[]): BrokerColumnMapping | null {
   if (!mapping || typeof mapping !== 'object') return null;
   const m = mapping as Record<string, unknown>;
@@ -229,6 +252,13 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     logError('import.broker', e, { userId: user.id, requestId: getRequestId(req) });
-    return NextResponse.json({ error: 'Import failed, please try again.' }, { status: 500 });
+    // Surfaced to the client (not just server logs) while this import path is still being
+    // hardened against real-world broker exports — it's Postgres/Zod error shape (column/table
+    // names, constraint names), not user data, so it's safe to show the signed-in user directly.
+    const detail = describeError(e).slice(0, 300);
+    return NextResponse.json(
+      { error: 'Import failed, please try again.', ...(detail ? { detail } : {}) },
+      { status: 500 }
+    );
   }
 }

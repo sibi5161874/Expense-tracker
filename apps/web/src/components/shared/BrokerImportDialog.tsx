@@ -82,7 +82,7 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
       setStep('mapping');
       return null;
     }
-    if (!res.ok) throw new Error(data.error ?? 'Import failed');
+    if (!res.ok) throw new Error(data.detail ? `${data.error ?? 'Import failed'} (${data.detail})` : (data.error ?? 'Import failed'));
     return data as ImportResult;
   }
 
@@ -100,7 +100,7 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
       }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? 'Import failed');
+    if (!res.ok) throw new Error(data.detail ? `${data.error ?? 'Import failed'} (${data.detail})` : (data.error ?? 'Import failed'));
     return data as ImportResult;
   }
 
