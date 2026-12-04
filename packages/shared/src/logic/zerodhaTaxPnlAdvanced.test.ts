@@ -3,6 +3,8 @@ import {
   extractReportDateRange,
   parseZerodhaTaxPnlAdvanced,
   buildInvestmentDedupKey,
+  reconcileTaxPnlAgainstExisting,
+  filterTradebookRowsCoveredByTaxPnl,
   type ZerodhaWorkbook,
   type ZerodhaImportContext,
 } from './brokerImport';
@@ -368,5 +370,120 @@ describe('parseZerodhaTaxPnlAdvanced', () => {
       price: 42.5,
       fees: 0,
     });
+  });
+});
+
+describe('order-independent Tradebook <-> Tax P&L reconciliation', () => {
+  it('enriches existing 1:1 Tradebook SELL row with Tax P&L fees instead of duplicating', () => {
+    const wb = createSampleZerodhaWorkbook();
+    const parsed = parseZerodhaTaxPnlAdvanced(wb, ctx);
+    const infySell = parsed.validRows.find((r) => r.symbol === 'INFY' && r.action === 'SELL')!;
+
+    const existing = [
+      {
+        id: 'tb-sell-1',
+        date: infySell.date,
+        symbol: 'INFY',
+        action: 'SELL',
+        quantity: infySell.quantity ?? 0,
+        price: infySell.price ?? 0,
+        fees: 0,
+        fees_source: null,
+        account_id: brokerAccountId,
+      },
+    ];
+
+    const reconciled = reconcileTaxPnlAgainstExisting([infySell], existing, brokerAccountId);
+    expect(reconciled.rowsToInsert).toHaveLength(0);
+    expect(reconciled.updates).toHaveLength(1);
+    expect(reconciled.updates[0]).toMatchObject({
+      id: 'tb-sell-1',
+      patch: {
+        fees: infySell.fees,
+        fees_source: 'broker_tax_pnl',
+      },
+    });
+  });
+
+  it('distributes Tax P&L fees proportionally across partial-fill Tradebook SELL rows', () => {
+    const wb = createSampleZerodhaWorkbook();
+    const parsed = parseZerodhaTaxPnlAdvanced(wb, ctx);
+    const infySell = parsed.validRows.find((r) => r.symbol === 'INFY' && r.action === 'SELL')!;
+
+    const existing = [
+      {
+        id: 'tb-fill-1',
+        date: infySell.date,
+        symbol: 'INFY',
+        action: 'SELL',
+        quantity: 4,
+        price: 1795,
+        fees: 0,
+        fees_source: null,
+        account_id: brokerAccountId,
+      },
+      {
+        id: 'tb-fill-2',
+        date: infySell.date,
+        symbol: 'INFY',
+        action: 'SELL',
+        quantity: 6,
+        price: 1803.33,
+        fees: 0,
+        fees_source: null,
+        account_id: brokerAccountId,
+      },
+    ];
+
+    const reconciled = reconcileTaxPnlAgainstExisting([infySell], existing, brokerAccountId);
+    expect(reconciled.rowsToInsert).toHaveLength(0);
+    expect(reconciled.updates).toHaveLength(2);
+    const sumFees = reconciled.updates.reduce((s, u) => s + (u.patch.fees ?? 0), 0);
+    expect(Math.round(sumFees * 100) / 100).toBe(infySell.fees);
+  });
+
+  it('skips Tradebook partial-fill rows already covered by Tax P&L when Tradebook is uploaded second', () => {
+    const existing = [
+      {
+        id: 'tax-sell-1',
+        date: '2024-06-15',
+        symbol: 'INFY',
+        action: 'SELL',
+        quantity: 10,
+        price: 1800,
+        fees: 48.9,
+        fees_source: 'broker_tax_pnl',
+        account_id: brokerAccountId,
+      },
+    ];
+
+    const tradebookFills = [
+      {
+        date: '2024-06-15',
+        symbol: 'INFY',
+        exchange: 'NSE',
+        action: 'SELL' as const,
+        quantity: 4,
+        price: 1795,
+        fees: 0,
+        linked_account_id: brokerAccountId,
+        asset_type: 'Stock' as const,
+      },
+      {
+        date: '2024-06-15',
+        symbol: 'INFY',
+        exchange: 'NSE',
+        action: 'SELL' as const,
+        quantity: 6,
+        price: 1803.33,
+        fees: 0,
+        linked_account_id: brokerAccountId,
+        asset_type: 'Stock' as const,
+      },
+    ];
+
+    const res = filterTradebookRowsCoveredByTaxPnl(tradebookFills, existing, brokerAccountId);
+    expect(res.rowsToInsert).toHaveLength(0);
+    expect(res.coveredDuplicateCount).toBe(2);
   });
 });

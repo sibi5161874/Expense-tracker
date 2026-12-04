@@ -14,6 +14,7 @@ export interface ImportReconciliation {
 export interface ImportResult {
   totalDataRows: number;
   validCount: number;
+  enrichedCount?: number;
   duplicateCount: number;
   errors: { row: number; reason: string }[];
   preview: Record<string, unknown>[];
@@ -108,7 +109,7 @@ function ReconciliationBanner({ reconciliation }: { reconciliation: ImportReconc
 export function ImportResultSummary({ result, step }: ImportResultSummaryProps) {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3 text-center text-sm">
+      <div className={`grid gap-3 text-center text-sm ${(result.enrichedCount ?? 0) > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <div className="bg-muted/50 rounded-lg p-3">
           <div className="text-lg font-semibold">{result.totalDataRows}</div>
           <div className="text-muted-foreground text-xs">Rows in file</div>
@@ -121,6 +122,14 @@ export function ImportResultSummary({ result, step }: ImportResultSummaryProps) 
             {step === 'preview' ? 'Ready to import' : step === 'partial' ? 'Imported so far' : 'Imported'}
           </div>
         </div>
+        {(result.enrichedCount ?? 0) > 0 && (
+          <div className="bg-muted/50 rounded-lg p-3">
+            <div className="text-lg font-semibold text-success">{result.enrichedCount}</div>
+            <div className="text-muted-foreground text-xs">
+              {step === 'preview' ? 'Fees to enrich' : 'Fees enriched'}
+            </div>
+          </div>
+        )}
         <div className="bg-muted/50 rounded-lg p-3">
           <div className="text-lg font-semibold">{result.duplicateCount}</div>
           <div className="text-muted-foreground text-xs">Duplicates skipped</div>

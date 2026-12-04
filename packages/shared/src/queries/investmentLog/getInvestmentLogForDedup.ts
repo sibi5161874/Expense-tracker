@@ -5,7 +5,7 @@ import type { Database } from '../../types';
 export async function getInvestmentLogForDedup(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase
     .from('investment_log')
-    .select('date, symbol, action, quantity, price, fees, description, account_id, linked_account_id')
+    .select('id, date, symbol, action, quantity, price, fees, fees_source, description, account_id, linked_account_id')
     .eq('user_id', userId)
     .limit(20000);
 

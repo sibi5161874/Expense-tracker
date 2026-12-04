@@ -13,10 +13,12 @@ import {
   type BrokerColumnMapping,
   parseZerodhaTaxPnlAdvanced,
   buildInvestmentDedupKey,
+  reconcileTaxPnlAgainstExisting,
+  filterTradebookRowsCoveredByTaxPnl,
   type ZerodhaWorkbook,
 } from '@repo/shared/logic';
 import { getAccounts } from '@repo/shared/queries/config';
-import { getInvestmentLogForDedup, createInvestmentLogsBulk } from '@repo/shared/queries/investmentLog';
+import { getInvestmentLogForDedup, createInvestmentLogsBulk, updateInvestmentLog } from '@repo/shared/queries/investmentLog';
 import { upsertBrokerageProfile } from '@repo/shared/queries/brokerageProfile';
 import { brokerImportSchema } from '@repo/shared/schemas';
 
@@ -127,18 +129,22 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Selected account not found' }, { status: 400 });
       }
 
-      const existingKeys = (existing ?? []).map((i) =>
-        buildInvestmentDedupKey({
-          action: i.action,
-          symbol: i.symbol,
-          description: i.description ?? undefined,
-          date: i.date,
-          quantity: Number(i.quantity),
-          price: Number(i.price),
-          fees: Number(i.fees),
-          account_id: i.account_id ?? i.linked_account_id,
-        })
-      );
+      // Exclude unenriched Tradebook SELL rows (`fees === 0` and not from `broker_tax_pnl`)
+      // from exact-key dedup so Tax P&L can enrich their fees instead of skipping them.
+      const existingKeys = (existing ?? [])
+        .filter((i) => !(i.action === 'SELL' && i.fees_source !== 'broker_tax_pnl' && Number(i.fees) === 0))
+        .map((i) =>
+          buildInvestmentDedupKey({
+            action: i.action,
+            symbol: i.symbol,
+            description: i.description ?? undefined,
+            date: i.date,
+            quantity: Number(i.quantity),
+            price: Number(i.price),
+            fees: Number(i.fees),
+            account_id: i.account_id ?? i.linked_account_id,
+          })
+        );
 
       const result = parseZerodhaTaxPnlAdvanced(
         workbookData,
@@ -146,10 +152,22 @@ export async function POST(req: Request) {
         existingKeys
       );
 
+      const reconciled = reconcileTaxPnlAgainstExisting(
+        result.validRows,
+        existing ?? [],
+        brokerAccountId
+      );
+
       let committed = 0;
-      if (commit && result.validRows.length > 0) {
-        const inserted = await createInvestmentLogsBulk(supabase, user.id, result.validRows);
-        committed = inserted.length;
+      if (commit && (reconciled.rowsToInsert.length > 0 || reconciled.updates.length > 0)) {
+        if (reconciled.rowsToInsert.length > 0) {
+          const inserted = await createInvestmentLogsBulk(supabase, user.id, reconciled.rowsToInsert);
+          committed += inserted.length;
+        }
+        for (const u of reconciled.updates) {
+          await updateInvestmentLog(supabase, user.id, u.id, u.patch);
+          committed++;
+        }
 
         // Persist linkage in brokerage_profiles
         try {
@@ -164,15 +182,21 @@ export async function POST(req: Request) {
         }
       }
 
+      const finalDuplicateCount = result.duplicateCount + reconciled.duplicateCountDelta;
       return NextResponse.json({
         broker: 'Zerodha Tax P&L (Advanced)',
         institutionConfidence: 'exact',
         isTaxPnl: true,
-        totalDataRows: result.validRows.length + result.duplicateCount + result.errors.length,
-        validCount: result.validRows.length,
-        duplicateCount: result.duplicateCount,
+        totalDataRows:
+          reconciled.rowsToInsert.length +
+          reconciled.updates.length +
+          finalDuplicateCount +
+          result.errors.length,
+        validCount: reconciled.rowsToInsert.length,
+        enrichedCount: reconciled.updates.length,
+        duplicateCount: finalDuplicateCount,
         errors: result.errors,
-        preview: result.validRows.slice(0, 10),
+        preview: reconciled.rowsToInsert.slice(0, 10),
         committed,
         dateRange: result.dateRange,
         summary: result.summary,
@@ -231,9 +255,16 @@ export async function POST(req: Request) {
       brokerLabel
     );
 
+    const { rowsToInsert: filteredRows, coveredDuplicateCount } = filterTradebookRowsCoveredByTaxPnl(
+      validRows,
+      existing ?? [],
+      linkedAccountId
+    );
+    const finalDuplicateCount = duplicateCount + coveredDuplicateCount;
+
     let committed = 0;
-    if (commit && validRows.length > 0) {
-      const inserted = await createInvestmentLogsBulk(supabase, user.id, validRows);
+    if (commit && filteredRows.length > 0) {
+      const inserted = await createInvestmentLogsBulk(supabase, user.id, filteredRows);
       committed = inserted.length;
     }
 
@@ -244,10 +275,10 @@ export async function POST(req: Request) {
       mapping,
       headers,
       totalDataRows: records.length,
-      validCount: validRows.length,
-      duplicateCount,
+      validCount: filteredRows.length,
+      duplicateCount: finalDuplicateCount,
       errors,
-      preview: validRows.slice(0, 10),
+      preview: filteredRows.slice(0, 10),
       committed,
     });
   } catch (e) {

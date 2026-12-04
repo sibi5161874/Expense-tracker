@@ -994,3 +994,192 @@ export function parseZerodhaTaxPnlAdvanced(
     },
   };
 }
+
+export interface ExistingInvestmentDedupRow {
+  id?: string | null;
+  date: string;
+  symbol: string;
+  action: string;
+  quantity: number;
+  price: number;
+  fees: number;
+  fees_source?: string | null;
+  description?: string | null;
+  account_id?: string | null;
+  linked_account_id?: string | null;
+}
+
+export interface TaxPnlEnrichmentUpdate {
+  id: string;
+  patch: Partial<InvestmentLogInput>;
+}
+
+/**
+ * Reconciles newly parsed Tax P&L rows against existing `investment_log` rows so that
+ * uploading Tradebook first and Tax P&L second enriches existing `fees: 0` SELL rows
+ * (both exact 1:1 matches and partial-fill same-day aggregates) instead of duplicating
+ * or skipping their brokerage/STT/GST charges.
+ */
+export function reconcileTaxPnlAgainstExisting(
+  validRows: InvestmentLogInput[],
+  existingRows: ExistingInvestmentDedupRow[],
+  brokerAccountId: string
+): {
+  rowsToInsert: InvestmentLogInput[];
+  updates: TaxPnlEnrichmentUpdate[];
+  duplicateCountDelta: number;
+} {
+  const rowsToInsert: InvestmentLogInput[] = [];
+  const updates: TaxPnlEnrichmentUpdate[] = [];
+  let duplicateCountDelta = 0;
+  const usedExistingIds = new Set<string>();
+
+  const existingForAccount = existingRows.filter((e) => {
+    const acct = e.account_id ?? e.linked_account_id ?? '';
+    return acct === brokerAccountId;
+  });
+
+  for (const row of validRows) {
+    if (row.action === 'SELL') {
+      const targetFees = Math.round((row.fees ?? 0) * 100) / 100;
+      const sym = row.symbol.trim().toUpperCase();
+
+      // 1. Exact 1:1 match against an unenriched Tradebook SELL row
+      const exactMatch = existingForAccount.find(
+        (e) =>
+          e.id &&
+          !usedExistingIds.has(e.id) &&
+          e.action === 'SELL' &&
+          e.symbol.trim().toUpperCase() === sym &&
+          e.date === row.date &&
+          Math.abs(Number(e.quantity) - (row.quantity ?? 0)) < 1e-6 &&
+          Math.abs(Number(e.price) - (row.price ?? 0)) < 0.01 &&
+          e.fees_source !== 'broker_tax_pnl' &&
+          Number(e.fees) === 0
+      );
+
+      if (exactMatch?.id) {
+        usedExistingIds.add(exactMatch.id);
+        updates.push({
+          id: exactMatch.id,
+          patch: {
+            fees: targetFees,
+            fees_source: 'broker_tax_pnl',
+            source_metadata: row.source_metadata,
+          },
+        });
+        continue;
+      }
+
+      // 2. Partial-fill aggregate match: multiple Tradebook SELL fills on the same date whose
+      // quantities sum to the aggregated Tax P&L exit quantity.
+      const candidateFills = existingForAccount.filter(
+        (e) =>
+          e.id &&
+          !usedExistingIds.has(e.id) &&
+          e.action === 'SELL' &&
+          e.symbol.trim().toUpperCase() === sym &&
+          e.date === row.date &&
+          e.fees_source !== 'broker_tax_pnl' &&
+          Number(e.fees) === 0
+      );
+
+      const totalCandidateQty = candidateFills.reduce((sum, f) => sum + Number(f.quantity), 0);
+      if (candidateFills.length > 0 && Math.abs(totalCandidateQty - (row.quantity ?? 0)) < 1e-6) {
+        let allocated = 0;
+        candidateFills.forEach((fill, idx) => {
+          if (!fill.id) return;
+          usedExistingIds.add(fill.id);
+          const isLast = idx === candidateFills.length - 1;
+          const fillFee = isLast
+            ? Math.max(0, Math.round((targetFees - allocated) * 100) / 100)
+            : Math.round(((targetFees * Number(fill.quantity)) / totalCandidateQty) * 100) / 100;
+          allocated = Math.round((allocated + fillFee) * 100) / 100;
+          updates.push({
+            id: fill.id,
+            patch: {
+              fees: fillFee,
+              fees_source: 'broker_tax_pnl',
+              source_metadata: row.source_metadata,
+            },
+          });
+        });
+        continue;
+      }
+    }
+
+    if (row.action === 'BUY') {
+      const sym = row.symbol.trim().toUpperCase();
+      const candidateBuys = existingForAccount.filter(
+        (e) =>
+          e.action === 'BUY' &&
+          e.symbol.trim().toUpperCase() === sym &&
+          e.date === row.date &&
+          e.fees_source !== 'broker_tax_pnl'
+      );
+      const totalBuyQty = candidateBuys.reduce((sum, b) => sum + Number(b.quantity), 0);
+      if (candidateBuys.length > 0 && Math.abs(totalBuyQty - (row.quantity ?? 0)) < 1e-6) {
+        duplicateCountDelta++;
+        continue;
+      }
+    }
+
+    rowsToInsert.push(row);
+  }
+
+  return { rowsToInsert, updates, duplicateCountDelta };
+}
+
+/**
+ * Guards against partial-fill double counting when Tax P&L was uploaded first and Tradebook
+ * is uploaded second: if existing `broker_tax_pnl` rows for `(action, symbol, date, account)`
+ * already cover the exact total quantity of a Tradebook group, skip those Tradebook fills.
+ */
+export function filterTradebookRowsCoveredByTaxPnl(
+  validRows: InvestmentLogInput[],
+  existingRows: ExistingInvestmentDedupRow[],
+  linkedAccountId: string
+): {
+  rowsToInsert: InvestmentLogInput[];
+  coveredDuplicateCount: number;
+} {
+  const taxPnlQtyByGroup = new Map<string, number>();
+  for (const e of existingRows) {
+    if (e.fees_source !== 'broker_tax_pnl') continue;
+    const acct = e.account_id ?? e.linked_account_id ?? '';
+    if (acct !== linkedAccountId) continue;
+    const key = `${e.action}|${e.symbol.trim().toUpperCase()}|${e.date}`;
+    taxPnlQtyByGroup.set(key, (taxPnlQtyByGroup.get(key) ?? 0) + Number(e.quantity));
+  }
+
+  const tradebookQtyByGroup = new Map<string, number>();
+  for (const r of validRows) {
+    const key = `${r.action}|${r.symbol.trim().toUpperCase()}|${r.date}`;
+    tradebookQtyByGroup.set(key, (tradebookQtyByGroup.get(key) ?? 0) + Number(r.quantity ?? 0));
+  }
+
+  const coveredGroups = new Set<string>();
+  for (const [key, tbQty] of tradebookQtyByGroup.entries()) {
+    const taxQty = taxPnlQtyByGroup.get(key);
+    if (taxQty !== undefined && Math.abs(taxQty - tbQty) < 1e-6) {
+      coveredGroups.add(key);
+    }
+  }
+
+  if (coveredGroups.size === 0) {
+    return { rowsToInsert: validRows, coveredDuplicateCount: 0 };
+  }
+
+  const rowsToInsert: InvestmentLogInput[] = [];
+  let coveredDuplicateCount = 0;
+  for (const r of validRows) {
+    const key = `${r.action}|${r.symbol.trim().toUpperCase()}|${r.date}`;
+    if (coveredGroups.has(key)) {
+      coveredDuplicateCount++;
+    } else {
+      rowsToInsert.push(r);
+    }
+  }
+
+  return { rowsToInsert, coveredDuplicateCount };
+}

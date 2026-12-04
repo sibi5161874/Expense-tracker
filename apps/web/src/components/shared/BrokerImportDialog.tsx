@@ -278,7 +278,7 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
     result?.taxPnlReconciliation &&
     result.taxPnlReconciliation.requiresConfirmation &&
     !reconciliationConfirmed;
-  const canConfirm = !!result && result.validCount > 0 && !reconciliationBlocked;
+  const canConfirm = !!result && (result.validCount > 0 || (result.enrichedCount ?? 0) > 0) && !reconciliationBlocked;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -453,7 +453,7 @@ export function BrokerImportDialog({ onClose }: BrokerImportDialogProps) {
           )}
           {step === 'preview' && (
             <Button onClick={handleConfirm} disabled={!canConfirm}>
-              Confirm Import ({result?.validCount ?? 0} rows)
+              Confirm Import ({(result?.validCount ?? 0) + (result?.enrichedCount ?? 0)} rows)
             </Button>
           )}
           {step === 'committing' && <Button disabled>Importing…</Button>}
