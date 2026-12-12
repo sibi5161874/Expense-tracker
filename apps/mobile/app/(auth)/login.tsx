@@ -15,7 +15,7 @@ import { WEB_APP_URL } from "@/lib/webApi";
 export default function LoginScreen() {
   const { theme } = useTheme();
   const isOnline = useNetworkStatus();
-  const { user, loading: authLoading, signIn, signInAnonymously } = useAuth();
+  const { user, loading: authLoading, signIn, signInAnonymously, signInWithGoogle } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,6 +71,23 @@ export default function LoginScreen() {
       router.replace("/dashboard");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Guest sign in failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogle() {
+    if (!isOnline) {
+      setError("You are currently offline. An active internet connection is required to sign in.");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const { error: err } = await signInWithGoogle();
+      if (err) setError(err.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Could not open Google sign-in.");
     } finally {
       setLoading(false);
     }
@@ -169,6 +186,10 @@ export default function LoginScreen() {
               Sign in
             </Button>
 
+            <Button variant="outline" onPress={handleGoogle} disabled={loading} className="rounded-full">
+              Continue with Google
+            </Button>
+
             <View className="flex-row items-center justify-center gap-1.5">
               <Lock size={13} color={theme.primary} />
               <AppText className="text-sm text-muted-foreground">End-to-end encrypted vault</AppText>
@@ -185,7 +206,7 @@ export default function LoginScreen() {
               Try demo as guest
             </Button>
             <Button variant="text" size="sm" onPress={() => Linking.openURL(WEB_APP_URL)}>
-              Sign in with Google on the web app
+              Open the web app
             </Button>
           </View>
         </View>

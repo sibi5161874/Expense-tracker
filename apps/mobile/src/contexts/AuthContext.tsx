@@ -15,6 +15,7 @@ interface AuthContextType {
   ) => Promise<{ user: User | null; session: Session | null; error: AuthError | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signInAnonymously: () => Promise<{ error: AuthError | null }>;
+  signInWithGoogle: () => Promise<{ error: AuthError | Error | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
 }
@@ -103,6 +104,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const signInWithGoogle = async () => {
+    const redirectTo = ExpoLinking.createURL("auth/callback");
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error) return { error };
+    if (!data?.url) return { error: new Error("Supabase returned no Google sign-in URL.") };
+    await Linking.openURL(data.url);
+    return { error: null };
+  };
+
   const resetPasswordForEmail = async (email: string) => {
     const redirectUri = ExpoLinking.createURL("auth/callback");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -127,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUp,
         signIn,
         signInAnonymously,
+        signInWithGoogle,
         resetPasswordForEmail,
         signOut,
       }}
