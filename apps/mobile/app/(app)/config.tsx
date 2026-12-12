@@ -60,35 +60,28 @@ export default function ConfigScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 12,
+          paddingTop: 16,
           paddingBottom: 96,
           gap: 20,
         }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View className="gap-1">
-          <AppText className="text-2xl font-bold tracking-tight text-foreground">
-            Configuration
-          </AppText>
-          <AppText className="text-xs text-muted-foreground">
-            Manage bank accounts, categories, and monthly budget caps
-          </AppText>
-        </View>
+        <AppText className="text-2xl font-semibold tracking-tight text-foreground">Accounts & budgets</AppText>
 
         {/* Section 1: Accounts */}
         <Card variant="outlined" className="gap-3.5">
           <View className="flex-row items-center gap-2">
             <Landmark size={18} color={theme.primary} />
-            <AppText className="text-base font-bold text-foreground">
-              Bank & Cash Accounts
+            <AppText className="text-base font-semibold text-foreground">
+              Linked accounts
             </AppText>
           </View>
 
           <View className="flex-row items-center gap-2">
             <View className="flex-1">
               <TextField
-                label="New Account"
+                label="New account"
                 placeholder="e.g. HDFC Salary, Cash..."
                 value={newAccountName}
                 onChangeText={setNewAccountName}
@@ -117,15 +110,15 @@ export default function ConfigScreen() {
         <Card variant="outlined" className="gap-3.5">
           <View className="flex-row items-center gap-2">
             <Tag size={18} color={theme.primary} />
-            <AppText className="text-base font-bold text-foreground">
-              Expense Categories
+            <AppText className="text-base font-semibold text-foreground">
+              Expense & income categories
             </AppText>
           </View>
 
           <View className="flex-row items-center gap-2">
             <View className="flex-1">
               <TextField
-                label="New Category"
+                label="New category"
                 placeholder="e.g. Groceries, Entertainment..."
                 value={newCategoryName}
                 onChangeText={setNewCategoryName}
@@ -157,7 +150,7 @@ export default function ConfigScreen() {
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <PiggyBank size={18} color={theme.primary} />
-              <AppText className="text-base font-bold text-foreground">
+              <AppText className="text-base font-semibold text-foreground">
                 Monthly Budget Limits
               </AppText>
             </View>

@@ -101,6 +101,7 @@ export function Button({
   const isFlex1 = className?.includes("flex-1");
   const isWFull = className?.includes("w-full");
   const cfg = SIZE_CONFIG[size];
+  const isPill = className?.includes("rounded-full");
 
   return (
     <Animated.View
@@ -128,7 +129,7 @@ export function Button({
             minHeight: cfg.minHeight,
             height: cfg.height,
             paddingHorizontal: cfg.paddingHorizontal,
-            borderRadius: cfg.borderRadius,
+            borderRadius: isPill ? 9999 : cfg.borderRadius,
             justifyContent: "center",
             alignItems: "center",
           },

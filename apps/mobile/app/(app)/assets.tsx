@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { View, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
+import { View, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Trash2, Layers } from "lucide-react-native";
+import { Trash2, Layers, Landmark } from "lucide-react-native";
 import {
   useFixedDeposits,
   useGoldAssets,
@@ -21,9 +21,10 @@ import {
 
 import { AppText } from "@/components/common/AppText";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { Dialog } from "@/components/common/Dialog";
+import { formatINR } from "@repo/shared/utils";
+import { useNetWorth } from "@/hooks/useNetWorth";
 import { Chip } from "@/components/common/Chip";
-import { AmountText } from "@/components/common/AmountText";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const ASSET_TYPES = [
@@ -115,135 +116,152 @@ export default function AssetsScreen() {
 
   const { data: list, isLoading, deleteId } = getCurrentData();
 
-  const handleDelete = (id: string) => {
-    Alert.alert("Delete", "Delete this asset record?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => deleteId(id) },
-    ]);
-  };
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const { data: netWorth } = useNetWorth();
+
+  const rows = list.map((item) => ({
+    id: item.id,
+    title: item.bank_name || item.name || item.property_name || item.symbol || item.insurer || "Asset record",
+    subtitle: item.account_number || item.policy_number || item.registration_number || "",
+    value: Number(item.current_balance || item.current_value || item.principal_amount || item.amount || 0),
+  }));
+  const sectionTotal = rows.reduce((sum, row) => sum + row.value, 0);
+  const isLiability = selectedType === "Loans & Liabilities";
+  const totalAssets = netWorth ? netWorth.netWorth + netWorth.liabilitiesTotal : 0;
 
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack />
-      {/* Header */}
-      <View className="px-4 pt-2 pb-3 gap-3">
-        <View>
-          <AppText className="text-2xl font-bold tracking-tight text-foreground">
-            Assets & Liabilities
-          </AppText>
-          <AppText className="text-xs text-muted-foreground">
-            Track 14 Indian wealth categories & debt instruments
-          </AppText>
-        </View>
-
-        {/* M3 Asset Class Filter Chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row items-center gap-2">
-            {ASSET_TYPES.map((type) => (
-              <Chip
-                key={type}
-                label={type}
-                selected={selectedType === type}
-                onPress={() => setSelectedType(type)}
-              />
-            ))}
-          </View>
-        </ScrollView>
-      </View>
-
-      {/* Asset Content */}
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: 96,
-          gap: 12,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 20 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row items-center justify-between px-1">
-          <AppText className="text-xs font-semibold text-muted-foreground">
-            {selectedType} ({list.length})
-          </AppText>
+        <View className="flex-row items-center justify-between">
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Assets</AppText>
+          <View className="rounded-full px-3 py-1" style={{ backgroundColor: theme.surfaceContainer }}>
+            <AppText className="text-xs font-medium text-muted-foreground">{ASSET_TYPES.length} classes</AppText>
+          </View>
         </View>
 
-        {isLoading && (
-          <View className="py-4 items-center">
-            <ActivityIndicator size="small" color={theme.primary} />
+        {netWorth && (
+          <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
+            <View className="gap-1">
+              <AppText className="text-sm text-muted-foreground">Net asset value</AppText>
+              <AppText
+                style={{ fontSize: 30, lineHeight: 36, fontWeight: "600", color: theme.foreground, fontVariant: ["tabular-nums"] }}
+              >
+                {formatINR(netWorth.netWorth)}
+              </AppText>
+            </View>
+            <View className="flex-row border-t pt-3" style={{ borderTopColor: theme.border }}>
+              <View className="flex-1 gap-0.5">
+                <AppText className="text-xs text-muted-foreground">Total assets</AppText>
+                <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.success, fontVariant: ["tabular-nums"] }}>
+                  {formatINR(totalAssets)}
+                </AppText>
+              </View>
+              <View className="flex-1 gap-0.5 pl-3" style={{ borderLeftWidth: 1, borderLeftColor: theme.border }}>
+                <AppText className="text-xs text-muted-foreground">Liabilities</AppText>
+                <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.destructive, fontVariant: ["tabular-nums"] }}>
+                  {formatINR(netWorth.liabilitiesTotal)}
+                </AppText>
+              </View>
+            </View>
           </View>
         )}
 
-        {list.length === 0 && !isLoading && (
-          <View className="items-center justify-center p-8 gap-2">
-            <View
-              className="size-14 items-center justify-center rounded-full"
-              style={{ backgroundColor: theme.surfaceContainerHighest }}
-            >
-              <Layers size={24} color={theme.mutedForeground} />
-            </View>
-            <AppText className="text-sm font-medium text-muted-foreground">
-              No records found for {selectedType}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {ASSET_TYPES.map((type) => (
+            <Chip key={type} label={type} selected={selectedType === type} onPress={() => setSelectedType(type)} activeColor={theme.primary} />
+          ))}
+        </ScrollView>
+
+        <View className="gap-3">
+          <View className="flex-row items-center justify-between px-1">
+            <AppText className="text-lg font-semibold text-foreground">{selectedType}</AppText>
+            <AppText className="text-sm text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+              {rows.length} {rows.length === 1 ? "entry" : "entries"} · {formatINR(sectionTotal)}
             </AppText>
           </View>
-        )}
 
-        {list.map((item) => {
-          const title =
-            item.bank_name ||
-            item.name ||
-            item.property_name ||
-            item.symbol ||
-            item.insurer ||
-            "Asset Record";
-          const subtitle =
-            item.account_number ||
-            item.policy_number ||
-            item.registration_number ||
-            "";
-          const val = Number(
-            item.current_balance ||
-              item.current_value ||
-              item.principal_amount ||
-              item.amount ||
-              0
-          );
+          {isLoading && (
+            <View className="items-center py-4">
+              <ActivityIndicator size="small" color={theme.primary} />
+            </View>
+          )}
 
-          return (
-            <Card
-              key={item.id}
-              variant="outlined"
-              className="flex-row items-center justify-between py-3.5"
-            >
-              <View className="flex-1 gap-0.5">
-                <AppText className="text-sm font-bold text-foreground">{title}</AppText>
-                {subtitle ? (
-                  <AppText className="text-xs text-muted-foreground">{subtitle}</AppText>
-                ) : null}
+          {rows.length === 0 && !isLoading ? (
+            <View className="items-center justify-center gap-2 p-8">
+              <View className="size-12 items-center justify-center rounded-xl" style={{ backgroundColor: theme.primaryContainer }}>
+                <Layers size={22} color={theme.primary} />
               </View>
-
-              <View className="items-end gap-1.5">
-                <AmountText
-                  value={val}
-                  colorBySign={false}
-                  className="text-sm font-bold text-foreground"
-                />
-                <Pressable
-                  onPress={() => handleDelete(item.id)}
-                  hitSlop={8}
-                  className="flex-row items-center gap-1"
+              <AppText className="text-base font-semibold text-foreground">Nothing in {selectedType} yet</AppText>
+              <AppText className="text-center text-sm text-muted-foreground">
+                Records you add on the web app show up here.
+              </AppText>
+            </View>
+          ) : (
+            <View className="overflow-hidden rounded-2xl border bg-card" style={{ borderColor: theme.border }}>
+              {rows.map((row, index) => (
+                <View
+                  key={row.id}
+                  className="min-h-[68px] flex-row items-center gap-3 pl-4 pr-1"
+                  style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: theme.border }}
                 >
-                  <Trash2 size={13} color={theme.destructive} />
-                  <AppText className="text-xs font-medium text-destructive">Delete</AppText>
-                </Pressable>
-              </View>
-            </Card>
-          );
-        })}
+                  <View
+                    className="size-10 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: isLiability ? theme.destructiveSubtle : theme.surfaceContainer }}
+                  >
+                    <Landmark size={18} color={isLiability ? theme.destructive : theme.foreground} />
+                  </View>
+                  <View className="flex-1 gap-0.5 py-3">
+                    <AppText className="text-sm font-semibold text-foreground" numberOfLines={1}>
+                      {row.title}
+                    </AppText>
+                    {row.subtitle ? (
+                      <AppText className="text-xs text-muted-foreground" numberOfLines={1}>
+                        {row.subtitle}
+                      </AppText>
+                    ) : null}
+                  </View>
+                  <AppText
+                    style={{
+                      fontSize: 14,
+                      fontWeight: "600",
+                      color: isLiability ? theme.destructive : theme.foreground,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {formatINR(row.value)}
+                  </AppText>
+                  <Pressable
+                    onPress={() => setDeleteTargetId(row.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${row.title}`}
+                    className="size-11 items-center justify-center rounded-full active:bg-destructive/15"
+                  >
+                    <Trash2 size={16} color={theme.mutedForeground} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
       </ScrollView>
+
+      <Dialog
+        visible={!!deleteTargetId}
+        title="Delete this record?"
+        description="The record is removed from your net worth. You cannot undo this."
+        confirmLabel="Delete record"
+        cancelLabel="Keep it"
+        destructive
+        onConfirm={() => {
+          if (deleteTargetId) deleteId(deleteTargetId);
+          setDeleteTargetId(null);
+        }}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </SafeAreaView>
   );
 }

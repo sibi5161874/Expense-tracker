@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
-import { View, ScrollView, Image, ActivityIndicator, Linking } from "react-native";
+import { View, ScrollView, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Mail, Lock, UserCheck, ArrowRight, WifiOff } from "lucide-react-native";
+import { Mail, Lock, UserCheck, WifiOff, IndianRupee } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { AppText } from "@/components/common/AppText";
 import { TextField } from "@/components/common/TextField";
 import { Button } from "@/components/common/Button";
-import { Card } from "@/components/common/Card";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { useTheme } from "@/theme/ThemeProvider";
 import { WEB_APP_URL } from "@/lib/webApi";
 
@@ -34,7 +34,7 @@ export default function LoginScreen() {
       return;
     }
     if (!email.trim() || !password) {
-      setError("Please enter both email and password.");
+      setError("Enter your email and password to sign in.");
       return;
     }
     setError(null);
@@ -48,7 +48,7 @@ export default function LoginScreen() {
       }
       router.replace("/dashboard");
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to sign in. Please try again.");
+      setError(e instanceof Error ? e.message : "Could not sign in. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -92,38 +92,38 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="gap-6">
-          {/* Logo / Brand Header */}
           <View className="items-center gap-3">
-            <Image
-              source={require("../../assets/logo.webp")}
-              style={{ width: 64, height: 64, borderRadius: 32 }}
-              resizeMode="cover"
-            />
-            <View className="items-center gap-1">
-              <AppText className="text-3xl font-bold tracking-tight text-foreground">
-                KashMap
+            <View className="size-12 items-center justify-center rounded-2xl" style={{ backgroundColor: theme.primary }}>
+              <IndianRupee size={24} color={theme.onPrimary} />
+            </View>
+            <View className="items-center gap-1.5">
+              <AppText className="text-center text-3xl font-semibold tracking-tight text-foreground">
+                Welcome to KashMap
               </AppText>
-              <AppText className="text-sm text-muted-foreground text-center">
-                Material 3 Personal Wealth & Finance Tracker
+              <AppText className="text-center text-base text-muted-foreground">
+                Private net-worth tracking built for calm daily review.
               </AppText>
             </View>
           </View>
 
-          {/* Form Card */}
-          <Card variant="outlined" className="gap-4 p-5">
-            <AppText className="text-lg font-bold text-foreground">
-              Sign In to Your Account
-            </AppText>
+          <SegmentedControl
+            options={[
+              { label: "Sign in", value: "signin" },
+              { label: "Create account", value: "signup" },
+            ]}
+            value="signin"
+            onChange={(val: string) => {
+              if (val === "signup") router.push("/signup");
+            }}
+          />
 
+          <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
             {!isOnline && (
               <View
                 className="flex-row items-center gap-2 rounded-xl border p-3"
-                style={{
-                  backgroundColor: theme.surfaceContainerHigh || theme.card,
-                  borderColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border,
-                }}
+                style={{ backgroundColor: theme.warningSubtle, borderColor: theme.border }}
               >
-                <WifiOff size={16} color={theme.warning || "#f59e0b"} />
+                <WifiOff size={16} color={theme.warning} />
                 <AppText className="flex-1 text-xs text-muted-foreground">
                   You are offline. Connect to the internet to sign in.
                 </AppText>
@@ -133,17 +133,14 @@ export default function LoginScreen() {
             {error && (
               <View
                 className="rounded-xl border p-3"
-                style={{
-                  backgroundColor: theme.destructiveSubtle || "#fee2e2",
-                  borderColor: theme.destructive,
-                }}
+                style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}
               >
                 <AppText className="text-xs font-medium text-destructive">{error}</AppText>
               </View>
             )}
 
             <TextField
-              label="Email Address"
+              label="Email address"
               placeholder="you@domain.com"
               value={email}
               onChangeText={setEmail}
@@ -152,54 +149,43 @@ export default function LoginScreen() {
               leadingIcon={<Mail size={16} color={theme.mutedForeground} />}
             />
 
-            <TextField
-              label="Password"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              leadingIcon={<Lock size={16} color={theme.mutedForeground} />}
-            />
+            <View className="gap-1">
+              <TextField
+                label="Password"
+                placeholder="••••••••"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                leadingIcon={<Lock size={16} color={theme.mutedForeground} />}
+              />
+              <View className="items-end">
+                <Button variant="text" size="sm" onPress={() => router.push("/forgot-password")}>
+                  Forgot password?
+                </Button>
+              </View>
+            </View>
 
-            <Button
-              variant="primary"
-              onPress={handleLogin}
-              loading={loading}
-              className="mt-2"
-              trailingIcon={<ArrowRight size={16} color={theme.onPrimary} />}
-            >
-              Sign In
+            <Button variant="primary" onPress={handleLogin} loading={loading} className="rounded-full">
+              Sign in
             </Button>
 
+            <View className="flex-row items-center justify-center gap-1.5">
+              <Lock size={13} color={theme.primary} />
+              <AppText className="text-sm text-muted-foreground">End-to-end encrypted vault</AppText>
+            </View>
+          </View>
+
+          <View className="gap-1">
             <Button
               variant="tonal"
               onPress={handleGuest}
               disabled={loading}
               leadingIcon={<UserCheck size={16} color={theme.primary} />}
             >
-              Try Demo as Guest
+              Try demo as guest
             </Button>
-
-            <Button
-              variant="text"
-              size="sm"
-              onPress={() => Linking.openURL(WEB_APP_URL)}
-            >
+            <Button variant="text" size="sm" onPress={() => Linking.openURL(WEB_APP_URL)}>
               Sign in with Google on the web app
-            </Button>
-          </Card>
-
-          {/* Sign Up Redirect */}
-          <View className="flex-row items-center justify-center gap-1.5">
-            <AppText className="text-xs text-muted-foreground">
-              Don't have an account?
-            </AppText>
-            <Button
-              variant="text"
-              size="sm"
-              onPress={() => router.push("/signup")}
-            >
-              Create Account
             </Button>
           </View>
         </View>

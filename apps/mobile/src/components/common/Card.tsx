@@ -46,7 +46,7 @@ export function Card({
           backgroundColor: theme.surfaceContainerHighest || theme.card,
         },
         isOutlined && {
-          borderColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border,
+          borderColor: theme.border,
         },
         style,
       ]}

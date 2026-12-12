@@ -1,13 +1,12 @@
 import { useState, useMemo } from "react";
 import { View, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, ArrowUpRight, ArrowDownRight } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { useCashbook } from "@/hooks/useCashbook";
 import { useAccounts } from "@/hooks/useAccounts";
 import { formatINR } from "@repo/shared/utils";
 
 import { AppText } from "@/components/common/AppText";
-import { Card } from "@/components/common/Card";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { AppHeader } from "@/components/common/AppHeader";
 import {
@@ -15,7 +14,7 @@ import {
   PaginationHeader,
 } from "@/components/common/PaginationControl";
 import { EmptyTableRows } from "@/components/common/EmptyTableRows";
-import { Fab } from "@/components/common/Fab";
+import { Button } from "@/components/common/Button";
 import { CounterpartySummaryCard } from "@/components/cashbook/CounterpartySummaryCard";
 import {
   CashbookListItem,
@@ -58,6 +57,7 @@ export default function CashbookScreen() {
     : 0;
   const netPosition = totalGiven - totalReceived;
   const isNetPositive = netPosition >= 0;
+  const netPositionColor = netPosition === 0 ? theme.foreground : theme.success;
 
   const handleDelete = (id: string) => {
     setDeleteTargetId(id);
@@ -81,16 +81,11 @@ export default function CashbookScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <View className="flex-row items-center justify-between">
-          <View>
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Cashbook
-            </AppText>
-            <AppText className="text-xs text-muted-foreground">
-              Track personal debts, loans & repayments
-            </AppText>
-          </View>
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Cashbook</AppText>
+          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setShowAddSheet(true)}>
+            Add entry
+          </Button>
         </View>
 
         {isLoading && (
@@ -111,79 +106,43 @@ export default function CashbookScreen() {
           </View>
         )}
 
-        {/* Net Position Hero Card */}
-        <Card variant="elevated" className="gap-3">
-          <AppText className="text-xs font-semibold text-muted-foreground">
-            Net debt position
-          </AppText>
-
-          <View className="flex-row items-center gap-2">
+        <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
+          <View className="gap-1">
+            <AppText className="text-sm text-muted-foreground">Net position</AppText>
             <AppText
-              className="text-3xl font-bold tracking-tight text-foreground"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {formatINR(Math.abs(netPosition))}
-            </AppText>
-            <View
-              className="rounded-full px-2.5 py-0.5"
               style={{
-                backgroundColor: isNetPositive
-                  ? theme.successSubtle || "#dcfce7"
-                  : theme.destructiveSubtle || "#fee2e2",
+                fontSize: 26,
+                lineHeight: 32,
+                fontWeight: "600",
+                color: isNetPositive ? netPositionColor : theme.destructive,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              <AppText
-                className="text-xs font-bold"
-                style={{ color: isNetPositive ? theme.success : theme.destructive }}
-              >
-                {isNetPositive ? "You Will Receive" : "You Owe"}
+              {formatINR(Math.abs(netPosition))}
+              {netPosition === 0 ? "" : isNetPositive ? " owed to you" : " you owe"}
+            </AppText>
+          </View>
+          <View className="flex-row border-t pt-3" style={{ borderTopColor: theme.border }}>
+            <View className="flex-1 gap-0.5">
+              <AppText className="text-xs text-muted-foreground">Receivable</AppText>
+              <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.success, fontVariant: ["tabular-nums"] }}>
+                {formatINR(totalGiven)}
+              </AppText>
+            </View>
+            <View className="flex-1 gap-0.5 pl-3" style={{ borderLeftWidth: 1, borderLeftColor: theme.border }}>
+              <AppText className="text-xs text-muted-foreground">Payable</AppText>
+              <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.destructive, fontVariant: ["tabular-nums"] }}>
+                {formatINR(totalReceived)}
               </AppText>
             </View>
           </View>
-
-          <View
-            className="flex-row items-center justify-between border-t pt-3"
-            style={{
-              borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-            }}
-          >
-            <View className="flex-row items-center gap-2">
-              <View className="size-8 items-center justify-center rounded-full bg-success/15">
-                <ArrowUpRight size={16} color={theme.success} />
-              </View>
-              <View>
-                <AppText className="text-xs text-muted-foreground">Total Given</AppText>
-                <AppText
-                  className="text-sm font-semibold text-success mt-0.5"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {formatINR(totalGiven)}
-                </AppText>
-              </View>
-            </View>
-
-            <View className="flex-row items-center gap-2">
-              <View className="size-8 items-center justify-center rounded-full bg-destructive/15">
-                <ArrowDownRight size={16} color={theme.destructive} />
-              </View>
-              <View className="items-end">
-                <AppText className="text-xs text-muted-foreground">Total Received</AppText>
-                <AppText
-                  className="text-sm font-semibold text-destructive mt-0.5"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {formatINR(totalReceived)}
-                </AppText>
-              </View>
-            </View>
-          </View>
-        </Card>
+        </View>
 
         {/* Tab Toggle: By Person vs All Entries */}
         <SegmentedControl
           options={[
-            { label: "By Person", value: "people" },
-            { label: `All Entries (${totalEntriesCount})`, value: "all" },
+            { label: "People", value: "people" },
+            { label: `All entries (${totalEntriesCount})`, value: "all" },
           ]}
           value={activeTab}
           onChange={(val: string) => {
@@ -202,29 +161,35 @@ export default function CashbookScreen() {
           />
         )}
 
-        {/* People Summary Cards */}
         {activeTab === "people" && (
-          <View className="gap-2.5">
+          <View className="gap-2">
             {!summary || Object.keys(summary).length === 0 ? (
-              <View className="items-center justify-center p-8 gap-2">
-                <AppText className="text-sm font-medium text-muted-foreground">
-                  No counterparties logged
-                </AppText>
-                <AppText className="text-xs text-muted-foreground">
-                  Tap '+' below to add an entry.
+              <View className="items-center justify-center gap-2 p-8">
+                <AppText className="text-base font-semibold text-foreground">No people yet</AppText>
+                <AppText className="text-center text-sm text-muted-foreground">
+                  Log money you gave or received to see who owes whom.
                 </AppText>
               </View>
             ) : (
-              Object.entries(summary).map(([name, data]) => (
-                <CounterpartySummaryCard
-                  key={name}
-                  counterparty={name}
-                  totalGiven={data.totalGiven}
-                  totalReceived={data.totalReceived}
-                  netBalance={data.netBalance}
-                  hasOverdue={data.hasOverdue}
-                />
-              ))
+              <>
+                <View className="flex-row items-center justify-between px-1">
+                  <AppText className="text-lg font-semibold text-foreground">People</AppText>
+                  <AppText className="text-sm text-muted-foreground">{Object.keys(summary).length} contacts</AppText>
+                </View>
+                <View className="overflow-hidden rounded-2xl border bg-card" style={{ borderColor: theme.border }}>
+                  {Object.entries(summary).map(([name, data], index) => (
+                    <CounterpartySummaryCard
+                      key={name}
+                      showDivider={index > 0}
+                      counterparty={name}
+                      totalGiven={data.totalGiven}
+                      totalReceived={data.totalReceived}
+                      netBalance={data.netBalance}
+                      hasOverdue={data.hasOverdue}
+                    />
+                  ))}
+                </View>
+              </>
             )}
           </View>
         )}
@@ -295,19 +260,6 @@ export default function CashbookScreen() {
         </View>
       )}
 
-      {/* Floating Add Cashbook FAB */}
-      <View
-        className="absolute right-5"
-        style={{
-          bottom: isDockVisible ? 76 : 24,
-        }}
-      >
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => setShowAddSheet(true)}
-        />
-      </View>
-
       {/* Add Cashbook Sheet */}
       <AddCashbookSheet
         visible={showAddSheet}
@@ -319,10 +271,10 @@ export default function CashbookScreen() {
       {/* React Native Delete Cashbook Confirmation Dialog */}
       <Dialog
         visible={!!deleteTargetId}
-        title="Delete Cashbook Entry"
-        description="Are you sure you want to delete this cashbook record? This action cannot be undone."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title="Delete this entry?"
+        description="The entry is removed and balances are recalculated. You cannot undo this."
+        confirmLabel="Delete entry"
+        cancelLabel="Keep it"
         destructive
         onConfirm={() => {
           if (deleteTargetId) {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, ScrollView, Alert, ActivityIndicator } from "react-native";
+import { View, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Plus, Target } from "lucide-react-native";
 import { useGoals } from "@/hooks/useGoals";
@@ -8,7 +8,8 @@ import type { GoalInput } from "@repo/shared/schemas";
 
 import { AppText } from "@/components/common/AppText";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Fab } from "@/components/common/Fab";
+import { Button } from "@/components/common/Button";
+import { Dialog } from "@/components/common/Dialog";
 import { GoalCard } from "@/components/goals/GoalCard";
 import { AddGoalSheet } from "@/components/goals/AddGoalSheet";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -34,100 +35,92 @@ export default function GoalsScreen() {
     setShowAdd(true);
   };
 
-  const handleDelete = (id: string) => {
-    Alert.alert("Delete Goal", "Are you sure you want to delete this goal?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => deleteGoal(id),
-      },
-    ]);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+
+  const featured = goalList[0];
+  const others = goalList.slice(1);
+  const rows: Goal[][] = [];
+  for (let i = 0; i < others.length; i += 2) rows.push(others.slice(i, i + 2));
+
+  const openNewGoal = () => {
+    setEditingGoal(undefined);
+    setShowAdd(true);
   };
 
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack />
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 96,
-          gap: 16,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 20 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View className="gap-1">
-          <AppText className="text-2xl font-bold tracking-tight text-foreground">
-            Financial Goals
-          </AppText>
-          <AppText className="text-xs text-muted-foreground">
-            {goalList.length} active savings targets & milestones
-          </AppText>
+        <View className="flex-row items-center justify-between">
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Goals</AppText>
+          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={openNewGoal}>
+            New goal
+          </Button>
         </View>
 
         {isLoading && (
-          <View className="py-4 items-center">
+          <View className="items-center py-4">
             <ActivityIndicator size="small" color={theme.primary} />
           </View>
         )}
 
         {error && (
-          <View
-            className="rounded-2xl border p-4"
-            style={{
-              backgroundColor: theme.destructiveSubtle || "#fee2e2",
-              borderColor: theme.destructive,
-            }}
-          >
+          <View className="rounded-2xl border p-4" style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}>
             <AppText className="text-xs text-destructive">{error.message}</AppText>
           </View>
         )}
 
         {goalList.length === 0 && !isLoading ? (
-          <View className="items-center justify-center p-8 gap-3">
-            <View
-              className="size-16 items-center justify-center rounded-full"
-              style={{ backgroundColor: theme.surfaceContainerHighest }}
-            >
-              <Target size={28} color={theme.mutedForeground} />
+          <View className="items-center justify-center gap-3 p-8">
+            <View className="size-12 items-center justify-center rounded-xl" style={{ backgroundColor: theme.primaryContainer }}>
+              <Target size={22} color={theme.primary} />
             </View>
-            <AppText className="text-base font-semibold text-foreground">
-              No financial goals yet
+            <AppText className="text-base font-semibold text-foreground">No goals yet</AppText>
+            <AppText className="text-center text-sm text-muted-foreground">
+              Set a target for an emergency fund, a trip, or a big purchase.
             </AppText>
-            <AppText className="text-center text-xs text-muted-foreground">
-              Tap '+' below to set up an emergency fund, travel or wealth goal.
-            </AppText>
+            <Button variant="primary" className="rounded-full" onPress={openNewGoal}>
+              Create goal
+            </Button>
           </View>
         ) : (
-          <View className="gap-3">
-            {goalList.map((g) => (
-              <GoalCard
-                key={g.id}
-                goal={g}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            ))}
-          </View>
+          <>
+            {featured && (
+              <GoalCard goal={featured} variant="featured" onEdit={handleEdit} onDelete={setDeleteTargetId} />
+            )}
+            {rows.length > 0 && (
+              <View className="gap-3">
+                <AppText className="px-1 text-lg font-semibold text-foreground">Other goals</AppText>
+                {rows.map((row) => (
+                  <View key={row[0].id} className="flex-row gap-3">
+                    {row.map((g) => (
+                      <GoalCard key={g.id} goal={g} variant="tile" onEdit={handleEdit} onDelete={setDeleteTargetId} />
+                    ))}
+                    {row.length === 1 && <View className="flex-1" />}
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
 
-      {/* Floating Add Goal FAB */}
-      <View className="absolute bottom-6 right-5">
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => {
-            setEditingGoal(undefined);
-            setShowAdd(true);
-          }}
-        />
-      </View>
+      <Dialog
+        visible={!!deleteTargetId}
+        title="Delete this goal?"
+        description="The goal and its saved progress are removed. You cannot undo this."
+        confirmLabel="Delete goal"
+        cancelLabel="Keep it"
+        destructive
+        onConfirm={() => {
+          if (deleteTargetId) deleteGoal(deleteTargetId);
+          setDeleteTargetId(null);
+        }}
+        onCancel={() => setDeleteTargetId(null)}
+      />
 
       {/* Add / Edit Goal Bottom Sheet */}
       <AddGoalSheet

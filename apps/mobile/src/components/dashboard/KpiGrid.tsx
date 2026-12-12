@@ -1,10 +1,8 @@
 import { Pressable, View } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { cn } from "@/lib/cn";
-import { useThemeColor } from "@/lib/colors";
-import { useTheme } from "@/theme/ThemeProvider";
+import { formatSmartINR } from "@/components/common/AmountText";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 import type { BadgeTone } from "@/lib/badgeTones";
 
 export interface KpiStatItem {
@@ -15,85 +13,77 @@ export interface KpiStatItem {
   onPress?: () => void;
 }
 
-const TEXT_TONE: Record<BadgeTone, string> = {
-  success: "text-success",
-  destructive: "text-destructive",
-  warning: "text-warning-foreground",
-  info: "text-info",
-  neutral: "text-foreground",
-};
+interface ToneColors {
+  text: string;
+  chipBackground: string;
+}
 
-/**
- * Mobile Awwwards-Craft KPI Grid.
- * Tactile micro-cards in a 2x2 grid with hairline slate borders,
- * icon container accents, and strict tabular numbers.
- */
+function toneColors(tone: BadgeTone, theme: ResolvedTheme): ToneColors {
+  switch (tone) {
+    case "success":
+      return { text: theme.success, chipBackground: theme.successSubtle };
+    case "destructive":
+      return { text: theme.destructive, chipBackground: theme.destructiveSubtle };
+    case "warning":
+      return { text: theme.warning, chipBackground: theme.warningSubtle };
+    case "info":
+      return { text: theme.info, chipBackground: theme.infoSubtle };
+    default:
+      return { text: theme.foreground, chipBackground: theme.surfaceContainer };
+  }
+}
+
+/** One bordered card holding a 2x2 grid, separated by hairline dividers. */
 export function KpiGrid({ items }: { items: KpiStatItem[] }) {
   const { theme } = useTheme();
-  const mutedForeground = useThemeColor("mutedForeground");
+  const rows = [items.slice(0, 2), items.slice(2, 4)];
 
   return (
-    <View className="flex-row flex-wrap justify-between gap-y-3">
-      {items.map(({ label, icon: Icon, tone = "neutral", value, onPress }) => {
-        const isSuccess = tone === "success";
-        const isDestructive = tone === "destructive";
-        const isWarning = tone === "warning";
-
-        const iconColor = isSuccess
-          ? theme.success
-          : isDestructive
-            ? theme.destructive
-            : isWarning
-              ? theme.warning
-              : theme.primary;
-
-        const iconBg = isSuccess
-          ? `${theme.success}15`
-          : isDestructive
-            ? `${theme.destructive}15`
-            : isWarning
-              ? `${theme.warning}15`
-              : `${theme.primary}15`;
-
-        return (
-          <Pressable
-            key={label}
-            onPress={onPress}
-            disabled={!onPress}
-            className="w-[48.5%] gap-2 rounded-2xl border border-border/70 bg-card p-3.5 active:scale-[0.98] active:bg-accent/40"
-          >
-            {/* Header: Icon Container + Micro Label */}
-            <View className="flex-row items-center gap-2">
-              <View
-                className="size-7 items-center justify-center rounded-xl"
-                style={{ backgroundColor: iconBg }}
+    <View
+      className="overflow-hidden rounded-2xl border bg-card"
+      style={{ borderColor: theme.border }}
+    >
+      {rows.map((row, rowIndex) => (
+        <View
+          key={rowIndex}
+          className="flex-row"
+          style={{ borderTopWidth: rowIndex === 0 ? 0 : 1, borderTopColor: theme.border }}
+        >
+          {row.map(({ label, icon: Icon, tone = "neutral", value, onPress }, colIndex) => {
+            const colors = toneColors(tone, theme);
+            const text = typeof value === "number" ? formatSmartINR(value) : value;
+            return (
+              <Pressable
+                key={label}
+                onPress={onPress}
+                disabled={!onPress}
+                accessibilityRole={onPress ? "button" : undefined}
+                accessibilityLabel={`${label} ${text}`}
+                className="flex-1 gap-2 p-4 active:bg-surface-container-low"
+                style={{ borderLeftWidth: colIndex === 0 ? 0 : 1, borderLeftColor: theme.border }}
               >
-                <Icon size={14} color={iconColor} />
-              </View>
-              <AppText className="flex-1 text-xs font-medium text-muted-foreground" numberOfLines={1}>
-                {label}
-              </AppText>
-            </View>
-
-            {/* Value with tabular numerals */}
-            {typeof value === "number" ? (
-              <AmountText
-                value={value}
-                colorBySign={false}
-                sign="neutral"
-                className={cn("text-lg font-bold tracking-tight", TEXT_TONE[tone])}
-              />
-            ) : (
-              <AppText
-                className={cn("text-lg font-bold tracking-tight", TEXT_TONE[tone])}
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {value}
-              </AppText>
-            )}
-          </Pressable>
-        );
-      })}
+                <View className="flex-row items-center justify-between">
+                  <AppText className="text-sm text-muted-foreground" numberOfLines={1}>
+                    {label}
+                  </AppText>
+                  <View
+                    className="size-8 items-center justify-center rounded-full"
+                    style={{ backgroundColor: colors.chipBackground }}
+                  >
+                    <Icon size={15} color={colors.text} />
+                  </View>
+                </View>
+                <AppText
+                  style={{ fontSize: 18, fontWeight: "600", color: colors.text, fontVariant: ["tabular-nums"] }}
+                  numberOfLines={1}
+                >
+                  {text}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }

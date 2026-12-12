@@ -11,7 +11,7 @@ import {
   PaginationHeader,
 } from "@/components/common/PaginationControl";
 import { EmptyTableRows } from "@/components/common/EmptyTableRows";
-import { Fab } from "@/components/common/Fab";
+import { Button } from "@/components/common/Button";
 import {
   InvestmentLogListItem,
   type InvestmentLogListItemData,
@@ -64,17 +64,15 @@ export default function InvestmentsScreen() {
     >
       <AppHeader showBack={true} />
 
-      {/* Header Info */}
-      <View className="px-4 pt-2 pb-2 gap-1 border-b border-outline-variant/20">
+      <View className="gap-1 px-4 pb-2 pt-4">
         <View className="flex-row items-center justify-between">
           <View>
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Investment Log
-            </AppText>
-            <AppText className="text-xs text-muted-foreground">
-              {totalCount} trade transactions recorded
-            </AppText>
+            <AppText className="text-2xl font-semibold tracking-tight text-foreground">Investment log</AppText>
+            <AppText className="text-xs text-muted-foreground">{totalCount} trades recorded</AppText>
           </View>
+          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setShowAdd(true)}>
+            Add trade
+          </Button>
         </View>
 
         {/* Telemetry Header Row (Showing X–Y of Z and N / page [tune]) */}
@@ -92,16 +90,16 @@ export default function InvestmentsScreen() {
       {rawLogs.length === 0 && !isLoading ? (
         <View className="flex-1 items-center justify-center p-8 gap-3">
           <View
-            className="size-16 items-center justify-center rounded-full"
-            style={{ backgroundColor: theme.surfaceContainerHighest }}
+            className="size-12 items-center justify-center rounded-xl"
+            style={{ backgroundColor: theme.primaryContainer }}
           >
-            <TrendingUp size={28} color={theme.mutedForeground} />
+            <TrendingUp size={22} color={theme.primary} />
           </View>
           <AppText className="text-base font-semibold text-foreground">
-            No investment trades recorded
+            No trades yet
           </AppText>
           <AppText className="text-center text-xs text-muted-foreground">
-            Tap '+' below to log stock buys, sells, or SIPs.
+            Log a buy, sell, or SIP to start your history.
           </AppText>
         </View>
       ) : (
@@ -149,10 +147,8 @@ export default function InvestmentsScreen() {
         <View
           className="px-4 py-2 border-t"
           style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderColor: theme.outlineVariant
-              ? `${theme.outlineVariant}33`
-              : theme.border,
+            backgroundColor: theme.card,
+            borderColor: theme.border,
           }}
         >
           <PaginationControl
@@ -169,19 +165,6 @@ export default function InvestmentsScreen() {
         </View>
       )}
 
-      {/* Floating Add Trade FAB (positioned above fixed dock) */}
-      <View
-        className="absolute right-5"
-        style={{
-          bottom: totalCount > 0 ? 76 : 24,
-        }}
-      >
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => setShowAdd(true)}
-        />
-      </View>
-
       {/* Add Investment Sheet */}
       <AddInvestmentSheet
         visible={showAdd}
@@ -196,10 +179,10 @@ export default function InvestmentsScreen() {
       {/* React Native Delete Trade Confirmation Dialog */}
       <Dialog
         visible={!!deleteTargetId}
-        title="Delete Trade"
-        description="Are you sure you want to remove this trade log? This action cannot be undone."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title="Delete this trade?"
+        description="The trade is removed from your holdings and tax reports. You cannot undo this."
+        confirmLabel="Delete trade"
+        cancelLabel="Keep it"
         destructive
         onConfirm={() => {
           if (deleteTargetId) {

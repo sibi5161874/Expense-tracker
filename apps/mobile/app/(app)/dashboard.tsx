@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ScrollView, View, ActivityIndicator, Pressable, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -12,7 +12,7 @@ import {
   ChevronRight,
   ReceiptText,
 } from "lucide-react-native";
-import { useMonthlyOverview } from "@/hooks/useTransactions";
+import { useMonthlyOverview, useTransactions } from "@/hooks/useTransactions";
 import { useMonthlyTrend } from "@/hooks/useMonthlyTrend";
 import { useNetWorth } from "@/hooks/useNetWorth";
 import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
@@ -27,6 +27,9 @@ import { Card } from "@/components/common/Card";
 import { NetWorthHero } from "@/components/dashboard/NetWorthHero";
 import { KpiGrid, type KpiStatItem } from "@/components/dashboard/KpiGrid";
 import { FinancialEssentialsCard } from "@/components/dashboard/FinancialEssentialsCard";
+import { GoalsProgressCard } from "@/components/dashboard/GoalsProgressCard";
+import { CashFlowBars } from "@/components/dashboard/CashFlowBars";
+import { RecentActivityList, type RecentActivityItem } from "@/components/dashboard/RecentActivityList";
 import { QuickAddInput } from "@/components/dashboard/QuickAddInput";
 import { AppHeader } from "@/components/common/AppHeader";
 import { HistoricalNetWorthChart } from "@/components/dashboard/HistoricalNetWorthChart";
@@ -61,6 +64,7 @@ export default function DashboardScreen() {
   } = useMonthlyOverview(currentMonth);
 
   const { data: trend } = useMonthlyTrend(6);
+  const { data: recentTransactions } = useTransactions({ page: 0 });
   const { data: netWorth, isLoading: netWorthLoading, error: netWorthError } = useNetWorth();
   const { data: allInvestments } = useAllInvestmentLog();
   const { data: holdingRows } = useHoldings();
@@ -88,13 +92,13 @@ export default function DashboardScreen() {
   const error = overviewError || netWorthError;
 
   const handleHeroItemPress = (key: string) => {
-    if (key === "cashAndBankTotal") {
-      router.push("/transactions");
-    } else if (key === "portfolioValue") {
-      router.push("/portfolio");
-    } else if (key === "liabilitiesTotal") {
-      router.push("/assets");
-    }
+    const routes: Record<string, "/assets" | "/portfolio"> = {
+      assets: "/assets",
+      portfolioValue: "/portfolio",
+      liabilitiesTotal: "/assets",
+    };
+    const route = routes[key];
+    if (route) router.push(route);
   };
 
   const kpiItems: KpiStatItem[] = [
@@ -106,77 +110,47 @@ export default function DashboardScreen() {
       onPress: () => router.push("/transactions"),
     },
     {
-      label: "Expenses",
+      label: "Expense",
       icon: ArrowDownRight,
       tone: "destructive",
       value: monthlyExpense,
       onPress: () => router.push("/transactions"),
     },
     {
-      label: "Net Savings",
+      label: "Net savings",
       icon: Wallet,
       tone: netSavings >= 0 ? "success" : "destructive",
       value: netSavings,
       onPress: () => router.push("/transactions"),
     },
     {
-      label: "Savings Rate",
+      label: "Savings rate",
       icon: TrendingUp,
       tone: getSavingsRateTone(savingsRate),
       value: `${savingsRate.toFixed(1)}%`,
     },
   ];
 
+  const recentActivity: RecentActivityItem[] = (recentTransactions ?? []).slice(0, 4).map((tx) => ({
+    id: tx.id,
+    date: tx.date,
+    type: tx.type,
+    amount: tx.amount,
+    title: tx.notes?.trim() || tx.category?.name || tx.type,
+    subtitle: [tx.category?.name, tx.from_account?.name].filter(Boolean).join(" · ") || tx.type,
+  }));
+
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack={false} />
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 96,
-          gap: 16,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Header with Greeting and AI Trigger */}
-        <View className="flex-row items-center justify-between">
-          <View className="gap-0.5">
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Dashboard
-            </AppText>
-            <AppText className="text-xs font-medium text-muted-foreground">
-              Period: {currentMonth}
-            </AppText>
-          </View>
-
-          {/* AI Assistant — Pro feature, runs on web only */}
-          <Pressable
-            onPress={() => Linking.openURL(WEB_APP_URL)}
-            className="flex-row items-center gap-2 rounded-full border border-border/70 px-4 py-2 active:scale-95 active:opacity-90"
-            style={{
-              backgroundColor: theme.primaryContainer || theme.card,
-            }}
-          >
-            <Sparkles size={15} color={theme.onPrimaryContainer || theme.primary} />
-            <AppText
-              className="text-xs font-bold"
-              style={{ color: theme.onPrimaryContainer || theme.primary }}
-            >
-              Ask AI on web
-            </AppText>
-          </Pressable>
-        </View>
-
-        {/* Quick Add NLP Input */}
         <QuickAddInput />
 
         {isLoading && (
-          <View className="py-2 items-center">
+          <View className="items-center py-2">
             <ActivityIndicator size="small" color={theme.primary} />
           </View>
         )}
@@ -184,98 +158,110 @@ export default function DashboardScreen() {
         {error && (
           <View
             className="rounded-2xl border p-4"
-            style={{
-              backgroundColor: theme.destructiveSubtle || "#fee2e2",
-              borderColor: theme.destructive,
-            }}
+            style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}
           >
             <AppText className="text-xs text-destructive">
-              {error.message || "Failed to load dashboard data"}
+              {error.message || "Could not load dashboard data. Pull down to retry."}
             </AppText>
           </View>
         )}
 
-        {/* Net Worth Hero Card */}
-        {netWorth && (
-          <Card variant="elevated" className="gap-3">
-            <NetWorthHero
-              breakdown={netWorth}
-              onPressItem={handleHeroItemPress}
-            />
-          </Card>
-        )}
+        {netWorth && <NetWorthHero breakdown={netWorth} onPressItem={handleHeroItemPress} />}
 
-        {/* Historical Net Worth Chart */}
-        <HistoricalNetWorthChart />
+        <KpiGrid items={kpiItems} />
 
-        {/* Monthly Cash Flow KPIs */}
-        <View className="gap-2.5">
-          <View className="flex-row items-center justify-between px-1">
-            <AppText className="text-xs font-bold text-muted-foreground">
-              Monthly cash flow
-            </AppText>
-            <Pressable
-              onPress={() => router.push("/transactions")}
-              className="flex-row items-center gap-0.5 active:opacity-75"
-            >
-              <AppText className="text-xs font-semibold text-primary">
-                View all
-              </AppText>
-              <ChevronRight size={13} color={theme.primary} />
-            </Pressable>
-          </View>
-          <KpiGrid items={kpiItems} />
-          <BudgetHealthCard />
+        <SectionCard title="Monthly cashflow" subtitle={`Last 6 months to ${currentMonth}`}>
+          <CashFlowBars data={trend} />
+        </SectionCard>
 
-          {feesThisFY > 0 && (
-            <Pressable
-              onPress={() => router.push("/charges-and-fees-report")}
-              className="flex-row items-center justify-between rounded-2xl border border-border/70 bg-card p-4 active:opacity-80"
-            >
-              <View className="flex-row items-center gap-2.5">
-                <View className="rounded-xl bg-primary/10 p-2">
-                  <ReceiptText size={16} color={theme.primary} />
-                </View>
-                <View>
-                  <AppText className="text-xs font-semibold text-foreground">Brokerage & Charges (FY)</AppText>
-                  <AppText className="text-[11px] text-muted-foreground">Tap to view charges & tax breakdown</AppText>
-                </View>
-              </View>
-              <AppText className="text-sm font-bold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(feesThisFY)}
-              </AppText>
-            </Pressable>
-          )}
+        <BudgetHealthCard />
+
+        <View className="gap-3">
+          <SectionHeader title="Goals" actionLabel="Manage" onPressAction={() => router.push("/goals")} />
+          <GoalsProgressCard goals={goals ?? []} onPressGoal={() => router.push("/goals")} />
         </View>
 
-        {/* Financial Essentials (Emergency fund, score) */}
-        <FinancialEssentialsCard />
+        <View className="gap-3">
+          <SectionHeader title="Recent activity" actionLabel="View all" onPressAction={() => router.push("/transactions")} />
+          <RecentActivityList items={recentActivity} onPressItem={() => router.push("/transactions")} />
+        </View>
 
-        {/* Category Breakdown Card */}
         {categoryBreakdown && categoryBreakdown.length > 0 && (
-          <Card variant="outlined" className="gap-4">
-            <View className="flex-row items-center justify-between">
-              <AppText className="text-xs font-bold text-muted-foreground">
-                Expense distribution
-              </AppText>
-              <Pressable
-                onPress={() => router.push("/reports")}
-                className="flex-row items-center gap-0.5 active:opacity-75"
-              >
-                <AppText className="text-xs font-semibold text-primary">
-                  Breakdown
-                </AppText>
-                <ChevronRight size={13} color={theme.primary} />
-              </Pressable>
-            </View>
+          <SectionCard title="Expense by category" subtitle="This month">
             <DonutChart
               data={categoryBreakdown.map((cat) => ({ name: cat.name, value: cat.value }))}
               size={180}
-              centerSubtitle="Monthly Spend"
+              centerSubtitle="Monthly spend"
             />
-          </Card>
+          </SectionCard>
         )}
+
+        <FinancialEssentialsCard />
+        <HistoricalNetWorthChart />
+
+        {feesThisFY > 0 && (
+          <Pressable
+            onPress={() => router.push("/charges-and-fees-report")}
+            accessibilityRole="button"
+            className="flex-row items-center justify-between rounded-2xl border bg-card p-4 active:opacity-80"
+            style={{ borderColor: theme.border }}
+          >
+            <View className="flex-row items-center gap-3">
+              <View className="size-9 items-center justify-center rounded-xl" style={{ backgroundColor: theme.primaryContainer }}>
+                <ReceiptText size={16} color={theme.primary} />
+              </View>
+              <View>
+                <AppText className="text-sm font-semibold text-foreground">Brokerage and charges this FY</AppText>
+                <AppText className="text-xs text-muted-foreground">View the charges and tax breakdown</AppText>
+              </View>
+            </View>
+            <AppText className="text-sm font-semibold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
+              {formatINR(feesThisFY)}
+            </AppText>
+          </Pressable>
+        )}
+
+        <Pressable
+          onPress={() => Linking.openURL(WEB_APP_URL)}
+          accessibilityRole="link"
+          className="flex-row items-center justify-center gap-2 py-2 active:opacity-70"
+        >
+          <Sparkles size={15} color={theme.primary} />
+          <AppText className="text-sm font-medium text-primary">Ask the AI assistant on web</AppText>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function SectionHeader({
+  title,
+  actionLabel,
+  onPressAction,
+}: {
+  title: string;
+  actionLabel: string;
+  onPressAction: () => void;
+}) {
+  return (
+    <View className="flex-row items-center justify-between px-1">
+      <AppText className="text-lg font-semibold text-foreground">{title}</AppText>
+      <Pressable onPress={onPressAction} accessibilityRole="button" hitSlop={8} className="active:opacity-70">
+        <AppText className="text-sm font-medium text-primary">{actionLabel}</AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  const { theme } = useTheme();
+  return (
+    <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
+      <View className="gap-0.5">
+        <AppText className="text-lg font-semibold text-foreground">{title}</AppText>
+        {subtitle ? <AppText className="text-xs text-muted-foreground">{subtitle}</AppText> : null}
+      </View>
+      {children}
+    </View>
   );
 }

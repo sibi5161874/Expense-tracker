@@ -1,12 +1,8 @@
-import { Animated, Pressable, View } from "react-native";
-import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Trash2 } from "lucide-react-native";
+import { Pressable, View } from "react-native";
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Trash2 } from "lucide-react-native";
+import { formatINR } from "@repo/shared/utils";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { StatusBadge } from "@/components/common/Badge";
-import { useThemeColor } from "@/lib/colors";
-import { transactionTypeTone } from "@/lib/badgeTones";
-import { useStaggeredEntrance } from "@/theme/useStaggeredEntrance";
-import { cn } from "@/lib/cn";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 export interface TransactionListItemData {
   id: string;
@@ -22,79 +18,96 @@ interface TransactionListItemProps {
   transaction: TransactionListItemData;
   onPress: (id: string) => void;
   onDelete: (id: string) => void;
-  index?: number;
+  showDivider?: boolean;
 }
 
-const TYPE_ICONS = {
-  Expense: { icon: ArrowDownRight, color: "#ef4444", bg: "bg-destructive/15" },
-  Income: { icon: ArrowUpRight, color: "#22c55e", bg: "bg-success/15" },
-  Transfer: { icon: ArrowLeftRight, color: "#3b82f6", bg: "bg-primary/15" },
+interface TypeStyle {
+  icon: typeof ArrowUpRight;
+  tint: (theme: ResolvedTheme) => string;
+  tile: (theme: ResolvedTheme) => string;
+  sign: string;
+}
+
+const TYPE_STYLES: Record<TransactionListItemData["type"], TypeStyle> = {
+  Expense: {
+    icon: ArrowUpRight,
+    tint: (theme) => theme.destructive,
+    tile: (theme) => theme.destructiveSubtle,
+    sign: "-",
+  },
+  Income: {
+    icon: ArrowDownLeft,
+    tint: (theme) => theme.success,
+    tile: (theme) => theme.successSubtle,
+    sign: "+",
+  },
+  Transfer: {
+    icon: ArrowLeftRight,
+    tint: (theme) => theme.primary,
+    tile: (theme) => theme.primaryContainer,
+    sign: "",
+  },
 };
 
-function getTransactionSign(type: TransactionListItemData["type"]): "positive" | "negative" | "neutral" {
-  if (type === "Income") return "positive";
-  if (type === "Expense") return "negative";
-  return "neutral";
+function buildTitle(transaction: TransactionListItemData): string {
+  const category =
+    transaction.categoryName ?? (transaction.type === "Transfer" ? "Transfer" : "Uncategorized");
+  const note = transaction.notes?.trim();
+  return note ? `${category} · ${note}` : category;
 }
 
-export function TransactionListItem({ transaction, onPress, onDelete, index = 0 }: TransactionListItemProps) {
-  const mutedForeground = useThemeColor("mutedForeground");
-  const sign = getTransactionSign(transaction.type);
-  const entrance = useStaggeredEntrance(index);
-  const typeConfig = TYPE_ICONS[transaction.type] ?? TYPE_ICONS.Expense;
-  const Icon = typeConfig.icon;
+/** One row inside a day group card; the group owns the border and radius. */
+export function TransactionListItem({
+  transaction,
+  onPress,
+  onDelete,
+  showDivider = false,
+}: TransactionListItemProps) {
+  const { theme } = useTheme();
+  const style = TYPE_STYLES[transaction.type] ?? TYPE_STYLES.Expense;
+  const Icon = style.icon;
 
   return (
-    <Animated.View style={entrance} className="px-4">
-      <Pressable
-        onPress={() => onPress(transaction.id)}
-        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 active:bg-accent/40 active:scale-[0.99] transition-colors duration-150 ease-out"
+    <Pressable
+      onPress={() => onPress(transaction.id)}
+      accessibilityRole="button"
+      className="min-h-[68px] flex-row items-center gap-3 pl-4 pr-1 active:bg-surface-container-low"
+      style={{ borderTopWidth: showDivider ? 1 : 0, borderTopColor: theme.border }}
+    >
+      <View
+        className="size-10 items-center justify-center rounded-xl"
+        style={{ backgroundColor: style.tile(theme) }}
       >
-        {/* Category / Type Icon Avatar */}
-        <View className={cn("size-10 items-center justify-center rounded-2xl", typeConfig.bg)}>
-          <Icon size={20} color={typeConfig.color} />
-        </View>
+        <Icon size={18} color={style.tint(theme)} />
+      </View>
 
-        {/* Transaction Details */}
-        <View className="flex-1 gap-1">
-          <AppText className="text-sm font-semibold text-foreground" numberOfLines={1}>
-            {transaction.categoryName ?? (transaction.type === "Transfer" ? "Transfer" : "Uncategorized")}
+      <View className="flex-1 gap-0.5 py-3">
+        <AppText className="text-sm font-semibold text-foreground" numberOfLines={1}>
+          {buildTitle(transaction)}
+        </AppText>
+        {transaction.accountName ? (
+          <AppText className="text-xs text-muted-foreground" numberOfLines={1}>
+            {transaction.accountName}
           </AppText>
-          <View className="flex-row items-center gap-1.5">
-            <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-              {transaction.date}
-            </AppText>
-            {transaction.accountName && (
-              <>
-                <AppText className="text-xs text-muted-foreground/60">•</AppText>
-                <AppText className="text-xs text-muted-foreground" numberOfLines={1}>
-                  {transaction.accountName}
-                </AppText>
-              </>
-            )}
-          </View>
-        </View>
+        ) : null}
+      </View>
 
-        {/* Amount & Type Badge */}
-        <View className="items-end gap-1">
-          <AmountText value={transaction.amount} sign={sign} className="text-base font-bold" />
-          <StatusBadge tone={transactionTypeTone(transaction.type)} className="text-[10px] py-0 px-1.5">
-            {transaction.type}
-          </StatusBadge>
-        </View>
+      <AppText
+        style={{ fontSize: 14, fontWeight: "600", color: style.tint(theme), fontVariant: ["tabular-nums"] }}
+      >
+        {style.sign}
+        {formatINR(transaction.amount)}
+      </AppText>
 
-        {/* Delete Action Button */}
-        <Pressable
-          hitSlop={12}
-          onPress={() => onDelete(transaction.id)}
-          className="ml-1 rounded-full p-2 active:bg-destructive/15"
-          accessibilityRole="button"
-          accessibilityLabel="Delete transaction"
-        >
-          <Trash2 size={16} color={mutedForeground} />
-        </Pressable>
+      <Pressable
+        hitSlop={4}
+        onPress={() => onDelete(transaction.id)}
+        accessibilityRole="button"
+        accessibilityLabel="Delete transaction"
+        className="size-11 items-center justify-center rounded-full active:bg-destructive/15"
+      >
+        <Trash2 size={16} color={theme.mutedForeground} />
       </Pressable>
-    </Animated.View>
+    </Pressable>
   );
 }
-

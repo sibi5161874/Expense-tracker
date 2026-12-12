@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { View, ScrollView, Image } from "react-native";
+import { View, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Mail, Lock, Sparkles, CheckCircle2, ArrowRight, WifiOff } from "lucide-react-native";
+import { Mail, Lock, CheckCircle2, WifiOff, IndianRupee } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { AppText } from "@/components/common/AppText";
 import { TextField } from "@/components/common/TextField";
 import { Button } from "@/components/common/Button";
-import { Card } from "@/components/common/Card";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export default function SignupScreen() {
@@ -75,8 +75,8 @@ export default function SignupScreen() {
           >
             <CheckCircle2 size={36} color={theme.success} />
           </View>
-          <AppText className="text-2xl font-bold text-foreground">
-            Check Your Email
+          <AppText className="text-2xl font-semibold text-foreground">
+            Check your email
           </AppText>
           <AppText className="text-sm text-center text-muted-foreground leading-5">
             A confirmation link was sent to {email}. Follow the instructions to activate your KashMap account.
@@ -86,7 +86,7 @@ export default function SignupScreen() {
             onPress={() => router.replace("/login")}
             className="mt-4"
           >
-            Back to Sign In
+            Back to sign in
           </Button>
         </View>
       </SafeAreaView>
@@ -109,29 +109,39 @@ export default function SignupScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="gap-6">
-          {/* Header */}
-          <View className="items-center gap-2">
-            <Image
-              source={require("../../assets/logo.webp")}
-              style={{ width: 56, height: 56, borderRadius: 28 }}
-              resizeMode="cover"
-            />
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Create KashMap Account
-            </AppText>
-            <AppText className="text-xs text-muted-foreground">
-              Track net worth, stocks, cash flow & debts
-            </AppText>
+          <View className="items-center gap-3">
+            <View className="size-12 items-center justify-center rounded-2xl" style={{ backgroundColor: theme.primary }}>
+              <IndianRupee size={24} color={theme.onPrimary} />
+            </View>
+            <View className="items-center gap-1.5">
+              <AppText className="text-center text-3xl font-semibold tracking-tight text-foreground">
+                Create your account
+              </AppText>
+              <AppText className="text-center text-base text-muted-foreground">
+                Track net worth, stocks, cash flow and debts in one place.
+              </AppText>
+            </View>
           </View>
 
+          <SegmentedControl
+            options={[
+              { label: "Sign in", value: "signin" },
+              { label: "Create account", value: "signup" },
+            ]}
+            value="signup"
+            onChange={(val: string) => {
+              if (val === "signin") router.replace("/login");
+            }}
+          />
+
           {/* Form Card */}
-          <Card variant="outlined" className="gap-4 p-5">
+          <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
             {!isOnline && (
               <View
                 className="flex-row items-center gap-2 rounded-xl border p-3"
                 style={{
-                  backgroundColor: theme.surfaceContainerHigh || theme.card,
-                  borderColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border,
+                  backgroundColor: theme.warningSubtle,
+                  borderColor: theme.border,
                 }}
               >
                 <WifiOff size={16} color={theme.warning || "#f59e0b"} />
@@ -154,7 +164,7 @@ export default function SignupScreen() {
             )}
 
             <TextField
-              label="Email Address"
+              label="Email address"
               placeholder="you@domain.com"
               value={email}
               onChangeText={setEmail}
@@ -173,7 +183,7 @@ export default function SignupScreen() {
             />
 
             <TextField
-              label="Confirm Password"
+              label="Confirm password"
               placeholder="••••••••"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
@@ -185,12 +195,11 @@ export default function SignupScreen() {
               variant="primary"
               onPress={handleSignup}
               loading={loading}
-              className="mt-2"
-              trailingIcon={<ArrowRight size={16} color={theme.onPrimary} />}
+              className="rounded-full"
             >
-              Create Account
+              Create account
             </Button>
-          </Card>
+          </View>
 
           {/* Sign In Redirect */}
           <View className="flex-row items-center justify-center gap-1.5">

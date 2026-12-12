@@ -3,10 +3,9 @@ import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Calculator, TrendingUp, PiggyBank, ArrowDownUp } from "lucide-react-native";
 import { calculateSipFutureValue, calculateLumpsumFutureValue, calculatePnL } from "@repo/shared/logic";
-import { PageHeader } from "@/components/common/PageHeader";
 import { AppHeader } from "@/components/common/AppHeader";
 import { Card } from "@/components/common/Card";
-import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { Chip } from "@/components/common/Chip";
 import { TextField } from "@/components/common/TextField";
 import { AppText } from "@/components/common/AppText";
 import { AmountText, formatSmartINR } from "@/components/common/AmountText";
@@ -77,17 +76,18 @@ export default function CalculatorsScreen() {
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
         showsVerticalScrollIndicator={false}
       >
-        <PageHeader
-          title="Calculators"
-          description="Financial planning mathematical models"
-        />
+        <AppText className="text-2xl font-semibold tracking-tight text-foreground">Calculators</AppText>
 
-        {/* Tab Selector */}
-        <SegmentedControl
-          options={CALC_OPTIONS}
-          value={activeTab}
-          onChange={(val) => setActiveTab(val as CalcType)}
-        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {CALC_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={activeTab === option.value}
+              onPress={() => setActiveTab(option.value as CalcType)}
+            />
+          ))}
+        </ScrollView>
 
         {/* SIP Calculator */}
         {activeTab === "sip" && (
@@ -123,18 +123,18 @@ export default function CalculatorsScreen() {
 
             <View className="rounded-2xl border border-outline-variant/40 bg-surface-container-highest/60 p-4 gap-2.5 mt-1">
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Invested Amount</AppText>
+                <AppText className="text-sm text-muted-foreground">Invested</AppText>
                 <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                   {formatSmartINR(Math.round(sipInvested))}
                 </AppText>
               </View>
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Est. Wealth Gain</AppText>
+                <AppText className="text-sm text-muted-foreground">Est. returns</AppText>
                 <AmountText value={Math.round(sipReturns)} sign="positive" className="text-sm font-semibold" />
               </View>
               <View className="pt-2 border-t border-border/60">
                 <View className="flex-row justify-between items-center flex-wrap gap-2">
-                  <AppText className="text-base font-bold text-foreground">Total Maturity Value</AppText>
+                  <AppText className="text-base font-semibold text-foreground">Total value</AppText>
                   <AppText className="text-lg font-bold text-success" style={{ fontVariant: ["tabular-nums"] }}>
                     {formatSmartINR(Math.round(sipFV))}
                   </AppText>
@@ -178,18 +178,18 @@ export default function CalculatorsScreen() {
 
             <View className="rounded-2xl border border-outline-variant/40 bg-surface-container-highest/60 p-4 gap-2.5 mt-1">
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Invested Amount</AppText>
+                <AppText className="text-sm text-muted-foreground">Invested</AppText>
                 <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                   {formatSmartINR(Math.round(lumpPrincipalVal))}
                 </AppText>
               </View>
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Est. Wealth Gain</AppText>
+                <AppText className="text-sm text-muted-foreground">Est. returns</AppText>
                 <AmountText value={Math.round(lumpReturns)} sign="positive" className="text-sm font-semibold" />
               </View>
               <View className="pt-2 border-t border-border/60">
                 <View className="flex-row justify-between items-center flex-wrap gap-2">
-                  <AppText className="text-base font-bold text-foreground">Total Maturity Value</AppText>
+                  <AppText className="text-base font-semibold text-foreground">Total value</AppText>
                   <AppText className="text-lg font-bold text-success" style={{ fontVariant: ["tabular-nums"] }}>
                     {formatSmartINR(Math.round(lumpFV))}
                   </AppText>
@@ -233,20 +233,20 @@ export default function CalculatorsScreen() {
 
             <View className="rounded-2xl border border-outline-variant/40 bg-surface-container-highest/60 p-4 gap-2.5 mt-1">
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Total Buy Value</AppText>
+                <AppText className="text-sm text-muted-foreground">Total buy value</AppText>
                 <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                   {formatSmartINR(totalBuy)}
                 </AppText>
               </View>
               <View className="flex-row justify-between items-center">
-                <AppText className="text-sm text-muted-foreground">Total Sell Value</AppText>
+                <AppText className="text-sm text-muted-foreground">Total sell value</AppText>
                 <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                   {formatSmartINR(totalSell)}
                 </AppText>
               </View>
               <View className="pt-2 border-t border-border/60">
                 <View className="flex-row justify-between items-center flex-wrap gap-2">
-                  <AppText className="text-base font-bold text-foreground">Net P&L</AppText>
+                  <AppText className="text-base font-semibold text-foreground">Net P&L</AppText>
                   <View className="flex-row items-center gap-1.5 flex-wrap">
                     <AmountText
                       value={pnlResult.totalPnl}

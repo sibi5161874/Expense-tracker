@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { View, FlatList, Pressable, TextInput, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Plus, Search, ArrowLeftRight } from "lucide-react-native";
+import { formatINR } from "@repo/shared/utils";
 import { useTransactions } from "@/hooks/useTransactions";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
@@ -11,12 +12,8 @@ import {
   PaginationControl,
   PaginationHeader,
 } from "@/components/common/PaginationControl";
-import { EmptyTableRows } from "@/components/common/EmptyTableRows";
-import { Fab } from "@/components/common/Fab";
-import {
-  TransactionListItem,
-  type TransactionListItemData,
-} from "@/components/transactions/TransactionListItem";
+import { Button } from "@/components/common/Button";
+import { TransactionListItem } from "@/components/transactions/TransactionListItem";
 import { TransactionListSkeleton } from "@/components/transactions/TransactionListSkeleton";
 import { TransactionsCalendarView } from "@/components/transactions/TransactionsCalendarView";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
@@ -85,34 +82,35 @@ export default function TransactionsScreen() {
     setDeleteTargetId(id);
   };
 
+  const summary = useMemo(() => {
+    const inflow = filteredTransactions.filter((tx) => tx.type === "Income").reduce((sum, tx) => sum + tx.amount, 0);
+    const outflow = filteredTransactions.filter((tx) => tx.type === "Expense").reduce((sum, tx) => sum + tx.amount, 0);
+    return { inflow, outflow, net: inflow - outflow };
+  }, [filteredTransactions]);
+
+  const dayGroups = useMemo(() => groupByDay(paginatedTransactions), [paginatedTransactions]);
+
+  const selectFilter = (type: FilterType) => {
+    setFilterType(type);
+    setViewMode("list");
+    setPage(0);
+  };
+
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack={false} />
 
-      {/* Top Header */}
-      <View className="px-4 pt-2 pb-2 gap-2.5">
+      <View className="gap-3 px-4 pb-2 pt-3">
         <View className="flex-row items-center justify-between">
-          <View>
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Transactions
-            </AppText>
-            <AppText className="text-xs text-muted-foreground">
-              {filteredTransactions.length} records found
-            </AppText>
-          </View>
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Transactions</AppText>
+          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setShowAddSheet(true)}>
+            Add
+          </Button>
         </View>
 
-        {/* Search Bar */}
         <View
-          className="h-11 flex-row items-center rounded-full border px-4"
-          style={{
-            backgroundColor: theme.card,
-            borderColor: theme.border,
-          }}
+          className="h-12 flex-row items-center rounded-full border px-4"
+          style={{ backgroundColor: theme.card, borderColor: theme.border }}
         >
           <Search size={16} color={theme.mutedForeground} />
           <TextInput
@@ -121,210 +119,142 @@ export default function TransactionsScreen() {
               setSearchQuery(text);
               setPage(0);
             }}
-            placeholder="Search notes, category, account..."
+            accessibilityLabel="Search transactions"
+            placeholder="Search merchant, note, or amount"
             placeholderTextColor={theme.mutedForeground}
             className="flex-1 px-3 text-sm text-foreground"
             style={{ paddingVertical: 0 }}
           />
         </View>
 
-        {/* Filter Chips & View Mode Toggle (matches transactions_mobile_pagination.html) */}
-        <View className="flex-row items-center justify-between gap-2">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-            className="flex-1"
-          >
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {FILTERS.map((type) => (
             <Chip
-              label="All"
-              selected={filterType === "All"}
-              onPress={() => {
-                setFilterType("All");
-                setPage(0);
-              }}
+              key={type}
+              label={type}
+              selected={viewMode === "list" && filterType === type}
+              onPress={() => selectFilter(type)}
               activeColor={theme.primary}
             />
-            <Chip
-              label="Expense"
-              selected={filterType === "Expense"}
-              onPress={() => {
-                setFilterType("Expense");
-                setPage(0);
-              }}
-              activeColor={theme.primary}
-            />
-            <Chip
-              label="Income"
-              selected={filterType === "Income"}
-              onPress={() => {
-                setFilterType("Income");
-                setPage(0);
-              }}
-              activeColor={theme.primary}
-            />
-            <Chip
-              label="Transfer"
-              selected={filterType === "Transfer"}
-              onPress={() => {
-                setFilterType("Transfer");
-                setPage(0);
-              }}
-              activeColor={theme.primary}
-            />
-          </ScrollView>
-
-          {/* List / Calendar View Toggle Segmented Pill */}
-          <View
-            className="flex-row items-center p-1 rounded-xl border"
-            style={{
-              backgroundColor: theme.surfaceContainerLow || theme.card,
-              borderColor: theme.outlineVariant
-                ? `${theme.outlineVariant}44`
-                : theme.border,
-            }}
-          >
-            <Pressable
-              onPress={() => setViewMode("list")}
-              accessibilityRole="button"
-              accessibilityLabel="Switch to list view"
-              className="px-2.5 py-1 rounded-lg"
-              style={{
-                backgroundColor:
-                  viewMode === "list"
-                    ? theme.secondaryContainer || theme.primary
-                    : "transparent",
-              }}
-            >
-              <AppText
-                className="text-xs font-semibold"
-                style={{
-                  color:
-                    viewMode === "list"
-                      ? theme.onSecondaryContainer || theme.onPrimary || "#ffffff"
-                      : theme.mutedForeground,
-                }}
-              >
-                List
-              </AppText>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setViewMode("calendar")}
-              accessibilityRole="button"
-              accessibilityLabel="Switch to calendar view"
-              className="px-2.5 py-1 rounded-lg"
-              style={{
-                backgroundColor:
-                  viewMode === "calendar"
-                    ? theme.secondaryContainer || theme.primary
-                    : "transparent",
-              }}
-            >
-              <AppText
-                className="text-xs font-semibold"
-                style={{
-                  color:
-                    viewMode === "calendar"
-                      ? theme.onSecondaryContainer || theme.onPrimary || "#ffffff"
-                      : theme.mutedForeground,
-                }}
-              >
-                Calendar
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Telemetry Header Row (Showing X–Y of Z and N / page [tune]) */}
-        {viewMode === "list" && totalCount > 0 && (
-          <PaginationHeader
-            page={page}
-            pageSize={pageSize}
-            totalCount={totalCount}
-            onOpenSheet={() => setSheetVisible(true)}
+          ))}
+          <Chip
+            label="Calendar"
+            selected={viewMode === "calendar"}
+            onPress={() => setViewMode(viewMode === "calendar" ? "list" : "calendar")}
+            activeColor={theme.primary}
           />
+        </ScrollView>
+
+        {viewMode === "list" && (
+          <View className="flex-row rounded-2xl border bg-card py-3" style={{ borderColor: theme.border }}>
+            {[
+              { label: "Inflow", value: `+${formatINR(summary.inflow)}`, color: theme.success },
+              { label: "Outflow", value: `-${formatINR(summary.outflow)}`, color: theme.destructive },
+              { label: "Net", value: `${summary.net >= 0 ? "+" : "-"}${formatINR(Math.abs(summary.net))}`, color: theme.foreground },
+            ].map((cell, index) => (
+              <View
+                key={cell.label}
+                className="flex-1 gap-0.5 px-3"
+                style={{ borderLeftWidth: index === 0 ? 0 : 1, borderLeftColor: theme.border }}
+              >
+                <AppText className="text-xs text-muted-foreground">{cell.label}</AppText>
+                <AppText
+                  style={{ fontSize: 13, fontWeight: "600", color: cell.color, fontVariant: ["tabular-nums"] }}
+                  numberOfLines={1}
+                >
+                  {cell.value}
+                </AppText>
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
-      {/* Main Content Area */}
       {viewMode === "calendar" ? (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96 }}
-        >
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96 }}>
           <TransactionsCalendarView />
         </ScrollView>
       ) : isLoading ? (
         <TransactionListSkeleton />
       ) : filteredTransactions.length === 0 ? (
-        <View className="flex-1 items-center justify-center p-8 gap-3">
+        <View className="flex-1 items-center justify-center gap-3 p-8">
           <View
-            className="size-16 items-center justify-center rounded-full"
-            style={{ backgroundColor: theme.surfaceContainerHighest }}
+            className="size-12 items-center justify-center rounded-xl"
+            style={{ backgroundColor: theme.primaryContainer }}
           >
-            <ArrowLeftRight size={28} color={theme.mutedForeground} />
+            <ArrowLeftRight size={22} color={theme.primary} />
           </View>
           <AppText className="text-base font-semibold text-foreground">
-            No transactions found
+            {searchQuery ? "No matching transactions" : "No transactions yet"}
           </AppText>
-          <AppText className="text-center text-xs text-muted-foreground">
-            {searchQuery
-              ? "Try a different search query"
-              : "Tap '+' to add your first transaction"}
+          <AppText className="text-center text-sm text-muted-foreground">
+            {searchQuery ? "Try a different merchant, note, or amount." : "Add your first transaction to see it here."}
           </AppText>
+          {!searchQuery && (
+            <Button variant="primary" className="rounded-full" onPress={() => setShowAddSheet(true)}>
+              Add transaction
+            </Button>
+          )}
         </View>
       ) : (
         <FlatList
-          data={paginatedTransactions}
-          keyExtractor={(item) => item.id}
+          data={dayGroups}
+          keyExtractor={(group) => group.date}
           onRefresh={refetch}
           refreshing={isRefetching}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 4,
-            paddingBottom: 80,
-          }}
-          renderItem={({ item, index }) => {
-            const txData: TransactionListItemData = {
-              id: item.id,
-              date: item.date,
-              type: item.type,
-              amount: item.amount,
-              categoryName: item.category?.name ?? null,
-              accountName: item.from_account?.name ?? null,
-              notes: item.notes ?? null,
-            };
-            return (
-              <TransactionListItem
-                transaction={txData}
-                onPress={() => {}}
-                onDelete={handleDelete}
-                index={index}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 16 }}
+          ListHeaderComponent={
+            totalCount > 0 ? (
+              <PaginationHeader
+                page={page}
+                pageSize={pageSize}
+                totalCount={totalCount}
+                onOpenSheet={() => setSheetVisible(true)}
               />
-            );
-          }}
-          ListFooterComponent={
-            <EmptyTableRows
-              currentCount={paginatedTransactions.length}
-              pageSize={pageSize}
-              rowHeight={72}
-            />
+            ) : null
           }
+          renderItem={({ item: group }) => (
+            <View className="gap-2">
+              <View className="flex-row items-center justify-between px-1">
+                <AppText className="text-sm font-medium text-muted-foreground">{formatDayLabel(group.date)}</AppText>
+                <AppText
+                  style={{
+                    fontSize: 13,
+                    fontWeight: "500",
+                    color: group.net < 0 ? theme.destructive : theme.success,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {group.net < 0 ? "-" : "+"}
+                  {formatINR(Math.abs(group.net))}
+                </AppText>
+              </View>
+              <View className="overflow-hidden rounded-2xl border bg-card" style={{ borderColor: theme.border }}>
+                {group.items.map((item, index) => (
+                  <TransactionListItem
+                    key={item.id}
+                    showDivider={index > 0}
+                    transaction={{
+                      id: item.id,
+                      date: item.date,
+                      type: item.type,
+                      amount: item.amount,
+                      categoryName: item.category?.name ?? null,
+                      accountName: item.from_account?.name ?? null,
+                      notes: item.notes ?? null,
+                    }}
+                    onPress={() => {}}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
         />
       )}
 
-      {/* Fixed Bottom Pagination Dock (stayed fixed at bottom matching HTML design) */}
       {viewMode === "list" && totalCount > 0 && (
-        <View
-          className="px-4 py-2 border-t"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderColor: theme.outlineVariant
-              ? `${theme.outlineVariant}33`
-              : theme.border,
-          }}
-        >
+        <View className="border-t px-4 py-2" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <PaginationControl
             page={page}
             pageSize={pageSize}
@@ -339,20 +269,6 @@ export default function TransactionsScreen() {
         </View>
       )}
 
-      {/* M3 FAB for Adding Transaction (positioned safely above fixed dock) */}
-      <View
-        className="absolute right-5"
-        style={{
-          bottom: viewMode === "list" && totalCount > 0 ? 76 : 24,
-        }}
-      >
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => setShowAddSheet(true)}
-        />
-      </View>
-
-      {/* Add Transaction Sheet */}
       <AddTransactionSheet
         visible={showAddSheet}
         onClose={() => setShowAddSheet(false)}
@@ -361,13 +277,12 @@ export default function TransactionsScreen() {
         onSubmit={(data) => createTransaction(data)}
       />
 
-      {/* React Native Delete Transaction Confirmation Dialog */}
       <Dialog
         visible={!!deleteTargetId}
-        title="Delete Transaction"
-        description="Are you sure you want to delete this transaction? This action cannot be undone."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title="Delete transaction?"
+        description="This removes the transaction and updates your account balance. You cannot undo this."
+        confirmLabel="Delete transaction"
+        cancelLabel="Keep it"
         destructive
         onConfirm={() => {
           if (deleteTargetId) {
@@ -379,4 +294,36 @@ export default function TransactionsScreen() {
       />
     </SafeAreaView>
   );
+}
+
+const FILTERS: FilterType[] = ["All", "Expense", "Income", "Transfer"];
+
+interface DayGroup<T extends { date: string; type: string; amount: number }> {
+  date: string;
+  net: number;
+  items: T[];
+}
+
+function groupByDay<T extends { date: string; type: string; amount: number }>(rows: T[]): Array<DayGroup<T>> {
+  const groups = new Map<string, DayGroup<T>>();
+  for (const row of rows) {
+    const day = row.date.slice(0, 10);
+    const group = groups.get(day) ?? { date: day, net: 0, items: [] };
+    if (row.type === "Income") group.net += row.amount;
+    if (row.type === "Expense") group.net -= row.amount;
+    group.items.push(row);
+    groups.set(day, group);
+  }
+  return [...groups.values()];
+}
+
+function formatDayLabel(isoDay: string): string {
+  const date = new Date(`${isoDay}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((today.getTime() - date.getTime()) / 86_400_000);
+  const short = date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  if (diffDays === 0) return `Today · ${short}`;
+  if (diffDays === 1) return `Yesterday · ${short}`;
+  return short;
 }

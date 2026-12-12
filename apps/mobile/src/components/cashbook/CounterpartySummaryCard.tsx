@@ -1,8 +1,8 @@
 import { View } from "react-native";
-import { AlertTriangle, Users } from "lucide-react-native";
+import { AlertTriangle } from "lucide-react-native";
 import { formatINR } from "@repo/shared/utils/currency";
 import { AppText } from "@/components/common/AppText";
-import { useThemeColor } from "@/lib/colors";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 interface CounterpartySummaryCardProps {
   counterparty: string;
@@ -10,56 +10,63 @@ interface CounterpartySummaryCardProps {
   totalReceived: number;
   netBalance: number;
   hasOverdue: boolean;
+  showDivider?: boolean;
 }
 
-/** Mobile equivalent of CounterpartySummaryCard.tsx — flat rounded-2xl, overdue signaled by
- * the destructive-subtle background rather than a border (no border/shadow, per design spec). */
+interface BalanceStyle {
+  label: string;
+  sign: string;
+}
+
+function describeBalance(netBalance: number): BalanceStyle {
+  if (netBalance > 0) return { label: "Owes you", sign: "+" };
+  if (netBalance < 0) return { label: "You owe", sign: "-" };
+  return { label: "Settled", sign: "" };
+}
+
+function balanceColors(netBalance: number, theme: ResolvedTheme): { tone: string; toneSubtle: string } {
+  if (netBalance > 0) return { tone: theme.success, toneSubtle: theme.successSubtle };
+  if (netBalance < 0) return { tone: theme.destructive, toneSubtle: theme.destructiveSubtle };
+  return { tone: theme.mutedForeground, toneSubtle: theme.surfaceContainer };
+}
+
+/** One person row inside the People card; the parent owns the border and radius. */
 export function CounterpartySummaryCard({
   counterparty,
-  totalGiven,
-  totalReceived,
   netBalance,
   hasOverdue,
+  showDivider = false,
 }: CounterpartySummaryCardProps) {
-  const accentForeground = useThemeColor("accentForeground");
-
-  const summaryText =
-    netBalance > 0
-      ? `${counterparty} owes you ${formatINR(netBalance)}`
-      : netBalance < 0
-        ? `You owe ${counterparty} ${formatINR(Math.abs(netBalance))}`
-        : `Settled with ${counterparty}`;
+  const { theme } = useTheme();
+  const { label, sign } = describeBalance(netBalance);
+  const { tone, toneSubtle } = balanceColors(netBalance, theme);
+  const initials = counterparty.trim().slice(0, 2).toUpperCase();
 
   return (
-    <View className={hasOverdue ? "gap-3 rounded-2xl bg-destructive-subtle p-4" : "gap-3 rounded-2xl bg-card p-4"}>
-      <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-row items-center gap-2">
-          <View className="size-8 items-center justify-center rounded-full bg-accent">
-            <Users size={16} color={accentForeground} />
-          </View>
-          <AppText className="font-semibold">{counterparty}</AppText>
-        </View>
-        {hasOverdue && (
-          <View className="flex-row items-center gap-1 rounded-full bg-destructive px-2 py-0.5">
-            <AlertTriangle size={11} color="white" />
-            <AppText className="text-xs font-medium text-white">Overdue</AppText>
-          </View>
-        )}
+    <View
+      className="min-h-[72px] flex-row items-center gap-3 px-4 py-3"
+      style={{ borderTopWidth: showDivider ? 1 : 0, borderTopColor: theme.border }}
+    >
+      <View className="size-11 items-center justify-center rounded-full" style={{ backgroundColor: toneSubtle }}>
+        <AppText style={{ fontSize: 14, fontWeight: "600", color: tone }}>{initials}</AppText>
       </View>
-      <AppText className="text-sm text-muted-foreground">{summaryText}</AppText>
-      <View className="flex-row gap-6">
-        <View className="gap-0.5">
-          <AppText className="text-xs text-muted-foreground">Given</AppText>
-          <AppText className="text-sm font-medium" style={{ fontVariant: ["tabular-nums"] }}>
-            {formatINR(totalGiven)}
+      <View className="flex-1 gap-1">
+        <View className="flex-row items-center gap-1.5">
+          <AppText className="text-base font-semibold text-foreground" numberOfLines={1}>
+            {counterparty}
           </AppText>
+          {hasOverdue && <AlertTriangle size={14} color={theme.warning} />}
         </View>
-        <View className="gap-0.5">
-          <AppText className="text-xs text-muted-foreground">Received</AppText>
-          <AppText className="text-sm font-medium" style={{ fontVariant: ["tabular-nums"] }}>
-            {formatINR(totalReceived)}
-          </AppText>
+        <View className="self-start rounded-full px-2.5 py-0.5" style={{ backgroundColor: toneSubtle }}>
+          <AppText style={{ fontSize: 12, fontWeight: "500", color: tone }}>{label}</AppText>
         </View>
+      </View>
+      <View className="items-end">
+        <AppText style={{ fontSize: 15, fontWeight: "600", color: tone, fontVariant: ["tabular-nums"] }}>
+          {sign}
+          {formatINR(Math.abs(netBalance))}
+        </AppText>
+        {hasOverdue && <AppText className="text-xs" style={{ color: theme.warning }}>Overdue</AppText>}
       </View>
     </View>
   );

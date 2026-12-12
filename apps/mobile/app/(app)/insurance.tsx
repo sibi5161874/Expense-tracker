@@ -18,10 +18,10 @@ export default function InsuranceScreen() {
   const policyList = policies ?? [];
 
   const handleDelete = (id: string) => {
-    Alert.alert("Delete Policy", "Are you sure you want to delete this insurance policy?", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert("Delete this policy?", "The policy is removed from your records. You cannot undo this.", [
+      { text: "Keep it", style: "cancel" },
       {
-        text: "Delete",
+        text: "Delete policy",
         style: "destructive",
         onPress: () => deleteInsurancePolicy(id),
       },
@@ -38,20 +38,19 @@ export default function InsuranceScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 12,
+          paddingTop: 16,
           paddingBottom: 96,
-          gap: 16,
+          gap: 20,
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View className="gap-1">
-          <AppText className="text-2xl font-bold tracking-tight text-foreground">
-            Insurance Policies
-          </AppText>
-          <AppText className="text-xs text-muted-foreground">
-            {policyList.length} active policies covering health, life & assets
-          </AppText>
+        <View className="flex-row items-center justify-between">
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Insurance</AppText>
+          <View className="rounded-full px-3 py-1" style={{ backgroundColor: theme.surfaceContainer }}>
+            <AppText className="text-xs font-medium text-muted-foreground">
+              {policyList.length} {policyList.length === 1 ? "policy" : "policies"}
+            </AppText>
+          </View>
         </View>
 
         {isLoading && (
@@ -75,16 +74,16 @@ export default function InsuranceScreen() {
         {policyList.length === 0 && !isLoading ? (
           <View className="items-center justify-center p-8 gap-3">
             <View
-              className="size-16 items-center justify-center rounded-full"
-              style={{ backgroundColor: theme.surfaceContainerHighest }}
+              className="size-12 items-center justify-center rounded-xl"
+              style={{ backgroundColor: theme.primaryContainer }}
             >
-              <Shield size={28} color={theme.mutedForeground} />
+              <Shield size={22} color={theme.primary} />
             </View>
             <AppText className="text-base font-semibold text-foreground">
-              No insurance policies logged
+              No policies yet
             </AppText>
             <AppText className="text-center text-xs text-muted-foreground">
-              Track term life, health, motor, and personal accident policies.
+              Add a term, health, or motor policy on the web app to track premiums here.
             </AppText>
           </View>
         ) : (

@@ -75,7 +75,7 @@ export default function SettingsScreen() {
         monthly_expense: expense ? Number(expense) : undefined,
         number_of_dependents: Number(dependents) || 0,
       });
-      Alert.alert("Success", "Profile details saved successfully.");
+      Alert.alert("Profile saved", "Your income, expense and dependents are updated.");
     } finally {
       setSaving(false);
     }
@@ -95,21 +95,13 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 12,
+          paddingTop: 16,
           paddingBottom: 96,
           gap: 20,
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View className="gap-1">
-          <AppText className="text-2xl font-bold tracking-tight text-foreground">
-            Settings & Profile
-          </AppText>
-          <AppText className="text-xs text-muted-foreground">
-            Manage your account, appearance, and financial preferences
-          </AppText>
-        </View>
+                <AppText className="text-2xl font-semibold tracking-tight text-foreground">Settings</AppText>
 
         {isLoading && (
           <View className="py-2 items-center">
@@ -127,8 +119,8 @@ export default function SettingsScreen() {
               <User size={22} color={theme.primary} />
             </View>
             <View className="flex-1">
-              <AppText className="text-base font-bold text-foreground">
-                {user?.email || "Anonymous User"}
+              <AppText className="text-base font-semibold text-foreground">
+                {user?.email || "Guest account"}
               </AppText>
               <AppText className="text-xs text-muted-foreground">
                 UID: {user?.id?.slice(0, 16)}...
@@ -140,13 +132,13 @@ export default function SettingsScreen() {
         {/* Appearance & PRISM Accent Picker */}
         <AppearanceCard />
 
-        {/* Financial Profile Card */}
+        {/* Financial profile Card */}
         <Card variant="outlined" className="gap-4">
-          <AppText className="text-sm font-bold text-foreground">
-            Financial Profile
+          <AppText className="text-base font-semibold text-foreground">
+            Financial profile
           </AppText>
           <TextField
-            label="Monthly Income (₹)"
+            label="Monthly income (₹)"
             placeholder="e.g. 75000"
             value={income}
             onChangeText={setIncome}
@@ -154,7 +146,7 @@ export default function SettingsScreen() {
             leadingIcon={<DollarSign size={16} color={theme.mutedForeground} />}
           />
           <TextField
-            label="Monthly Expense (₹)"
+            label="Monthly expense (₹)"
             placeholder="e.g. 35000"
             value={expense}
             onChangeText={setExpense}
@@ -162,7 +154,7 @@ export default function SettingsScreen() {
             leadingIcon={<DollarSign size={16} color={theme.mutedForeground} />}
           />
           <TextField
-            label="Number of Dependents"
+            label="Number of dependents"
             placeholder="0"
             value={dependents}
             onChangeText={setDependents}
@@ -175,7 +167,7 @@ export default function SettingsScreen() {
             loading={saving}
             leadingIcon={<Check size={16} color={theme.onPrimary} />}
           >
-            Save Profile
+            Save profile
           </Button>
         </Card>
 
@@ -189,11 +181,11 @@ export default function SettingsScreen() {
               <Zap size={20} color={theme.primary} />
             </View>
             <View className="flex-1">
-              <AppText className="text-sm font-bold text-foreground">
-                Quick-Add Floating Launcher
+              <AppText className="text-base font-semibold text-foreground">
+                Quick-add launcher
               </AppText>
               <AppText className="text-xs text-muted-foreground">
-                Fast overlay to log expenses without loading the full app
+                Log an expense from an overlay without opening the full app
               </AppText>
             </View>
           </View>
@@ -203,7 +195,7 @@ export default function SettingsScreen() {
             onPress={openQuickAddScreen}
             leadingIcon={<Zap size={16} color={theme.primary} />}
           >
-            Open Quick-Add Overlay
+            Open quick-add overlay
           </Button>
         </Card>
 
@@ -217,7 +209,7 @@ export default function SettingsScreen() {
               <Sparkles size={20} color={theme.primary} />
             </View>
             <View className="flex-1">
-              <AppText className="text-sm font-bold text-foreground">
+              <AppText className="text-base font-semibold text-foreground">
                 AI parser (optional)
               </AppText>
               <AppText className="text-xs text-muted-foreground">
@@ -272,17 +264,17 @@ export default function SettingsScreen() {
           onPress={handleSignOut}
           leadingIcon={<LogOut size={16} color={theme.destructive} />}
         >
-          Sign Out
+          Sign out
         </Button>
       </ScrollView>
 
       {/* React Native Sign Out Confirmation Dialog */}
       <Dialog
         visible={confirmSignOut}
-        title="Sign Out of KashMap?"
-        description="Are you sure you want to end your active session on this device?"
-        confirmLabel="Sign Out"
-        cancelLabel="Cancel"
+        title="Sign out of KashMap?"
+        description="You will need to sign in again to see your data on this device."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
         destructive
         onConfirm={async () => {
           setConfirmSignOut(false);

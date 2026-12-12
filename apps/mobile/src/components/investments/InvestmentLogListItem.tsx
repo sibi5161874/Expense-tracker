@@ -39,58 +39,44 @@ export function InvestmentLogListItem({
   const isBuy = investment.action.toUpperCase() === "BUY";
 
   return (
-    <View className="px-4">
+    <View className="mb-2.5">
       <Pressable
         onPress={() => onPress(investment.id)}
-        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 active:bg-accent/40 active:scale-[0.99]"
+        accessibilityRole="button"
+        className="min-h-[68px] flex-row items-center gap-3 rounded-2xl border bg-card pl-4 pr-1 active:bg-surface-container-low"
+        style={{ borderColor: theme.border }}
       >
-        {/* Action Icon Avatar */}
         <View
-          className="size-10 items-center justify-center rounded-2xl"
-          style={{
-            backgroundColor: isBuy ? `${theme.primary}18` : `${theme.destructive}18`,
-          }}
+          className="size-10 items-center justify-center rounded-xl"
+          style={{ backgroundColor: isBuy ? theme.primaryContainer : theme.destructiveSubtle }}
         >
           {isBuy ? (
-            <ArrowUpRight size={20} color={theme.primary} />
+            <ArrowUpRight size={18} color={theme.primary} />
           ) : (
-            <ArrowDownRight size={20} color={theme.destructive} />
+            <ArrowDownRight size={18} color={theme.destructive} />
           )}
         </View>
 
-        {/* Trade Details */}
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
-            <AppText
-              className="text-xs text-muted-foreground"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {investment.date}
-            </AppText>
-            <StatusBadge tone={investmentActionTone(investment.action)}>
-              {investment.action}
-            </StatusBadge>
-          </View>
+        <View className="flex-1 gap-1 py-3">
           <AppText className="text-sm font-semibold text-foreground" numberOfLines={1}>
             {investment.symbol}
             {investment.accountName ? ` · ${investment.accountName}` : ""}
           </AppText>
+          <View className="flex-row items-center gap-2">
+            <StatusBadge tone={investmentActionTone(investment.action)}>{investment.action}</StatusBadge>
+            <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+              {investment.date}
+            </AppText>
+          </View>
         </View>
 
-        {/* Amount */}
-        <AmountText
-          value={total}
-          colorBySign={false}
-          className="text-base font-bold text-foreground"
-        />
+        <AmountText value={total} colorBySign={false} className="text-sm font-semibold text-foreground" />
 
-        {/* Delete Action */}
         <Pressable
-          hitSlop={14}
           onPress={() => onDelete(investment.id)}
           accessibilityRole="button"
           accessibilityLabel="Delete investment"
-          className="p-1"
+          className="size-11 items-center justify-center rounded-full active:bg-destructive/15"
         >
           <Trash2 size={16} color={mutedForeground} />
         </Pressable>

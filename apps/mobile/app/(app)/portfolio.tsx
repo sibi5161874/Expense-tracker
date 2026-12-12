@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
 import { View, ScrollView, Pressable, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, TrendingUp, TrendingDown, ArrowUpRight } from "lucide-react-native";
+import { router } from "expo-router";
+import { Plus, ArrowUpRight } from "lucide-react-native";
 import { useAllInvestmentLog, useInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useHoldings } from "@/hooks/useHoldings";
 import { useAccounts } from "@/hooks/useAccounts";
@@ -10,10 +11,8 @@ import { formatINR } from "@repo/shared/utils";
 import { WEB_APP_URL } from "@/lib/webApi";
 
 import { AppText } from "@/components/common/AppText";
-import { Card } from "@/components/common/Card";
-import { AmountText } from "@/components/common/AmountText";
+import { Button } from "@/components/common/Button";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
-import { Fab } from "@/components/common/Fab";
 import { MarketHeatmap } from "@/components/portfolio/MarketHeatmap";
 import { TaxLossHarvestingCard } from "@/components/investments/TaxLossHarvestingCard";
 import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
@@ -46,46 +45,36 @@ export default function PortfolioScreen() {
   const summary = useMemo(() => summarizeHoldings(holdings), [holdings]);
   const isPositive = summary.totalPnl >= 0;
 
+  const returnColor = isPositive ? theme.success : theme.destructive;
+  const returnSign = isPositive ? "+" : "-";
+
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack={false} />
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 96,
-          gap: 16,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View className="flex-row items-center justify-between">
-          <View>
-            <AppText className="text-2xl font-bold tracking-tight text-foreground">
-              Portfolio
-            </AppText>
-            <AppText className="text-xs text-muted-foreground">
-              {holdings.length} tracked assets
-            </AppText>
+        <View className="gap-3">
+          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Portfolio</AppText>
+          <View className="flex-row gap-3">
+            <Button variant="outline" size="sm" className="flex-1 rounded-full" onPress={() => router.push("/investments")}>
+              Investments log
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="flex-1 rounded-full"
+              leadingIcon={<Plus size={16} color={theme.onPrimary} />}
+              onPress={() => setShowAddSheet(true)}
+            >
+              Add investment
+            </Button>
           </View>
-
-          {/* Live prices refresh on the web app, not here */}
-          <Pressable
-            onPress={() => Linking.openURL(WEB_APP_URL)}
-            className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
-            style={{ borderColor: theme.border, backgroundColor: theme.card }}
-          >
-            <AppText className="text-xs font-semibold text-primary">Live prices on web</AppText>
-            <ArrowUpRight size={14} color={theme.primary} />
-          </Pressable>
         </View>
 
         {isLoading && (
-          <View className="py-4 items-center">
+          <View className="items-center py-4">
             <ActivityIndicator size="small" color={theme.primary} />
           </View>
         )}
@@ -93,192 +82,168 @@ export default function PortfolioScreen() {
         {error && (
           <View
             className="rounded-2xl border p-4"
-            style={{
-              backgroundColor: theme.destructiveSubtle || "#fee2e2",
-              borderColor: theme.destructive,
-            }}
+            style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}
           >
             <AppText className="text-xs text-destructive">{error.message}</AppText>
           </View>
         )}
 
-        {/* Valuation Hero Card */}
-        <Card variant="elevated" className="gap-3">
-          <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              Total portfolio value
-            </AppText>
-            <View
-              className="flex-row items-center gap-1 rounded-full px-2 py-0.5"
+        <View className="gap-4">
+          <View className="gap-1">
+            <AppText className="text-sm font-medium text-muted-foreground">Current value</AppText>
+            <AppText
               style={{
-                backgroundColor: isPositive
-                  ? theme.successSubtle || "#dcfce7"
-                  : theme.destructiveSubtle || "#fee2e2",
+                fontSize: 36,
+                lineHeight: 42,
+                fontWeight: "600",
+                letterSpacing: -0.8,
+                color: theme.foreground,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              {isPositive ? (
-                <TrendingUp size={12} color={theme.success} />
-              ) : (
-                <TrendingDown size={12} color={theme.destructive} />
-              )}
-              <AppText
-                className="text-xs font-semibold"
-                style={{ color: isPositive ? theme.success : theme.destructive }}
-              >
-                {isPositive ? "+" : ""}
-                {summary.pnlPercentage.toFixed(2)}%
-              </AppText>
-            </View>
+              {formatINR(summary.currentValue)}
+            </AppText>
           </View>
 
-          <AppText
-            className="text-3xl font-bold tracking-tight text-foreground"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {formatINR(summary.currentValue)}
-          </AppText>
-
-          <View
-            className="flex-row items-center justify-between border-t pt-3"
-            style={{
-              borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-            }}
-          >
-            <View>
-              <AppText className="text-xs text-muted-foreground">Invested Capital</AppText>
-              <AppText
-                className="text-sm font-semibold text-foreground mt-0.5"
-                style={{ fontVariant: ["tabular-nums"] }}
+          <View className="flex-row border-t pt-3" style={{ borderTopColor: theme.border }}>
+            {[
+              { label: "Invested", value: formatINR(summary.totalInvested), color: theme.foreground },
+              {
+                label: "Total P&L",
+                value: `${returnSign}${formatINR(Math.abs(summary.totalPnl))}`,
+                color: returnColor,
+              },
+              {
+                label: "Return",
+                value: `${returnSign}${Math.abs(summary.pnlPercentage).toFixed(1)}%`,
+                color: returnColor,
+              },
+            ].map((cell, index) => (
+              <View
+                key={cell.label}
+                className="flex-1 gap-0.5"
+                style={{
+                  paddingLeft: index === 0 ? 0 : 12,
+                  borderLeftWidth: index === 0 ? 0 : 1,
+                  borderLeftColor: theme.border,
+                }}
               >
-                {formatINR(summary.totalInvested)}
-              </AppText>
-            </View>
-            <View className="items-center">
-              <AppText className="text-xs text-muted-foreground">Fees Paid</AppText>
-              <AppText
-                className="text-sm font-semibold text-foreground mt-0.5"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {formatINR(summary.totalFeesPaid)}
-              </AppText>
-            </View>
-            <View className="items-end">
-              <AppText className="text-xs text-muted-foreground">Total Returns</AppText>
-              <AmountText
-                value={summary.totalPnl}
-                colorBySign={true}
-                className="text-sm font-semibold mt-0.5"
-              />
-            </View>
+                <AppText className="text-xs text-muted-foreground">{cell.label}</AppText>
+                <AppText
+                  style={{ fontSize: 14, fontWeight: "600", color: cell.color, fontVariant: ["tabular-nums"] }}
+                  numberOfLines={1}
+                >
+                  {cell.value}
+                </AppText>
+              </View>
+            ))}
           </View>
-        </Card>
+        </View>
 
-        {/* Portfolio Benchmark Comparison */}
         <PortfolioBenchmarkChart />
 
-        {/* M3 Segmented Navigation Tabs */}
         <SegmentedControl
           options={[
             { value: "holdings", label: "Holdings" },
             { value: "heatmap", label: "Heatmap" },
-            { value: "tax", label: "Tax Harvest" },
+            { value: "tax", label: "Tax harvest" },
           ]}
           value={activeTab}
           onChange={(val) => setActiveTab(val as "holdings" | "heatmap" | "tax")}
         />
 
-        {/* Tab 1: Holdings List */}
         {activeTab === "holdings" && (
-          <View className="gap-3">
+          <View className="gap-4">
             {holdings.length > 0 && (
               <>
-                <Card variant="outlined" className="gap-3">
-                  <AppText className="text-xs font-semibold text-muted-foreground">
-                    Asset allocation
-                  </AppText>
+                <View className="gap-3 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
+                  <AppText className="text-lg font-semibold text-foreground">Asset allocation</AppText>
                   <DonutChart
                     data={holdings.map((h) => ({ name: h.symbol, value: h.currentValue }))}
                     size={180}
                     centerSubtitle="Portfolio"
                   />
-                </Card>
+                </View>
                 <PassiveIncomeWidget holdings={holdings} />
               </>
             )}
+
             {holdings.length === 0 ? (
-              <View className="items-center justify-center p-8 gap-2">
-                <AppText className="text-sm font-medium text-muted-foreground">
-                  No investments logged yet
-                </AppText>
-                <AppText className="text-xs text-muted-foreground">
-                  Tap '+' below to add your stocks or mutual funds.
+              <View className="items-center justify-center gap-2 p-8">
+                <AppText className="text-base font-semibold text-foreground">No holdings yet</AppText>
+                <AppText className="text-center text-sm text-muted-foreground">
+                  Add a stock or mutual fund purchase to see it here.
                 </AppText>
               </View>
             ) : (
-              holdings.map((h) => {
-                const holdingPositive = (h.unrealisedPnl ?? 0) >= 0;
-                return (
-                  <Card
-                    key={h.symbol}
-                    variant="outlined"
-                    className="flex-row items-center justify-between py-3"
-                  >
-                    <View className="gap-0.5">
-                      <AppText className="text-sm font-bold text-foreground">
-                        {h.symbol}
-                      </AppText>
-                      <AppText className="text-xs text-muted-foreground">
-                        {h.unitsHeld} units • Avg {formatINR(h.avgBuyPrice)}
-                      </AppText>
-                    </View>
-
-                    <View className="items-end gap-0.5">
-                      <AppText
-                        className="text-sm font-bold text-foreground"
-                        style={{ fontVariant: ["tabular-nums"] }}
+              <View className="overflow-hidden rounded-2xl border bg-card" style={{ borderColor: theme.border }}>
+                {holdings.map((h, index) => {
+                  const holdingPnl = h.unrealisedPnl ?? 0;
+                  const holdingColor = holdingPnl >= 0 ? theme.success : theme.destructive;
+                  const holdingSign = holdingPnl >= 0 ? "+" : "-";
+                  return (
+                    <Pressable
+                      key={h.symbol}
+                      onPress={() => router.push({ pathname: "/stock-detail", params: { symbol: h.symbol } })}
+                      accessibilityRole="button"
+                      className="min-h-[68px] flex-row items-center gap-3 px-4 py-3 active:bg-surface-container-low"
+                      style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: theme.border }}
+                    >
+                      <View
+                        className="size-10 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: theme.surfaceContainer }}
                       >
-                        {formatINR(h.currentValue)}
-                      </AppText>
-                      <View className="flex-row items-center gap-1">
-                        <AmountText
-                          value={h.unrealisedPnl}
-                          colorBySign={true}
-                          className="text-xs font-medium"
-                        />
-                        <AppText
-                          className="text-xs font-medium"
-                          style={{
-                            color: holdingPositive ? theme.success : theme.destructive,
-                          }}
-                        >
-                          ({holdingPositive ? "+" : ""}
-                          {(h.returnPct * 100).toFixed(1)}%)
+                        <AppText className="text-xs font-semibold text-foreground">
+                          {h.symbol.slice(0, 2).toUpperCase()}
                         </AppText>
                       </View>
-                    </View>
-                  </Card>
-                );
-              })
+                      <View className="flex-1 gap-0.5">
+                        <AppText className="text-sm font-semibold text-foreground" numberOfLines={1}>
+                          {h.symbol}
+                        </AppText>
+                        <AppText
+                          className="text-xs text-muted-foreground"
+                          style={{ fontVariant: ["tabular-nums"] }}
+                          numberOfLines={1}
+                        >
+                          {h.unitsHeld} units · Avg {formatINR(h.avgBuyPrice)}
+                        </AppText>
+                      </View>
+                      <View className="items-end gap-0.5">
+                        <AppText
+                          style={{ fontSize: 14, fontWeight: "600", color: theme.foreground, fontVariant: ["tabular-nums"] }}
+                        >
+                          {formatINR(h.currentValue)}
+                        </AppText>
+                        <AppText
+                          style={{ fontSize: 12, fontWeight: "500", color: holdingColor, fontVariant: ["tabular-nums"] }}
+                        >
+                          {holdingSign}
+                          {formatINR(Math.abs(holdingPnl))} ({holdingSign}
+                          {Math.abs(h.returnPct * 100).toFixed(1)}%)
+                        </AppText>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
           </View>
         )}
 
-        {/* Tab 2: Market Heatmap */}
         {activeTab === "heatmap" && <MarketHeatmap />}
-
-        {/* Tab 3: Tax Loss Harvesting */}
         {activeTab === "tax" && <TaxLossHarvestingCard holdings={holdings} />}
+
+        <Pressable
+          onPress={() => Linking.openURL(WEB_APP_URL)}
+          accessibilityRole="link"
+          className="flex-row items-center justify-center gap-1.5 py-2 active:opacity-70"
+        >
+          <AppText className="text-sm font-medium text-primary">Refresh live prices on web</AppText>
+          <ArrowUpRight size={14} color={theme.primary} />
+        </Pressable>
       </ScrollView>
 
-      {/* Floating Add Investment FAB */}
-      <View className="absolute bottom-6 right-5">
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => setShowAddSheet(true)}
-        />
-      </View>
-
-      {/* Add Investment Sheet */}
       <AddInvestmentSheet
         visible={showAddSheet}
         onClose={() => setShowAddSheet(false)}
