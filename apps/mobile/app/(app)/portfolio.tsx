@@ -52,7 +52,7 @@ export default function PortfolioScreen() {
       style={{ backgroundColor: theme.background }}
       edges={["top"]}
     >
-      <AppHeader title="Portfolio" />
+      <AppHeader showBack={false} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -105,8 +105,8 @@ export default function PortfolioScreen() {
         {/* Valuation Hero Card */}
         <Card variant="elevated" className="gap-3">
           <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Portfolio Value
+            <AppText className="text-xs font-semibold text-muted-foreground">
+              Total portfolio value
             </AppText>
             <View
               className="flex-row items-center gap-1 rounded-full px-2 py-0.5"
@@ -132,7 +132,7 @@ export default function PortfolioScreen() {
           </View>
 
           <AppText
-            className="text-3xl font-extrabold tracking-tight text-foreground"
+            className="text-3xl font-bold tracking-tight text-foreground"
             style={{ fontVariant: ["tabular-nums"] }}
           >
             {formatINR(summary.currentValue)}
@@ -193,8 +193,8 @@ export default function PortfolioScreen() {
             {holdings.length > 0 && (
               <>
                 <Card variant="outlined" className="gap-3">
-                  <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Asset Allocation
+                  <AppText className="text-xs font-semibold text-muted-foreground">
+                    Asset allocation
                   </AppText>
                   <DonutChart
                     data={holdings.map((h) => ({ name: h.symbol, value: h.currentValue }))}

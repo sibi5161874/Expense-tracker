@@ -63,8 +63,8 @@ export default function BillingScreen() {
         {/* Current Plan Status Card */}
         <Card variant="outlined" className="p-5 gap-3">
           <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Current Membership
+            <AppText className="text-xs font-semibold text-muted-foreground">
+              Current membership
             </AppText>
             <StatusBadge tone={planTone}>
               {tier.toUpperCase()}

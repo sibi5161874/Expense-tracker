@@ -93,7 +93,7 @@ export const motion = {
    * 1.5s after item 1 and reads as broken, not delightful. */
   staggerDelayMs: 30,
   staggerMaxItems: 8,
-  pressScale: 0.95,
+  pressScale: 0.97,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -197,13 +197,13 @@ export const semantic = {
 // background/card/border get swapped to their AMOLED-specific values.
 export const neutrals = {
   light: {
-    background: "#F4F5F7",
+    background: "#F7F8F6",
     card: "#FFFFFF",
-    foreground: "#1A1A1A",
+    foreground: "#111412",
     mutedForeground: "#5B6472",
     // Cards/chips/inputs all need a visible 1px edge against a near-white background —
     // the original brief never defined this token despite requiring it everywhere.
-    border: "#DDE1E6",
+    border: "#E8ECE7",
   },
   dark: {
     background: "#0C0F17",
@@ -259,18 +259,18 @@ export const m3Typescale = {
 
 export const m3Surfaces = {
   light: {
-    surface: "#FEF7FF",
-    surfaceDim: "#DED8E1",
-    surfaceBright: "#FEF7FF",
+    surface: "#F7F8F6",
+    surfaceDim: "#E8ECE7",
+    surfaceBright: "#FFFFFF",
     surfaceContainerLowest: "#FFFFFF",
-    surfaceContainerLow: "#F7F2FA",
-    surfaceContainer: "#F3EDF7",
-    surfaceContainerHigh: "#ECE6F0",
-    surfaceContainerHighest: "#E6E0E9",
-    onSurface: "#1D1B20",
-    onSurfaceVariant: "#49454F",
-    outline: "#79747E",
-    outlineVariant: "#CAC4D0",
+    surfaceContainerLow: "#F3F5F2",
+    surfaceContainer: "#EEF1EC",
+    surfaceContainerHigh: "#E8ECE7",
+    surfaceContainerHighest: "#E1E6DF",
+    onSurface: "#111412",
+    onSurfaceVariant: "#5B6472",
+    outline: "#737C75",
+    outlineVariant: "#E8ECE7",
   },
   dark: {
     surface: "#0C0F17",

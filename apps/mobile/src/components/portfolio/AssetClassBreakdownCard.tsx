@@ -32,11 +32,11 @@ export function AssetClassBreakdownCard({ holdings }: { holdings: SymbolHolding[
         <View className="gap-2.5">
           {/* Header */}
           <View className="flex-row items-center justify-between border-b border-border pb-2">
-            <AppText className="text-xs font-semibold uppercase text-muted-foreground">Asset Class</AppText>
+            <AppText className="text-xs font-semibold text-muted-foreground">Asset Class</AppText>
             <View className="flex-row items-center gap-3">
-              <AppText className="text-xs font-semibold uppercase text-muted-foreground">Invested</AppText>
-              <AppText className="text-xs font-semibold uppercase text-muted-foreground">Current</AppText>
-              <AppText className="text-xs font-semibold uppercase text-muted-foreground text-right w-14">Return</AppText>
+              <AppText className="text-xs font-semibold text-muted-foreground">Invested</AppText>
+              <AppText className="text-xs font-semibold text-muted-foreground">Current</AppText>
+              <AppText className="text-xs font-semibold text-muted-foreground text-right w-14">Return</AppText>
             </View>
           </View>
 
@@ -71,7 +71,7 @@ export function AssetClassBreakdownCard({ holdings }: { holdings: SymbolHolding[
 
           {/* Total Footer */}
           <View className="flex-row items-center justify-between border-t-2 border-border pt-2.5">
-            <AppText className="text-sm font-semibold uppercase tracking-wide">Total</AppText>
+            <AppText className="text-sm font-semibold">Total</AppText>
             <View className="flex-row items-center gap-3">
               <AmountText value={totalInvested} colorBySign={false} className="text-xs" />
               <AmountText value={totalCurrent} colorBySign={false} className="text-xs font-semibold" />

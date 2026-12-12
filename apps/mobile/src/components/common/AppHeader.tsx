@@ -78,7 +78,7 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
           paddingHorizontal: 16,
           paddingVertical: 12,
           borderBottomWidth: 1,
-          borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}25` : "transparent",
+          borderBottomColor: theme.border,
           backgroundColor: theme.background,
         }}
       >
@@ -87,19 +87,17 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
           {showBack && (
             <Pressable
               onPress={handleBack}
-              hitSlop={12}
+              hitSlop={2}
               style={({ pressed }) => ({
-                width: 36,
-                height: 36,
+                width: 44,
+                height: 44,
                 borderRadius: 12,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: pressed
-                  ? (theme.surfaceContainerHigh || "#88888825")
-                  : (theme.surfaceContainer || "#88888815"),
+                backgroundColor: pressed ? theme.surfaceContainerHigh : theme.card,
                 borderWidth: 1,
                 borderColor: theme.border,
-                marginRight: 4,
+                marginRight: 0,
               })}
               accessibilityRole="button"
               accessibilityLabel="Go back"
@@ -116,14 +114,14 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
             <Image
               source={require("../../../assets/logo.webp")}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 36,
+                height: 36,
+                borderRadius: 12,
               }}
               resizeMode="cover"
             />
 
-            <AppText style={{ fontSize: 20, fontWeight: "800", letterSpacing: -0.5, color: theme.foreground }}>
+            <AppText style={{ fontSize: 20, fontWeight: "600", letterSpacing: -0.2, color: theme.foreground }}>
               KashMap
             </AppText>
           </Pressable>
@@ -139,8 +137,8 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
               padding: 2,
               borderRadius: 24,
               borderWidth: 1.5,
-              borderColor: theme.primary + "40",
-              opacity: pressed ? 0.8 : 1,
+              borderColor: theme.primary,
+              opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
@@ -174,11 +172,11 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
           <SafeAreaView
             edges={["bottom"]}
             style={{
-              backgroundColor: theme.surfaceContainerHigh || theme.card,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
+              backgroundColor: theme.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
               borderTopWidth: 1,
-              borderColor: theme.outlineVariant ? `${theme.outlineVariant}30` : theme.border,
+              borderColor: theme.border,
               paddingTop: 8,
               maxHeight: "85%",
             }}
@@ -229,7 +227,7 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
                     {email}
                   </AppText>
                   <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
-                    Personal Account
+                    Personal account
                   </AppText>
                 </View>
               </View>
@@ -256,36 +254,36 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
             >
               <MenuItem
                 icon={<Sliders size={20} color={theme.primary} />}
-                title="Config & Master Data"
+                title="Config & master data"
                 subtitle="Accounts, categories, budget limits, recurring"
                 onPress={() => navigateTo("/config")}
                 theme={theme}
               />
               <MenuItem
                 icon={<Settings size={20} color={theme.primary} />}
-                title="Settings & Appearance"
-                subtitle="Light / Dark mode, PRISM accents, profile"
+                title="Settings & appearance"
+                subtitle="Theme, accent color, profile"
                 onPress={() => navigateTo("/settings")}
                 theme={theme}
               />
               <MenuItem
                 icon={<CreditCard size={20} color={theme.primary} />}
-                title="Billing & Subscription"
-                subtitle="Unlock Pro reports and smart automated features"
+                title="Billing & subscription"
+                subtitle="Pro plan, trial status, payment history"
                 onPress={() => navigateTo("/billing")}
                 theme={theme}
               />
               <MenuItem
                 icon={<Compass size={20} color={theme.primary} />}
-                title="App Highlights & Tour"
-                subtitle="Explore KashMap features and capabilities"
+                title="App tour"
+                subtitle="Replay the feature walkthrough"
                 onPress={() => navigateTo("/onboarding")}
                 theme={theme}
               />
               <MenuItem
                 icon={<MessageSquare size={20} color={theme.primary} />}
-                title="Feedback & Roadmap"
-                subtitle="Submit feedback, ideas, or report a bug"
+                title="Feedback & roadmap"
+                subtitle="Report a bug or suggest a feature"
                 onPress={() => navigateTo("/feedback")}
                 theme={theme}
               />
@@ -320,10 +318,10 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.destructive }}>
-                      Sign Out
+                      Sign out
                     </AppText>
                     <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
-                      Safely disconnect active session
+                      End the session on this device
                     </AppText>
                   </View>
                 </Pressable>
@@ -336,9 +334,9 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
       {/* React Native Sign Out Confirmation Dialog */}
       <Dialog
         visible={confirmSignOut}
-        title="Sign Out of KashMap?"
-        description="Are you sure you want to end your active session on this device?"
-        confirmLabel="Sign Out"
+        title="Sign out of KashMap?"
+        description="You will need to sign in again to see your data on this device."
+        confirmLabel="Sign out"
         cancelLabel="Cancel"
         destructive
         onConfirm={async () => {
@@ -373,7 +371,8 @@ function MenuItem({
           flexDirection: "row",
           alignItems: "center",
           gap: 14,
-          paddingVertical: 10,
+          minHeight: 48,
+          paddingVertical: 8,
           paddingHorizontal: 12,
           borderRadius: 16,
           backgroundColor: pressed ? (theme.surfaceContainerHighest || "#88888815") : "transparent",

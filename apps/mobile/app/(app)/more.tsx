@@ -52,7 +52,7 @@ export default function MoreScreen() {
       style={{ backgroundColor: theme.background }}
       edges={["top"]}
     >
-      <AppHeader title="Hub & Modules" />
+      <AppHeader showBack={false} />
 
       <ScrollView
         contentContainerStyle={{
@@ -65,8 +65,8 @@ export default function MoreScreen() {
       >
         {/* Section 1: Financial Tools & Modules */}
         <View className="gap-2.5">
-          <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-            Financial & Wealth Modules
+          <AppText className="text-xs font-semibold text-muted-foreground px-1">
+            Financial & wealth modules
           </AppText>
           <Card variant="outlined" className="p-1 gap-1">
             {FINANCE_MODULES.map((item) => {
@@ -100,8 +100,8 @@ export default function MoreScreen() {
 
         {/* Section 2: Community & Growth */}
         <View className="gap-2.5">
-          <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-            Community & Support
+          <AppText className="text-xs font-semibold text-muted-foreground px-1">
+            Community & support
           </AppText>
           <Card variant="outlined" className="p-1 gap-1">
             {COMMUNITY_MODULES.map((item) => {

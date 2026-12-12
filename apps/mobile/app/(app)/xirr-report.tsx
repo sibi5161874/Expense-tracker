@@ -94,8 +94,8 @@ export default function XirrReportScreen() {
         <Card variant="elevated" className="p-5 gap-3">
           <View className="flex-row items-center gap-2">
             <TrendingUp size={22} color={theme.primary} />
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Overall Portfolio XIRR
+            <AppText className="text-xs font-semibold text-muted-foreground">
+              Overall portfolio XIRR
             </AppText>
           </View>
 

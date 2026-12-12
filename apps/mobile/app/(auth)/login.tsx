@@ -100,7 +100,7 @@ export default function LoginScreen() {
               resizeMode="cover"
             />
             <View className="items-center gap-1">
-              <AppText className="text-3xl font-extrabold tracking-tight text-foreground">
+              <AppText className="text-3xl font-bold tracking-tight text-foreground">
                 KashMap
               </AppText>
               <AppText className="text-sm text-muted-foreground text-center">

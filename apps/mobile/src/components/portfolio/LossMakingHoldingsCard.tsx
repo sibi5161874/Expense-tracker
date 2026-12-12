@@ -64,11 +64,11 @@ export function LossMakingHoldingsCard({ holdings }: { holdings: SymbolHolding[]
         <View className="gap-3">
           {/* Table Header */}
           <View className="flex-row items-center justify-between border-b border-destructive/20 pb-1.5 pt-1">
-            <AppText className="text-xs font-semibold uppercase text-destructive/80">Symbol</AppText>
+            <AppText className="text-xs font-semibold text-destructive/80">Symbol</AppText>
             <View className="flex-row items-center gap-4">
-              <AppText className="text-xs font-semibold uppercase text-destructive/80">Invested</AppText>
-              <AppText className="text-xs font-semibold uppercase text-destructive/80">Current</AppText>
-              <AppText className="text-xs font-semibold uppercase text-destructive/80 text-right w-14">P&L %</AppText>
+              <AppText className="text-xs font-semibold text-destructive/80">Invested</AppText>
+              <AppText className="text-xs font-semibold text-destructive/80">Current</AppText>
+              <AppText className="text-xs font-semibold text-destructive/80 text-right w-14">P&L %</AppText>
             </View>
           </View>
 

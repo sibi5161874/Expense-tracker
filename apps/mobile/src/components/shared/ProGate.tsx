@@ -38,7 +38,7 @@ export function ProLockedButton({ label, icon, onUpgradePress }: ProLockedButton
       {icon ?? <Lock size={16} color={mutedForeground} />}
       <AppText className="text-sm font-medium">{label}</AppText>
       <View className="ml-1 rounded bg-warning-subtle px-1.5 py-0.5">
-        <AppText className="text-[10px] font-semibold uppercase text-warning-foreground">Pro</AppText>
+        <AppText className="text-[10px] font-semibold text-warning-foreground">Pro</AppText>
       </View>
     </Button>
   );
@@ -70,7 +70,7 @@ export function ProBlurredPreview({ feature, children, title, description, onUpg
       <View className="absolute inset-0 items-center justify-center bg-background/60 p-4">
         <View className="max-w-xs items-center gap-2 rounded-2xl bg-card p-5">
           <View className="rounded bg-warning-subtle px-1.5 py-0.5">
-            <AppText className="text-[10px] font-semibold uppercase text-warning-foreground">Pro</AppText>
+            <AppText className="text-[10px] font-semibold text-warning-foreground">Pro</AppText>
           </View>
           <AppText className="text-center text-sm font-semibold">{title}</AppText>
           <AppText className="text-center text-xs text-muted-foreground">{description}</AppText>

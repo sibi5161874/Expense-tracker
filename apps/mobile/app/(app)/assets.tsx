@@ -166,7 +166,7 @@ export default function AssetsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="flex-row items-center justify-between px-1">
-          <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <AppText className="text-xs font-semibold text-muted-foreground">
             {selectedType} ({list.length})
           </AppText>
         </View>

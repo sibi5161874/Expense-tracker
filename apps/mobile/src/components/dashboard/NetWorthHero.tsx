@@ -36,13 +36,13 @@ export function NetWorthHero({ breakdown, onPressItem }: NetWorthHeroProps) {
           >
             <Wallet size={11} color={theme.primary} />
           </View>
-          <AppText className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-            Total Net Worth
+          <AppText className="text-[11px] font-bold text-muted-foreground">
+            Total net worth
           </AppText>
         </View>
 
         <AppText
-          className={positive ? "text-success font-extrabold tracking-tight" : "text-destructive font-extrabold tracking-tight"}
+          className={positive ? "text-success font-bold tracking-tight" : "text-destructive font-bold tracking-tight"}
           style={{
             fontSize: 40,
             lineHeight: 48,
@@ -68,7 +68,7 @@ export function NetWorthHero({ breakdown, onPressItem }: NetWorthHeroProps) {
             <Pressable
               key={key}
               onPress={() => onPressItem?.(key)}
-              className="flex-row items-center gap-3 rounded-2xl border border-border/70 p-3 shadow-sm active:scale-[0.98] active:bg-accent/30"
+              className="flex-row items-center gap-3 rounded-2xl border border-border/70 p-3 active:scale-[0.98] active:bg-accent/30"
               style={{
                 backgroundColor: theme.surfaceContainer || theme.card,
                 minWidth: 140,

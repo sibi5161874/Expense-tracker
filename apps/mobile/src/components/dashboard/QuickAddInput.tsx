@@ -125,7 +125,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
     <View className="gap-2.5">
       {/* Search / NLP Input Container */}
       <View
-        className="h-12 flex-row items-center rounded-2xl border border-border/70 px-4 shadow-sm"
+        className="h-12 flex-row items-center rounded-2xl border border-border/70 px-4"
         style={{
           backgroundColor: theme.card,
         }}

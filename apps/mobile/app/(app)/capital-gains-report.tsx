@@ -177,7 +177,7 @@ export default function CapitalGainsReportScreen() {
         {/* Summary KPIs */}
         <Card variant="elevated" className="p-5 gap-3.5">
           <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <AppText className="text-xs font-semibold text-muted-foreground">
               FY: {activeSummary.financialYear}
             </AppText>
             <StatusBadge tone={activeSummary.totalNetGains >= 0 ? "success" : "destructive"}>

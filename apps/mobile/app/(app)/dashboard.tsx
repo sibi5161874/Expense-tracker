@@ -133,7 +133,7 @@ export default function DashboardScreen() {
       style={{ backgroundColor: theme.background }}
       edges={["top"]}
     >
-      <AppHeader />
+      <AppHeader showBack={false} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -157,7 +157,7 @@ export default function DashboardScreen() {
           {/* AI Assistant — Pro feature, runs on web only */}
           <Pressable
             onPress={() => Linking.openURL(WEB_APP_URL)}
-            className="flex-row items-center gap-2 rounded-full border border-border/70 px-4 py-2 shadow-sm active:scale-95 active:opacity-90"
+            className="flex-row items-center gap-2 rounded-full border border-border/70 px-4 py-2 active:scale-95 active:opacity-90"
             style={{
               backgroundColor: theme.primaryContainer || theme.card,
             }}
@@ -183,7 +183,7 @@ export default function DashboardScreen() {
 
         {error && (
           <View
-            className="rounded-2xl border p-4 shadow-sm"
+            className="rounded-2xl border p-4"
             style={{
               backgroundColor: theme.destructiveSubtle || "#fee2e2",
               borderColor: theme.destructive,
@@ -211,15 +211,15 @@ export default function DashboardScreen() {
         {/* Monthly Cash Flow KPIs */}
         <View className="gap-2.5">
           <View className="flex-row items-center justify-between px-1">
-            <AppText className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Monthly Cash Flow
+            <AppText className="text-xs font-bold text-muted-foreground">
+              Monthly cash flow
             </AppText>
             <Pressable
               onPress={() => router.push("/transactions")}
               className="flex-row items-center gap-0.5 active:opacity-75"
             >
               <AppText className="text-xs font-semibold text-primary">
-                View All
+                View all
               </AppText>
               <ChevronRight size={13} color={theme.primary} />
             </Pressable>
@@ -230,7 +230,7 @@ export default function DashboardScreen() {
           {feesThisFY > 0 && (
             <Pressable
               onPress={() => router.push("/charges-and-fees-report")}
-              className="flex-row items-center justify-between rounded-2xl border border-border/70 bg-card p-4 shadow-sm active:opacity-80"
+              className="flex-row items-center justify-between rounded-2xl border border-border/70 bg-card p-4 active:opacity-80"
             >
               <View className="flex-row items-center gap-2.5">
                 <View className="rounded-xl bg-primary/10 p-2">
@@ -255,8 +255,8 @@ export default function DashboardScreen() {
         {categoryBreakdown && categoryBreakdown.length > 0 && (
           <Card variant="outlined" className="gap-4">
             <View className="flex-row items-center justify-between">
-              <AppText className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Expense Distribution
+              <AppText className="text-xs font-bold text-muted-foreground">
+                Expense distribution
               </AppText>
               <Pressable
                 onPress={() => router.push("/reports")}

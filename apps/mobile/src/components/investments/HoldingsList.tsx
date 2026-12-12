@@ -39,7 +39,7 @@ export function HoldingsList({ holdings }: { holdings: SymbolHolding[] }) {
               </AppText>
               <View className="flex-row items-center gap-1.5">
                 {!holding.hasLivePrice && (
-                  <AppText className="rounded bg-warning-subtle px-1 py-0.5 text-[10px] font-semibold uppercase text-warning-foreground">
+                  <AppText className="rounded bg-warning-subtle px-1 py-0.5 text-[10px] font-semibold text-warning-foreground">
                     Est.
                   </AppText>
                 )}

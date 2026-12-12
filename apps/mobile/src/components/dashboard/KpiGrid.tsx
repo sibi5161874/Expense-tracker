@@ -60,7 +60,7 @@ export function KpiGrid({ items }: { items: KpiStatItem[] }) {
             key={label}
             onPress={onPress}
             disabled={!onPress}
-            className="w-[48.5%] gap-2 rounded-2xl border border-border/70 bg-card p-3.5 shadow-sm active:scale-[0.98] active:bg-accent/40"
+            className="w-[48.5%] gap-2 rounded-2xl border border-border/70 bg-card p-3.5 active:scale-[0.98] active:bg-accent/40"
           >
             {/* Header: Icon Container + Micro Label */}
             <View className="flex-row items-center gap-2">

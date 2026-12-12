@@ -48,7 +48,7 @@ export function TransactionListItem({ transaction, onPress, onDelete, index = 0 
     <Animated.View style={entrance} className="px-4">
       <Pressable
         onPress={() => onPress(transaction.id)}
-        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 shadow-sm active:bg-accent/40 active:scale-[0.99] transition-colors duration-150 ease-out"
+        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 active:bg-accent/40 active:scale-[0.99] transition-colors duration-150 ease-out"
       >
         {/* Category / Type Icon Avatar */}
         <View className={cn("size-10 items-center justify-center rounded-2xl", typeConfig.bg)}>

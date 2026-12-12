@@ -79,7 +79,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           </View>
 
           <View className="gap-1">
-            <AppText className="text-xs uppercase tracking-wide text-muted-foreground">
+            <AppText className="text-xs text-muted-foreground">
               Step {step + 1} of {STEPS.length}
             </AppText>
             <AppText className="text-2xl font-bold tracking-tight">{current.title}</AppText>

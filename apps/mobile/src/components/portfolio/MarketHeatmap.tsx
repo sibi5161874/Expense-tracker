@@ -234,7 +234,7 @@ export function MarketHeatmap() {
                   params: { symbol: item.symbol },
                 });
               }}
-              className="w-[48.5%] rounded-xl p-3 justify-between border border-black/40 shadow-sm"
+              className="w-[48.5%] rounded-xl p-3 justify-between border border-black/40"
               style={{ minHeight: 96, backgroundColor: bgColor }}
             >
               <View>

@@ -2,6 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Platform, View } from "react-native";
 import { useColorScheme, vars } from "nativewind";
 import {
+  accents,
+  neutrals,
+  semantic,
+  m3Surfaces,
   DEFAULT_ACCENT,
   type AccentKey,
   type ThemeMode,
@@ -78,54 +82,47 @@ function hexToTriplet(hex: string): string {
 }
 
 function resolveTheme(mode: ThemeMode, amoled: boolean, accent: AccentKey, dynamicColor: boolean): ResolvedTheme {
-  const isDark = mode === "dark";
-  const background = isDark ? (amoled ? "#000000" : "#0A0A0A") : "#FFFFFF";
-  const card = isDark ? (amoled ? "#0A0A0A" : "#111111") : "#FFFFFF";
-  const foreground = isDark ? "#F5F5F5" : "#111111";
-  const mutedForeground = isDark ? "#A3A3A3" : "#666666";
-  const border = isDark ? "#2E2E2E" : "#D4D4D4";
-  const primary = isDark ? "#F5F5F5" : "#111111";
-  const onPrimary = isDark ? "#0A0A0A" : "#FFFFFF";
-  const container = isDark ? "#1F1F1F" : "#F3F3F3";
-  const onContainer = isDark ? "#F5F5F5" : "#111111";
-
+  const n = mode === "dark" && amoled ? neutrals.amoled : neutrals[mode];
+  const s = semantic[mode];
+  const a = accents[accent][mode];
+  const m = mode === "dark" && amoled ? m3Surfaces.amoled : m3Surfaces[mode];
   return {
     mode,
     amoled,
     accent,
     dynamicColor,
-    background,
-    card,
-    foreground,
-    mutedForeground,
-    border,
-    primary,
-    onPrimary,
-    primaryContainer: container,
-    onPrimaryContainer: onContainer,
-    secondaryContainer: container,
-    onSecondaryContainer: onContainer,
-    success: foreground,
-    successForeground: onPrimary,
-    successSubtle: container,
-    warning: foreground,
-    warningForeground: onPrimary,
-    warningSubtle: container,
-    destructive: foreground,
-    destructiveForeground: onPrimary,
-    destructiveSubtle: container,
-    info: foreground,
-    infoForeground: onPrimary,
-    infoSubtle: container,
-    surfaceContainerLowest: background,
-    surfaceContainerLow: card,
-    surfaceContainer: container,
-    surfaceContainerHigh: container,
-    surfaceContainerHighest: container,
-    onSurface: foreground,
-    onSurfaceVariant: mutedForeground,
-    outline: border,
-    outlineVariant: border,
+    background: n.background,
+    card: n.card,
+    foreground: n.foreground,
+    mutedForeground: n.mutedForeground,
+    border: n.border,
+    primary: a.primary,
+    onPrimary: a.onPrimary,
+    primaryContainer: a.container,
+    onPrimaryContainer: a.onContainer,
+    secondaryContainer: a.container,
+    onSecondaryContainer: a.onContainer,
+    success: s.success,
+    successForeground: s.successForeground,
+    successSubtle: s.successSubtle,
+    warning: s.warning,
+    warningForeground: s.warningForeground,
+    warningSubtle: s.warningSubtle,
+    destructive: s.destructive,
+    destructiveForeground: s.destructiveForeground,
+    destructiveSubtle: s.destructiveSubtle,
+    info: s.info,
+    infoForeground: s.infoForeground,
+    infoSubtle: s.infoSubtle,
+    surfaceContainerLowest: m.surfaceContainerLowest,
+    surfaceContainerLow: m.surfaceContainerLow,
+    surfaceContainer: m.surfaceContainer,
+    surfaceContainerHigh: m.surfaceContainerHigh,
+    surfaceContainerHighest: m.surfaceContainerHighest,
+    onSurface: m.onSurface,
+    onSurfaceVariant: m.onSurfaceVariant,
+    outline: m.outline,
+    outlineVariant: m.outlineVariant,
   };
 }
 

@@ -40,13 +40,13 @@ export function PickerField({
 
   return (
     <View className="gap-1.5">
-      <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <AppText className="text-xs font-semibold text-muted-foreground">
         {label}
       </AppText>
       <Pressable
         onPress={() => setOpen(true)}
         className={cn(
-          "h-12 flex-row items-center justify-between rounded-2xl border px-4 transition-colors",
+          "h-12 flex-row items-center justify-between rounded-2xl border px-4",
           open && "border-primary"
         )}
         style={{
@@ -83,7 +83,7 @@ export function PickerField({
           onPress={() => setOpen(false)}
         >
           <Pressable
-            className="max-h-[80%] rounded-t-[32px] border-t p-4 pb-2 shadow-2xl"
+            className="max-h-[80%] rounded-t-[32px] border-t p-4 pb-2"
             style={{
               backgroundColor: theme.surfaceContainerHigh || theme.card,
               borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}44` : theme.border,
@@ -122,7 +122,7 @@ export function PickerField({
                         onChange(item.value);
                         setOpen(false);
                       }}
-                      className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3.5 transition-colors"
+                      className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3.5"
                       style={{
                         backgroundColor: isSelected
                           ? `${theme.primary}1A`

@@ -48,7 +48,7 @@ export function BudgetHealthCard() {
   }, [budgetLimits, categoryBreakdown]);
 
   return (
-    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5 shadow-sm">
+    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5">
       <View className="flex-row items-center justify-between">
         <AppText className="text-sm font-semibold tracking-tight text-foreground">
           Budget Health

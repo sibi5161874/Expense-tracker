@@ -133,8 +133,8 @@ export function ImportSheet<T>({
         >
           {isInvestmentImport && (
             <View className="gap-1.5">
-              <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Asset Class
+              <AppText className="text-xs font-semibold text-muted-foreground">
+                Asset class
               </AppText>
               <SegmentedControl
                 options={[

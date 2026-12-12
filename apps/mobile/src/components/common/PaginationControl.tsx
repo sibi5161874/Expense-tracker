@@ -312,7 +312,7 @@ export function PaginationControl({
               borderRightWidth: 1,
               ...borderStyle,
             }}
-            className="p-5 pb-8 shadow-xl"
+            className="p-5 pb-8"
           >
             {/* Drag Handle */}
             <View

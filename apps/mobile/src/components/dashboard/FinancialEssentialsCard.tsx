@@ -25,7 +25,7 @@ export function FinancialEssentialsCard() {
   if (isLoading) return null;
 
   return (
-    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5 shadow-sm">
+    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
           <AppText className="text-sm font-semibold tracking-tight text-foreground">

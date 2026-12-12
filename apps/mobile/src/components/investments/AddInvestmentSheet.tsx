@@ -107,7 +107,7 @@ export function AddInvestmentSheet({
             showsVerticalScrollIndicator={false}
           >
             <View
-              className="gap-4 rounded-3xl border p-5 shadow-sm"
+              className="gap-4 rounded-3xl border p-5"
               style={{
                 backgroundColor: theme.surfaceContainerLow || theme.card,
                 borderColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,

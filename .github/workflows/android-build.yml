@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - ui/ocean-slate-minimal
     tags:
       - 'v*'
   workflow_dispatch:
@@ -105,6 +106,7 @@ jobs:
           if [ "$BUILD_TYPE" = "release" ]; then
             echo "Assembling signed Release APK..."
             ./gradlew assembleRelease --no-daemon \
+              -PreactNativeArchitectures=arm64-v8a \
               -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=512m" \
               -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
               -Pandroid.injected.signing.store.password="$STORE_PASS" \
@@ -141,6 +143,10 @@ jobs:
             TAG_NAME="${{ github.ref_name }}"
             RELEASE_NAME="Release $TAG_NAME"
             PRERELEASE=false
+          elif [ "${{ github.ref_name }}" = "ui/ocean-slate-minimal" ]; then
+            TAG_NAME="ui-ocean-slate-minimal"
+            RELEASE_NAME="KashMap Ocean Slate UI build (v$VERSION)"
+            PRERELEASE=true
           else
             TAG_NAME="latest"
             RELEASE_NAME="KashMap Latest Build (v$VERSION)"
@@ -154,17 +160,22 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Prepared APK at: $OUTPUT_APK for release: $TAG_NAME"
 
-      - name: Enforce APK size budget (42 MB)
+      - name: Enforce APK size budget (35-40 MB)
         if: ${{ github.event.inputs.build_type != 'debug' }}
         run: |
           APK_PATH="${{ steps.release_meta.outputs.apk_path }}"
-          MAX_BYTES=$((42 * 1024 * 1024))
+          MIN_BYTES=$((35 * 1024 * 1024))
+          MAX_BYTES=$((40 * 1024 * 1024))
           ACTUAL_BYTES=$(stat -c%s "$APK_PATH")
           ACTUAL_MB=$(awk "BEGIN { printf \"%.1f\", $ACTUAL_BYTES / 1024 / 1024 }")
-          echo "Release APK: ${ACTUAL_MB} MB (budget: 42 MB)"
+          echo "Release APK: ${ACTUAL_MB} MB (budget: 35-40 MB)"
+          echo "### Release APK size: ${ACTUAL_MB} MB" >> "$GITHUB_STEP_SUMMARY"
           if [ "$ACTUAL_BYTES" -gt "$MAX_BYTES" ]; then
-            echo "::error::Release APK is ${ACTUAL_MB} MB, over the 42 MB budget. See apps/mobile/README.md (APK size budget) for how to diagnose bloat."
+            echo "::error::Release APK is ${ACTUAL_MB} MB, over the 40 MB ceiling. See apps/mobile/README.md (APK size budget) for how to diagnose bloat."
             exit 1
+          fi
+          if [ "$ACTUAL_BYTES" -lt "$MIN_BYTES" ]; then
+            echo "::warning::Release APK is ${ACTUAL_MB} MB, under the 35 MB target. Not failing: a smaller APK is not a defect."
           fi
 
       - name: Upload APK as Workflow Artifact

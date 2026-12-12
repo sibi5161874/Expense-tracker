@@ -116,7 +116,7 @@ export default function SignupScreen() {
               style={{ width: 56, height: 56, borderRadius: 28 }}
               resizeMode="cover"
             />
-            <AppText className="text-2xl font-extrabold tracking-tight text-foreground">
+            <AppText className="text-2xl font-bold tracking-tight text-foreground">
               Create KashMap Account
             </AppText>
             <AppText className="text-xs text-muted-foreground">

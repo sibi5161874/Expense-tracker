@@ -20,45 +20,45 @@ type Variant =
 type Size = "sm" | "default" | "lg" | "icon";
 
 const CONTAINER: Record<Variant, string> = {
-  default: "bg-primary border border-primary",
-  primary: "bg-primary border border-primary",
-  tonal: "bg-muted border border-border",
-  elevated: "bg-card border border-border",
-  outline: "border border-border bg-card",
-  secondary: "border border-border bg-transparent",
-  text: "bg-transparent",
-  ghost: "bg-transparent",
-  destructive: "border border-border bg-card",
+  default: "bg-primary active:opacity-90",
+  primary: "bg-primary active:opacity-90",
+  tonal: "bg-primary-container active:bg-primary-container/80",
+  elevated: "bg-surface-container-low active:bg-surface-container-high",
+  outline: "border border-border/80 bg-surface active:bg-muted/50",
+  secondary: "border border-primary bg-transparent active:bg-primary/10",
+  text: "bg-transparent active:bg-muted/40",
+  ghost: "active:bg-muted/50",
+  destructive: "bg-destructive active:opacity-90",
 };
 
 const TEXT: Record<Variant, string> = {
   default: "text-primary-foreground font-semibold",
   primary: "text-primary-foreground font-semibold",
-  tonal: "text-foreground font-semibold",
-  elevated: "text-foreground font-semibold",
+  tonal: "text-on-primary-container font-semibold",
+  elevated: "text-primary font-semibold",
   outline: "text-foreground font-semibold",
-  secondary: "text-foreground font-semibold",
-  text: "text-foreground font-semibold",
+  secondary: "text-primary font-semibold",
+  text: "text-primary font-semibold",
   ghost: "text-foreground font-medium",
-  destructive: "text-foreground font-semibold",
+  destructive: "text-destructive-foreground font-bold",
 };
 
-// Standard 48dp minimum touch target, flat wireframe radius
+// Material 3 / iOS standard touch targets (48dp standard minimum touch target)
 const SIZE_CONFIG: Record<
   Size,
   { height: number; minHeight: number; paddingHorizontal: number; borderRadius: number }
 > = {
-  sm: { height: 42, minHeight: 42, paddingHorizontal: 16, borderRadius: 6 },
-  default: { height: 48, minHeight: 48, paddingHorizontal: 20, borderRadius: 6 },
-  lg: { height: 52, minHeight: 52, paddingHorizontal: 24, borderRadius: 8 },
-  icon: { height: 48, minHeight: 48, paddingHorizontal: 0, borderRadius: 6 },
+  sm: { height: 42, minHeight: 42, paddingHorizontal: 16, borderRadius: 12 },
+  default: { height: 48, minHeight: 48, paddingHorizontal: 20, borderRadius: 14 },
+  lg: { height: 52, minHeight: 52, paddingHorizontal: 24, borderRadius: 16 },
+  icon: { height: 48, minHeight: 48, paddingHorizontal: 0, borderRadius: 14 },
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: "h-10 min-h-[42px] rounded-md px-4",
-  default: "h-12 min-h-[48px] rounded-md px-5",
-  lg: "h-13 min-h-[52px] rounded-lg px-6",
-  icon: "size-12 min-h-[48px] min-w-[48px] rounded-md",
+  sm: "h-10 min-h-[42px] rounded-xl px-4",
+  default: "h-12 min-h-[48px] rounded-xl px-5",
+  lg: "h-13 min-h-[52px] rounded-2xl px-6",
+  icon: "size-12 min-h-[48px] min-w-[48px] rounded-xl",
 };
 
 interface ButtonProps extends Omit<PressableProps, "style"> {

@@ -35,6 +35,21 @@ const ICON_MAP: Record<string, React.ComponentType<{ size?: number; color?: stri
   Sparkles,
 };
 
+const ACRONYMS = new Set(["INR", "SIP", "EMI", "PPF", "EPF", "NPS", "XIRR", "AI", "FD", "ETF"]);
+
+/** Slide copy comes from @repo/shared (also used by web), so sentence-casing happens here. */
+function toSentenceCase(text: string): string {
+  return text
+    .split(" ")
+    .map((word, index) => {
+      const keep = ACRONYMS.has(word.replace(/[^A-Za-z]/g, "").toUpperCase()) || /\d/.test(word);
+      if (keep) return word;
+      const lower = word.toLowerCase();
+      return index === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+    })
+    .join(" ");
+}
+
 export default function OnboardingScreen() {
   const { theme } = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -85,16 +100,16 @@ export default function OnboardingScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Image
             source={require("../../assets/logo.webp")}
-            style={{ width: 28, height: 28, borderRadius: 14 }}
+            style={{ width: 28, height: 28, borderRadius: 8 }}
             resizeMode="cover"
           />
-          <AppText style={{ fontSize: 18, fontWeight: "800", color: theme.foreground, letterSpacing: -0.3 }}>
+          <AppText style={{ fontSize: 18, fontWeight: "600", color: theme.foreground, letterSpacing: -0.2 }}>
             KashMap
           </AppText>
         </View>
         {!isLast && (
           <Pressable onPress={completeOnboarding} hitSlop={14} style={{ padding: 4 }}>
-            <AppText style={{ fontSize: 14, fontWeight: "700", color: theme.primary }}>
+            <AppText style={{ fontSize: 14, fontWeight: "600", color: theme.primary }}>
               Skip
             </AppText>
           </Pressable>
@@ -137,46 +152,47 @@ export default function OnboardingScreen() {
                 gap: 28,
               }}
             >
+              {/* Feature Hero Illustration Squircle */}
               <View
                 style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: 12,
+                  width: 140,
+                  height: 140,
+                  borderRadius: 24,
+                  backgroundColor: theme.primaryContainer,
                   borderWidth: 1,
                   borderColor: theme.border,
-                  backgroundColor: theme.card,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <IconComponent size={40} color={theme.foreground} strokeWidth={1.6} />
+                <IconComponent size={64} color={theme.primary} strokeWidth={1.8} />
               </View>
 
               {/* Text Group */}
               <View style={{ alignItems: "center", gap: 12, paddingHorizontal: 8 }}>
                 <View
                   style={{
-                    backgroundColor: theme.primary + "18",
-                    paddingHorizontal: 10,
+                    backgroundColor: theme.primaryContainer,
+                    paddingHorizontal: 12,
                     paddingVertical: 4,
-                    borderRadius: 12,
+                    borderRadius: 9999,
                   }}
                 >
-                  <AppText style={{ fontSize: 11, fontWeight: "700", color: theme.primary, letterSpacing: 0.8 }}>
-                    {item.badge}
+                  <AppText style={{ fontSize: 12, fontWeight: "500", color: theme.onPrimaryContainer }}>
+                    {toSentenceCase(item.badge)}
                   </AppText>
                 </View>
 
                 <AppText
                   style={{
                     fontSize: 26,
-                    fontWeight: "800",
+                    fontWeight: "600",
                     color: theme.foreground,
                     textAlign: "center",
-                    letterSpacing: -0.5,
+                    letterSpacing: -0.3,
                   }}
                 >
-                  {item.title}
+                  {toSentenceCase(item.title)}
                 </AppText>
 
                 <AppText
@@ -241,7 +257,7 @@ export default function OnboardingScreen() {
             )
           }
         >
-          {isLast ? "Get Started" : "Continue"}
+          {isLast ? "Get started" : "Continue"}
         </Button>
       </View>
     </SafeAreaView>

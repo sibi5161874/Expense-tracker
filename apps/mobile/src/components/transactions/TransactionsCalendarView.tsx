@@ -56,7 +56,7 @@ export function TransactionsCalendarView() {
           <View className="flex-row flex-wrap">
             {WEEKDAY_LABELS.map((label, i) => (
               <View key={`${label}-${i}`} style={{ width: "14.28%" }} className="items-center py-1">
-                <AppText className="text-xs font-semibold uppercase text-muted-foreground">{label}</AppText>
+                <AppText className="text-xs font-semibold text-muted-foreground">{label}</AppText>
               </View>
             ))}
             {cells.map((cell, i) =>

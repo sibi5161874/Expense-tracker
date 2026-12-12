@@ -57,7 +57,7 @@ function NavTabItem({
   const { onPressIn, onPressOut } = usePressScale(0.92);
   const IconComponent = config.icon;
 
-  const activeColor = theme.onSecondaryContainer || theme.primary;
+  const activeColor = theme.primary;
   const inactiveColor = theme.mutedForeground;
 
   return (
@@ -71,20 +71,33 @@ function NavTabItem({
       accessibilityLabel={config.label}
       className="flex-1 items-center justify-center py-2"
     >
-      <View className="h-7 items-center justify-center px-3">
+      {/* M3 Active Indicator Pill (64x32dp) */}
+      <View
+        className={cn(
+          "h-8 w-16 items-center justify-center rounded-full",
+          isFocused ? "bg-primary-container" : "bg-transparent"
+        )}
+        style={[
+          isFocused
+            ? {
+                backgroundColor: theme.primaryContainer,
+              }
+            : null,
+        ]}
+      >
         <IconComponent
-          size={20}
+          size={22}
           color={isFocused ? activeColor : inactiveColor}
-          strokeWidth={isFocused ? 2.2 : 1.6}
+          strokeWidth={isFocused ? 2.4 : 1.8}
         />
       </View>
       <AppText
         className={cn(
-          "mt-1 text-center text-[12px] tracking-wide",
-          isFocused ? "font-semibold text-foreground" : "font-medium text-muted-foreground"
+          "mt-1 text-center text-[12px]",
+          isFocused ? "font-semibold" : "font-medium"
         )}
         style={{
-          color: isFocused ? theme.foreground : theme.mutedForeground,
+          color: isFocused ? theme.primary : theme.mutedForeground,
         }}
       >
         {config.label}
@@ -94,10 +107,10 @@ function NavTabItem({
 }
 
 /**
- * Material 3 / Google Pixel Navigation Bar.
+ * Bottom navigation bar with a primary-container active pill.
  * - 80dp canonical height (+ bottom safe area inset).
  * - Active pill indicator: 64x32dp rounded-full container.
- * - Clean elevation and surface container color.
+ * - Flat card surface with a 1px top border.
  * - Filters out hidden / utility routes automatically.
  */
 export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
@@ -106,13 +119,13 @@ export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
 
   return (
     <View
-      className="border-t border-border bg-card"
+      className="border-t bg-card"
       style={{
         backgroundColor: theme.card,
         borderTopColor: theme.border,
         paddingBottom: Math.max(insets.bottom, 8),
-        paddingTop: 6,
-        minHeight: 64 + Math.max(insets.bottom, 8),
+        paddingTop: 8,
+        minHeight: 80 + Math.max(insets.bottom, 8),
       }}
     >
       <View className="flex-row items-center justify-around px-2">

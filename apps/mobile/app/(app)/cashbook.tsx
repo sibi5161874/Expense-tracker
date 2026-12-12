@@ -113,13 +113,13 @@ export default function CashbookScreen() {
 
         {/* Net Position Hero Card */}
         <Card variant="elevated" className="gap-3">
-          <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Net Debt Position
+          <AppText className="text-xs font-semibold text-muted-foreground">
+            Net debt position
           </AppText>
 
           <View className="flex-row items-center gap-2">
             <AppText
-              className="text-3xl font-extrabold tracking-tight text-foreground"
+              className="text-3xl font-bold tracking-tight text-foreground"
               style={{ fontVariant: ["tabular-nums"] }}
             >
               {formatINR(Math.abs(netPosition))}

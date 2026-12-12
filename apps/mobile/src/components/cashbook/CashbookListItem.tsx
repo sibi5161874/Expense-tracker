@@ -35,7 +35,7 @@ export function CashbookListItem({ entry, onPress, onDelete }: CashbookListItemP
     <View className="px-4">
       <Pressable
         onPress={() => onPress(entry.id)}
-        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 shadow-sm active:bg-accent/40 active:scale-[0.99]"
+        className="mb-2.5 flex-row items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 active:bg-accent/40 active:scale-[0.99]"
       >
         {/* Flow Icon Avatar */}
         <View

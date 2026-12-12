@@ -75,8 +75,8 @@ export default function DividendIncomeReportScreen() {
         <Card variant="elevated" className="p-5 gap-2">
           <View className="flex-row items-center gap-2">
             <Coins size={22} color={theme.success} />
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Dividends Received
+            <AppText className="text-xs font-semibold text-muted-foreground">
+              Total dividends received
             </AppText>
           </View>
           <AmountText value={total} sign="positive" className="text-3xl font-bold" />

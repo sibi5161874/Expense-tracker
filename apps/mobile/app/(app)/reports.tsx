@@ -40,7 +40,7 @@ export default function ReportsHubScreen() {
         {/* Report Sections */}
         {REPORT_SECTIONS.map((section) => (
           <View key={section.title} className="gap-2.5">
-            <AppText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
+            <AppText className="text-xs font-semibold text-muted-foreground px-1">
               {section.title}
             </AppText>
             <Card variant="outlined" className="p-1 gap-1">

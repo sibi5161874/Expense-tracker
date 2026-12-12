@@ -91,7 +91,7 @@ export default function TransactionsScreen() {
       style={{ backgroundColor: theme.background }}
       edges={["top"]}
     >
-      <AppHeader title="Transactions" />
+      <AppHeader showBack={false} />
 
       {/* Top Header */}
       <View className="px-4 pt-2 pb-2 gap-2.5">
