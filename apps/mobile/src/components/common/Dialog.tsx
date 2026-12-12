@@ -75,19 +75,14 @@ export function Dialog({
           style={{
             width: "100%",
             maxWidth: 420,
-            borderRadius: 24,
-            padding: 24,
+            borderRadius: 12,
+            padding: 20,
             gap: 16,
             backgroundColor: theme.card,
             borderWidth: 1,
             borderColor: theme.border,
             opacity,
             transform: [{ scale }],
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.5,
-            shadowRadius: 16,
-            elevation: 10,
           }}
         >
           <View style={{ gap: 6 }}>

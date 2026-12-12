@@ -71,27 +71,11 @@ function NavTabItem({
       accessibilityLabel={config.label}
       className="flex-1 items-center justify-center py-2"
     >
-      {/* M3 Active Indicator Pill (64x32dp) */}
-      <View
-        className={cn(
-          "h-8 w-16 items-center justify-center rounded-full transition-colors duration-150 ease-out",
-          isFocused ? "bg-secondary-container" : "bg-transparent"
-        )}
-        style={[
-          isFocused
-            ? {
-                backgroundColor: theme.secondaryContainer || theme.primaryContainer,
-                transform: [{ scale: 1 }],
-              }
-            : {
-                transform: [{ scale: 0.9 }],
-              },
-        ]}
-      >
+      <View className="h-7 items-center justify-center px-3">
         <IconComponent
-          size={22}
+          size={20}
           color={isFocused ? activeColor : inactiveColor}
-          strokeWidth={isFocused ? 2.4 : 1.8}
+          strokeWidth={isFocused ? 2.2 : 1.6}
         />
       </View>
       <AppText
@@ -122,13 +106,13 @@ export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
 
   return (
     <View
-      className="border-t border-outline-variant/20 bg-card"
+      className="border-t border-border bg-card"
       style={{
-        backgroundColor: theme.surfaceContainer || theme.card,
-        borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
+        backgroundColor: theme.card,
+        borderTopColor: theme.border,
         paddingBottom: Math.max(insets.bottom, 8),
-        paddingTop: 8,
-        minHeight: 80 + Math.max(insets.bottom, 8),
+        paddingTop: 6,
+        minHeight: 64 + Math.max(insets.bottom, 8),
       }}
     >
       <View className="flex-row items-center justify-around px-2">

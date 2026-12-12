@@ -23,41 +23,26 @@ export function Chip({
   selected,
   onPress,
   icon,
-  activeColor,
-  activeTextColor,
 }: ChipProps) {
   const { theme } = useTheme();
-
-  const activeBg = activeColor || theme.primary;
-  const activeBorder = activeColor || theme.primary;
-  const activeText = activeTextColor || theme.onPrimary || "#ffffff";
-
-  const inactiveBg = theme.surfaceContainerLow || theme.card;
-  const inactiveBorder = theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border;
-  const inactiveText = theme.foreground;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      className="h-9 min-h-[36px] flex-row items-center gap-1.5 rounded-full px-4 border active:scale-95"
+      className="h-9 min-h-[36px] flex-row items-center gap-1.5 rounded-md px-3 border"
       style={{
-        backgroundColor: selected ? activeBg : inactiveBg,
-        borderColor: selected ? activeBorder : inactiveBorder,
-        shadowColor: selected ? activeBg : "transparent",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: selected ? 0.25 : 0,
-        shadowRadius: 3,
-        elevation: selected ? 2 : 0,
+        backgroundColor: selected ? theme.primary : theme.card,
+        borderColor: selected ? theme.primary : theme.border,
       }}
     >
       {icon}
       <AppText
-        className="text-xs tracking-wide"
+        className="text-xs"
         style={{
-          color: selected ? activeText : inactiveText,
-          fontWeight: selected ? "700" : "600",
+          color: selected ? theme.onPrimary : theme.foreground,
+          fontWeight: selected ? "700" : "500",
         }}
       >
         {label}

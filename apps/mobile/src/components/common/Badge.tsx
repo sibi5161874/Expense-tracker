@@ -20,18 +20,18 @@ const TONE_TEXT_CLASSES: Record<BadgeTone, string> = {
 };
 
 /** Mirrors apps/web/src/components/shared/StatusBadge.tsx. */
-export function StatusBadge({ tone, children, className }: { tone: BadgeTone; children: string; className?: string }) {
+export function StatusBadge({ tone: _tone, children, className }: { tone: BadgeTone; children: string; className?: string }) {
   return (
-    <View className={cn("self-start rounded-full px-2.5 py-0.5", TONE_CLASSES[tone], className)}>
-      <AppText className={cn("text-xs font-medium", TONE_TEXT_CLASSES[tone])}>{children}</AppText>
+    <View className={cn("self-start rounded-md border border-border bg-card px-2 py-0.5", className)}>
+      <AppText className="text-xs font-medium text-foreground">{children}</AppText>
     </View>
   );
 }
 
-/** Material 3 Notification / Count Badge (Small dot or Large number pill) */
+/** Wireframe Notification / Count Badge */
 export function Badge({
   count,
-  variant = "error",
+  variant: _variant = "error",
   className,
 }: {
   count?: number;
@@ -39,29 +39,19 @@ export function Badge({
   className?: string;
 }) {
   const isDot = count === undefined;
-  const isError = variant === "error";
 
   if (isDot) {
-    return (
-      <View
-        className={cn(
-          "size-2 rounded-full",
-          isError ? "bg-destructive" : "bg-primary",
-          className
-        )}
-      />
-    );
+    return <View className={cn("size-2 rounded-full bg-primary", className)} />;
   }
 
   return (
     <View
       className={cn(
-        "min-w-[18px] h-[18px] rounded-full px-1 items-center justify-center",
-        isError ? "bg-destructive" : "bg-primary",
+        "min-w-[18px] h-[18px] rounded-md border border-border bg-primary px-1 items-center justify-center",
         className
       )}
     >
-      <AppText className="text-[10px] font-bold text-white">
+      <AppText className="text-[10px] font-bold text-primary-foreground">
         {count > 99 ? "99+" : count}
       </AppText>
     </View>

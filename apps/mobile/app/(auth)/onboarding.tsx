@@ -137,23 +137,19 @@ export default function OnboardingScreen() {
                 gap: 28,
               }}
             >
-              {/* Feature Hero Illustration Squircle */}
               <View
                 style={{
-                  width: 140,
-                  height: 140,
-                  borderRadius: 36,
-                  backgroundColor: theme.primaryContainer || "#E0E7FF",
+                  width: 96,
+                  height: 96,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: theme.card,
                   alignItems: "center",
                   justifyContent: "center",
-                  shadowColor: theme.primary,
-                  shadowOffset: { width: 0, height: 10 },
-                  shadowOpacity: 0.2,
-                  shadowRadius: 18,
-                  elevation: 8,
                 }}
               >
-                <IconComponent size={64} color={theme.primary} strokeWidth={1.8} />
+                <IconComponent size={40} color={theme.foreground} strokeWidth={1.6} />
               </View>
 
               {/* Text Group */}

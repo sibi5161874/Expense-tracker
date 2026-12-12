@@ -83,11 +83,8 @@ export function Slider({ value, min, max, onValueChange, step = 1 }: SliderProps
           height: THUMB_SIZE,
           borderRadius: THUMB_SIZE / 2,
           backgroundColor: theme.primary,
-          shadowColor: "#000000",
-          shadowOffset: { width: 0, height: 1 },
-          shadowOpacity: 0.3,
-          shadowRadius: 2,
-          elevation: 3,
+          borderWidth: 1,
+          borderColor: theme.border,
         }}
       />
     </View>

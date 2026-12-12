@@ -33,10 +33,8 @@ export function Fab({
 
   const backgroundColor =
     variant === "surface"
-      ? theme.surfaceContainerHigh || theme.card
-      : variant === "tonal"
-        ? theme.primaryContainer
-        : theme.primary;
+      ? theme.card
+      : theme.primary;
 
   return (
     <Animated.View style={animatedStyle}>
@@ -53,18 +51,15 @@ export function Fab({
           {
             height: size,
             minWidth: size,
-            borderRadius: label ? 28 : 16,
+            borderRadius: 8,
             paddingHorizontal: label ? 20 : 0,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
             gap: 10,
             backgroundColor,
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: theme.mode === "dark" ? 0.45 : 0.22,
-            shadowRadius: 10,
-            elevation: 6,
+            borderWidth: 1,
+            borderColor: theme.border,
           },
           style,
         ]}

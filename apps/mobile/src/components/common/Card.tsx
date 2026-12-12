@@ -17,43 +17,22 @@ interface CardProps extends ViewProps {
  * - Standard 16dp radius (`rounded-2xl`).
  */
 export function Card({
-  variant = "elevated",
+  variant: _variant = "outlined",
   className,
   style,
   ...props
 }: CardProps) {
   const { theme } = useTheme();
 
-  const isElevated = variant === "elevated";
-  const isFilled = variant === "filled";
-  const isOutlined = variant === "outlined";
-
   return (
     <View
-      className={cn(
-        "rounded-2xl p-4",
-        isElevated && "bg-card",
-        isFilled && "bg-surface-container-highest",
-        isOutlined && "bg-card border border-outline-variant/60",
-        className
-      )}
+      className={cn("rounded-lg p-4 bg-card border border-border", className)}
       style={[
-        isElevated && {
+        {
+          backgroundColor: theme.card,
           borderWidth: 1,
           borderColor: theme.border,
-          ...(!theme.amoled && {
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: theme.mode === "dark" ? 0.35 : 0.08,
-            shadowRadius: 4,
-            elevation: 2,
-          }),
-        },
-        isFilled && {
-          backgroundColor: theme.surfaceContainerHighest || theme.card,
-        },
-        isOutlined && {
-          borderColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border,
+          borderRadius: 8,
         },
         style,
       ]}

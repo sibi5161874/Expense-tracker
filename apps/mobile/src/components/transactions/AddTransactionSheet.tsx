@@ -125,20 +125,11 @@ export function AddTransactionSheet({
                   <Pressable
                     key={cfg.type}
                     onPress={() => form.setValue("type", cfg.type)}
-                    className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border py-3 transition-colors"
+                    className="flex-1 flex-row items-center justify-center gap-1.5 rounded-md border py-2.5"
                     style={{
-                      borderWidth: 1.5,
-                      backgroundColor: isSelected
-                        ? theme.primary
-                        : (theme.surfaceContainerLow || theme.card),
-                      borderColor: isSelected
-                        ? theme.primary
-                        : theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-                      shadowColor: isSelected ? theme.primary : "transparent",
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: isSelected ? 0.25 : 0,
-                      shadowRadius: 4,
-                      elevation: isSelected ? 3 : 0,
+                      borderWidth: 1,
+                      backgroundColor: isSelected ? theme.primary : theme.card,
+                      borderColor: isSelected ? theme.primary : theme.border,
                     }}
                   >
                     <Icon size={16} color={isSelected ? (theme.onPrimary || "#FFFFFF") : theme.mutedForeground} strokeWidth={isSelected ? 2.5 : 2} />

@@ -52,49 +52,27 @@ export function TextField({
   const borderColor = error
     ? theme.destructive
     : focused
-      ? theme.primary
-      : theme.outlineVariant || theme.border;
+      ? theme.foreground
+      : theme.border;
 
   const isFilled = variant === "filled";
-  let borderWidth = 1;
-  if (isFilled) {
-    borderWidth = 0;
-  } else if (focused) {
-    borderWidth = 2;
-  }
+  const borderWidth = 1;
 
   return (
     <View className="gap-1.5">
-      <AppText
-        className={cn(
-          "text-xs font-semibold tracking-wider",
-          error
-            ? "text-destructive"
-            : focused
-              ? "text-primary"
-              : "text-muted-foreground"
-        )}
-      >
+      <AppText className="text-xs font-medium text-foreground">
         {label}
       </AppText>
       <View
         className={cn(
-          "flex-row items-center transition-colors duration-150 ease-out",
-          isFilled
-            ? "rounded-t-xl bg-surface-container-highest/70 px-4 border-b-2"
-            : "rounded-xl border bg-card/60 px-4",
+          "flex-row items-center rounded-md border bg-card px-3",
           multiline ? "py-3 min-h-[96px] items-start" : "h-12",
-          focused && "bg-card shadow-sm"
+          isFilled && "bg-muted"
         )}
         style={{
           borderWidth,
-          borderBottomWidth: focused ? 2 : 1,
           borderColor,
-          backgroundColor: isFilled
-            ? undefined
-            : focused
-              ? (theme.surfaceContainerHigh || theme.card)
-              : (theme.surfaceContainerLow || theme.card),
+          backgroundColor: theme.card,
         }}
       >
         {leadingIcon && <View className="mr-3">{leadingIcon}</View>}

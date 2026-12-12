@@ -88,15 +88,12 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
           right: 0,
           bottom: 0,
           maxHeight: "92%",
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          backgroundColor: theme.surfaceContainerLow || theme.card,
+          borderTopLeftRadius: 12,
+          borderTopRightRadius: 12,
+          borderTopWidth: 1,
+          borderColor: theme.border,
+          backgroundColor: theme.card,
           transform: [{ translateY }],
-          shadowColor: "#000000",
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: theme.mode === "dark" ? 0.35 : 0.12,
-          shadowRadius: 12,
-          elevation: 16,
         }}
       >
         {/* M3 Drag Handle (32x4dp) */}
