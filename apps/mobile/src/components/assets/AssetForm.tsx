@@ -9,6 +9,7 @@ import { BottomSheet } from "@/components/common/BottomSheet";
 import { Button } from "@/components/common/Button";
 import { IconButton } from "@/components/common/IconButton";
 import { InlineAlert } from "@/components/common/InlineAlert";
+import { NumberField } from "@/components/common/NumberField";
 import { PickerField } from "@/components/common/PickerField";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
@@ -34,38 +35,6 @@ interface AssetFormProps<S extends z.ZodType<FieldValues>> {
   onClose: () => void;
   onSubmit: (data: z.infer<S>) => Promise<unknown>;
   onDelete?: () => void;
-}
-
-/** Keeps the raw text while typing so "7." and "0.0" survive until the next digit; the
- * form value is the parsed number, or undefined when the field is blank. */
-function NumberInput({
-  label,
-  value,
-  onChange,
-  error,
-}: {
-  label: string;
-  value: unknown;
-  onChange: (next: number | undefined) => void;
-  error?: string;
-}) {
-  const [text, setText] = useState(typeof value === "number" ? String(value) : "");
-  return (
-    <TextField
-      label={label}
-      mono
-      keyboardType="decimal-pad"
-      value={text}
-      placeholder="0"
-      error={error}
-      onChangeText={(next) => {
-        const cleaned = next.replace(/[^0-9.]/g, "");
-        setText(cleaned);
-        const parsed = Number.parseFloat(cleaned);
-        onChange(Number.isFinite(parsed) ? parsed : undefined);
-      }}
-    />
-  );
 }
 
 function capitalise(text: string): string {
@@ -155,7 +124,7 @@ export function AssetForm<S extends z.ZodType<FieldValues>>({
                       />
                     );
                   case "number":
-                    return <NumberInput label={label} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
+                    return <NumberField label={label} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
                   case "date":
                     return (
                       <TextField

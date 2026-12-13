@@ -197,7 +197,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
         visible={activeModal === "cashbook"}
         onClose={handleClose}
         accounts={accounts ?? []}
-        editing={cashbookPrefill ? (cashbookPrefill as CashbookInput) : undefined}
+        initialValues={cashbookPrefill ? (cashbookPrefill as Partial<CashbookInput>) : undefined}
         onSubmit={async (data) => {
           await createCashbook(data);
           handleSuccess();

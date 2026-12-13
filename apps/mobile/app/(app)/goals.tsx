@@ -1,140 +1,145 @@
-import { useState } from "react";
-import { View, ScrollView, ActivityIndicator } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Target } from "lucide-react-native";
-import { useGoals } from "@/hooks/useGoals";
+import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react-native";
 import type { Goal } from "@repo/shared/types";
-import type { GoalInput } from "@repo/shared/schemas";
-
-import { AppText } from "@/components/common/AppText";
+import { canAddGoal } from "@repo/shared/logic";
+import { useGoals } from "@/hooks/useGoals";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { AppHeader } from "@/components/common/AppHeader";
+import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
+import { EmptyState } from "@/components/common/EmptyState";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { Skeleton } from "@/components/common/Skeleton";
 import { GoalCard } from "@/components/goals/GoalCard";
 import { AddGoalSheet } from "@/components/goals/AddGoalSheet";
+import { orderGoals } from "@/lib/goalView";
 import { useTheme } from "@/theme/ThemeProvider";
+
+type SheetState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; goal: Goal };
+
+function GoalsSkeleton() {
+  return (
+    <View className="gap-4" accessibilityLabel="Loading goals">
+      <Skeleton className="h-56 w-full rounded-card" />
+      <View className="flex-row gap-3">
+        <Skeleton className="h-40 flex-1 rounded-card" />
+        <Skeleton className="h-40 flex-1 rounded-card" />
+      </View>
+    </View>
+  );
+}
 
 export default function GoalsScreen() {
   const { theme } = useTheme();
-  const [showAdd, setShowAdd] = useState(false);
-  const [editingGoal, setEditingGoal] = useState<GoalInput | undefined>(undefined);
-
+  const queryClient = useQueryClient();
+  const { tier } = useEntitlements();
   const { data: goals, isLoading, error, createGoal, updateGoal, deleteGoal } = useGoals();
+  const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const goalList = goals ?? [];
-
-  const handleEdit = (goal: Goal) => {
-    setEditingGoal({
-      goal_name: goal.goal_name,
-      category: goal.category,
-      target_amount: goal.target_amount,
-      saved_amount: goal.saved_amount,
-      target_date: goal.target_date,
-      priority: goal.priority,
-    });
-    setShowAdd(true);
-  };
-
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-
-  const featured = goalList[0];
-  const others = goalList.slice(1);
-  const rows: Goal[][] = [];
-  for (let i = 0; i < others.length; i += 2) rows.push(others.slice(i, i + 2));
+  const ordered = useMemo(() => orderGoals(goals ?? []), [goals]);
+  const featured = ordered[0];
+  const others = ordered.slice(1);
+  const pairs: Goal[][] = [];
+  for (let i = 0; i < others.length; i += 2) pairs.push(others.slice(i, i + 2));
 
   const openNewGoal = () => {
-    setEditingGoal(undefined);
-    setShowAdd(true);
+    if (!canAddGoal(ordered.length, tier)) {
+      router.push("/billing");
+      return;
+    }
+    setSheet({ mode: "create" });
   };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries({ queryKey: ["goals"] });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [queryClient]);
+
+  const editingGoal = sheet.mode === "edit" ? sheet.goal : null;
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 20 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="flex-row items-center justify-between">
-          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Goals</AppText>
-          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={openNewGoal}>
+      <AppHeader
+        showBack
+        title="Goals"
+        actions={
+          <Button size="sm" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={openNewGoal}>
             New goal
           </Button>
-        </View>
+        }
+      />
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 20 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+      >
+        {error ? <InlineAlert tone="error">{`Could not load your goals: ${error.message}. Pull down to retry.`}</InlineAlert> : null}
+        {isLoading ? <GoalsSkeleton /> : null}
 
-        {isLoading && (
-          <View className="items-center py-4">
-            <ActivityIndicator size="small" color={theme.primary} />
-          </View>
-        )}
+        {!isLoading && !error && ordered.length === 0 ? <EmptyState illustration="goals" primaryAction={{ onPress: openNewGoal }} /> : null}
 
-        {error && (
-          <View className="rounded-2xl border p-4" style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}>
-            <AppText className="text-xs text-destructive">{error.message}</AppText>
-          </View>
-        )}
+        {featured ? <GoalCard goal={featured} variant="featured" onPress={(goal) => setSheet({ mode: "edit", goal })} /> : null}
 
-        {goalList.length === 0 && !isLoading ? (
-          <View className="items-center justify-center gap-3 p-8">
-            <View className="size-12 items-center justify-center rounded-xl" style={{ backgroundColor: theme.primaryContainer }}>
-              <Target size={22} color={theme.primary} />
-            </View>
-            <AppText className="text-base font-semibold text-foreground">No goals yet</AppText>
-            <AppText className="text-center text-sm text-muted-foreground">
-              Set a target for an emergency fund, a trip, or a big purchase.
-            </AppText>
-            <Button variant="primary" className="rounded-full" onPress={openNewGoal}>
-              Create goal
-            </Button>
-          </View>
-        ) : (
-          <>
-            {featured && (
-              <GoalCard goal={featured} variant="featured" onEdit={handleEdit} onDelete={setDeleteTargetId} />
-            )}
-            {rows.length > 0 && (
-              <View className="gap-3">
-                <AppText className="px-1 text-lg font-semibold text-foreground">Other goals</AppText>
-                {rows.map((row) => (
-                  <View key={row[0].id} className="flex-row gap-3">
-                    {row.map((g) => (
-                      <GoalCard key={g.id} goal={g} variant="tile" onEdit={handleEdit} onDelete={setDeleteTargetId} />
-                    ))}
-                    {row.length === 1 && <View className="flex-1" />}
-                  </View>
+        {pairs.length > 0 ? (
+          <View className="gap-3">
+            <AppText variant="titleLg" className="px-1" accessibilityRole="header">Other goals</AppText>
+            {pairs.map((pair) => (
+              <View key={pair[0]!.id} className="flex-row gap-3">
+                {pair.map((goal) => (
+                  <GoalCard key={goal.id} goal={goal} onPress={(g) => setSheet({ mode: "edit", goal: g })} />
                 ))}
+                {pair.length === 1 ? <View className="flex-1" /> : null}
               </View>
-            )}
-          </>
-        )}
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
+      <AddGoalSheet
+        key={editingGoal?.id ?? sheet.mode}
+        visible={sheet.mode !== "closed"}
+        onClose={() => setSheet({ mode: "closed" })}
+        editing={
+          editingGoal
+            ? {
+                goal_name: editingGoal.goal_name,
+                category: editingGoal.category,
+                target_amount: editingGoal.target_amount,
+                saved_amount: editingGoal.saved_amount,
+                target_date: editingGoal.target_date,
+                priority: editingGoal.priority,
+                icon: editingGoal.icon,
+              }
+            : undefined
+        }
+        onSubmit={(data) => (editingGoal ? updateGoal({ id: editingGoal.id, data }) : createGoal(data))}
+        onDelete={editingGoal ? () => setConfirmDeleteId(editingGoal.id) : undefined}
+      />
+
       <Dialog
-        visible={!!deleteTargetId}
+        visible={confirmDeleteId !== null}
         title="Delete this goal?"
-        description="The goal and its saved progress are removed. You cannot undo this."
+        description="The goal and its saved progress are removed. This cannot be undone."
         confirmLabel="Delete goal"
         cancelLabel="Keep it"
         destructive
         onConfirm={() => {
-          if (deleteTargetId) deleteGoal(deleteTargetId);
-          setDeleteTargetId(null);
+          if (confirmDeleteId) deleteGoal(confirmDeleteId);
+          setConfirmDeleteId(null);
+          setSheet({ mode: "closed" });
         }}
-        onCancel={() => setDeleteTargetId(null)}
-      />
-
-      {/* Add / Edit Goal Bottom Sheet */}
-      <AddGoalSheet
-        visible={showAdd}
-        onClose={() => {
-          setShowAdd(false);
-          setEditingGoal(undefined);
-        }}
-        editing={editingGoal}
-        onSubmit={async (data) => {
-          await createGoal(data);
-          setShowAdd(false);
-          setEditingGoal(undefined);
-        }}
+        onCancel={() => setConfirmDeleteId(null)}
       />
     </SafeAreaView>
   );
