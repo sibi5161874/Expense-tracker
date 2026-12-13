@@ -1,38 +1,33 @@
 import { useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, Easing } from "react-native";
 import { motion } from "@/theme/tokens";
 import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
 
 /**
- * "Press and lift" — scales to motion.pressScale (0.95) on press-in, springs back on
- * press-out/cancel. Built on RN's core Animated API rather than react-native-reanimated
- * (not a dependency of this project) — spring-based scale doesn't need worklets to feel
- * good, and this avoids adding a new native module this late.
+ * Stitch tactile press: scale to 0.97 and fade to 0.85 over 120ms ease-out, then release
+ * back. Transform and opacity only, both on the native driver; skipped under Reduce Motion.
  */
 export function usePressScale(customScale?: number) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const progress = useRef(new Animated.Value(0)).current;
   const reducedMotion = usePrefersReducedMotion();
   const targetScale = customScale ?? motion.pressScale;
 
-  function onPressIn() {
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, targetScale] });
+  const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, motion.pressOpacity] });
+
+  function animateTo(toValue: number) {
     if (reducedMotion) return;
-    Animated.spring(scale, {
-      toValue: targetScale,
+    Animated.timing(progress, {
+      toValue,
+      duration: motion.duration.press,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true,
-      speed: 50,
-      bounciness: 0,
     }).start();
   }
 
-  function onPressOut() {
-    if (reducedMotion) return;
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 30,
-      bounciness: 6,
-    }).start();
-  }
-
-  return { animatedStyle: { transform: [{ scale }] }, onPressIn, onPressOut };
+  return {
+    animatedStyle: { transform: [{ scale }], opacity },
+    onPressIn: () => animateTo(1),
+    onPressOut: () => animateTo(0),
+  };
 }

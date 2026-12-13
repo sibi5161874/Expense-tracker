@@ -5,6 +5,8 @@ import {
   accents,
   neutrals,
   semantic,
+  secondary as secondaryPalette,
+  tints,
   m3Surfaces,
   DEFAULT_ACCENT,
   type AccentKey,
@@ -35,8 +37,12 @@ export interface ResolvedTheme {
   onPrimary: string;
   primaryContainer: string;
   onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
   secondaryContainer: string;
   onSecondaryContainer: string;
+  mintTint: string;
+  lavenderTint: string;
   success: string;
   successForeground: string;
   successSubtle: string;
@@ -81,11 +87,65 @@ function hexToTriplet(hex: string): string {
   return `${r} ${g} ${b}`;
 }
 
+/** Every NativeWind CSS variable the className layer reads, resolved for the current theme.
+ * Used for both the native vars() override and the web document root (portaled sheets on web
+ * render outside the provider's View, so they need the variables on <html>). */
+function buildCssVars(theme: ResolvedTheme): Record<string, string> {
+  return {
+    "--primary": hexToTriplet(theme.primary),
+    "--primary-foreground": hexToTriplet(theme.onPrimary),
+    "--accent": hexToTriplet(theme.primaryContainer),
+    "--accent-foreground": hexToTriplet(theme.onPrimaryContainer),
+    "--background": hexToTriplet(theme.background),
+    "--card": hexToTriplet(theme.card),
+    "--card-foreground": hexToTriplet(theme.foreground),
+    "--foreground": hexToTriplet(theme.foreground),
+    "--muted-foreground": hexToTriplet(theme.mutedForeground),
+    "--border": hexToTriplet(theme.border),
+    "--surface-container-lowest": hexToTriplet(theme.surfaceContainerLowest),
+    "--surface-container-low": hexToTriplet(theme.surfaceContainerLow),
+    "--surface-container": hexToTriplet(theme.surfaceContainer),
+    "--surface-container-high": hexToTriplet(theme.surfaceContainerHigh),
+    "--surface-container-highest": hexToTriplet(theme.surfaceContainerHighest),
+    "--on-surface": hexToTriplet(theme.onSurface),
+    "--on-surface-variant": hexToTriplet(theme.onSurfaceVariant),
+    "--outline": hexToTriplet(theme.outline),
+    "--outline-variant": hexToTriplet(theme.outlineVariant),
+    "--primary-container": hexToTriplet(theme.primaryContainer),
+    "--on-primary-container": hexToTriplet(theme.onPrimaryContainer),
+    "--secondary-container": hexToTriplet(theme.secondaryContainer),
+    "--on-secondary-container": hexToTriplet(theme.onSecondaryContainer),
+    "--secondary": hexToTriplet(theme.surfaceContainer),
+    "--secondary-foreground": hexToTriplet(theme.foreground),
+    "--muted": hexToTriplet(theme.surfaceContainer),
+    "--accent2": hexToTriplet(theme.secondary),
+    "--accent2-foreground": hexToTriplet(theme.onSecondary),
+    "--accent2-subtle": hexToTriplet(theme.secondaryContainer),
+    "--success": hexToTriplet(theme.success),
+    "--success-foreground": hexToTriplet(theme.successForeground),
+    "--success-subtle": hexToTriplet(theme.successSubtle),
+    "--warning": hexToTriplet(theme.warning),
+    "--warning-foreground": hexToTriplet(theme.warningForeground),
+    "--warning-subtle": hexToTriplet(theme.warningSubtle),
+    "--destructive": hexToTriplet(theme.destructive),
+    "--destructive-subtle": hexToTriplet(theme.destructiveSubtle),
+    "--info": hexToTriplet(theme.info),
+    "--info-foreground": hexToTriplet(theme.infoForeground),
+    "--info-subtle": hexToTriplet(theme.infoSubtle),
+    "--chart1": hexToTriplet(theme.primary),
+    "--chart2": hexToTriplet(theme.secondary),
+    "--chart3": hexToTriplet(theme.lavenderTint),
+    "--chart4": hexToTriplet(theme.mintTint),
+    "--chart5": hexToTriplet(theme.outline),
+  };
+}
+
 function resolveTheme(mode: ThemeMode, amoled: boolean, accent: AccentKey, dynamicColor: boolean): ResolvedTheme {
   const n = mode === "dark" && amoled ? neutrals.amoled : neutrals[mode];
   const s = semantic[mode];
   const a = accents[accent][mode];
   const m = mode === "dark" && amoled ? m3Surfaces.amoled : m3Surfaces[mode];
+  const sec = secondaryPalette[mode];
   return {
     mode,
     amoled,
@@ -100,8 +160,12 @@ function resolveTheme(mode: ThemeMode, amoled: boolean, accent: AccentKey, dynam
     onPrimary: a.onPrimary,
     primaryContainer: a.container,
     onPrimaryContainer: a.onContainer,
-    secondaryContainer: a.container,
-    onSecondaryContainer: a.onContainer,
+    secondary: sec.secondary,
+    onSecondary: sec.onSecondary,
+    secondaryContainer: sec.container,
+    onSecondaryContainer: sec.onContainer,
+    mintTint: tints.mint,
+    lavenderTint: tints.lavender,
     success: s.success,
     successForeground: s.successForeground,
     successSubtle: s.successSubtle,
@@ -131,7 +195,7 @@ function resolveTheme(mode: ThemeMode, amoled: boolean, accent: AccentKey, dynam
  * mode/amoled/accent/dynamicColor into one flat ResolvedTheme via useTheme(). NativeWind's
  * own `dark:` classNames keep working independently (colorScheme is still driven by
  * loadThemePreference/saveThemePreference as before) — this provider is additive, for the
- * PRISM OPS token layer specifically, not a replacement for the existing light/dark plumbing.
+ * KashMap token layer specifically, not a replacement for the existing light/dark plumbing.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { colorScheme } = useColorScheme();
@@ -188,29 +252,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (document.body) {
         document.body.style.backgroundColor = theme.background;
       }
-      root.style.setProperty("--background", hexToTriplet(theme.background));
-      root.style.setProperty("--card", hexToTriplet(theme.card));
-      root.style.setProperty("--card-foreground", hexToTriplet(theme.foreground));
-      root.style.setProperty("--foreground", hexToTriplet(theme.foreground));
-      root.style.setProperty("--muted-foreground", hexToTriplet(theme.mutedForeground));
-      root.style.setProperty("--border", hexToTriplet(theme.border));
-      root.style.setProperty("--primary", hexToTriplet(theme.primary));
-      root.style.setProperty("--primary-foreground", hexToTriplet(theme.onPrimary));
-      root.style.setProperty("--accent", hexToTriplet(theme.primaryContainer));
-      root.style.setProperty("--accent-foreground", hexToTriplet(theme.onPrimaryContainer));
-      root.style.setProperty("--surface-container-lowest", hexToTriplet(theme.surfaceContainerLowest));
-      root.style.setProperty("--surface-container-low", hexToTriplet(theme.surfaceContainerLow));
-      root.style.setProperty("--surface-container", hexToTriplet(theme.surfaceContainer));
-      root.style.setProperty("--surface-container-high", hexToTriplet(theme.surfaceContainerHigh));
-      root.style.setProperty("--surface-container-highest", hexToTriplet(theme.surfaceContainerHighest));
-      root.style.setProperty("--on-surface", hexToTriplet(theme.onSurface));
-      root.style.setProperty("--on-surface-variant", hexToTriplet(theme.onSurfaceVariant));
-      root.style.setProperty("--outline", hexToTriplet(theme.outline));
-      root.style.setProperty("--outline-variant", hexToTriplet(theme.outlineVariant));
-      root.style.setProperty("--primary-container", hexToTriplet(theme.primaryContainer));
-      root.style.setProperty("--on-primary-container", hexToTriplet(theme.onPrimaryContainer));
-      root.style.setProperty("--secondary-container", hexToTriplet(theme.secondaryContainer));
-      root.style.setProperty("--on-secondary-container", hexToTriplet(theme.onSecondaryContainer));
+      for (const [name, value] of Object.entries(buildCssVars(theme))) {
+        root.style.setProperty(name, value);
+      }
     }
   }, [theme, mode]);
 
@@ -219,36 +263,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // already-written screens pick up the selected accent immediately too, not just new code
   // written against useTheme() directly. Wrapping in a single flex-1 View costs nothing
   // layout-wise (vars() only needs *a* node in the tree to attach the override to).
-  const cssVarOverrides = useMemo(
-    () =>
-      vars({
-        "--primary": hexToTriplet(theme.primary),
-        "--primary-foreground": hexToTriplet(theme.onPrimary),
-        "--accent": hexToTriplet(theme.primaryContainer),
-        "--accent-foreground": hexToTriplet(theme.onPrimaryContainer),
-        "--background": hexToTriplet(theme.background),
-        "--card": hexToTriplet(theme.card),
-        "--card-foreground": hexToTriplet(theme.foreground),
-        "--foreground": hexToTriplet(theme.foreground),
-        "--muted-foreground": hexToTriplet(theme.mutedForeground),
-        "--border": hexToTriplet(theme.border),
-        // Material 3 (M3) Surface & Container Variables
-        "--surface-container-lowest": hexToTriplet(theme.surfaceContainerLowest),
-        "--surface-container-low": hexToTriplet(theme.surfaceContainerLow),
-        "--surface-container": hexToTriplet(theme.surfaceContainer),
-        "--surface-container-high": hexToTriplet(theme.surfaceContainerHigh),
-        "--surface-container-highest": hexToTriplet(theme.surfaceContainerHighest),
-        "--on-surface": hexToTriplet(theme.onSurface),
-        "--on-surface-variant": hexToTriplet(theme.onSurfaceVariant),
-        "--outline": hexToTriplet(theme.outline),
-        "--outline-variant": hexToTriplet(theme.outlineVariant),
-        "--primary-container": hexToTriplet(theme.primaryContainer),
-        "--on-primary-container": hexToTriplet(theme.onPrimaryContainer),
-        "--secondary-container": hexToTriplet(theme.secondaryContainer),
-        "--on-secondary-container": hexToTriplet(theme.onSecondaryContainer),
-      }),
-    [theme]
-  );
+  const cssVarOverrides = useMemo(() => vars(buildCssVars(theme)), [theme]);
 
   return (
     <ThemeContext.Provider value={{ theme, loaded, setAmoled, setAccent, setDynamicColor }}>

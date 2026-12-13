@@ -22,3 +22,9 @@ overrides:
   # generator), patched same-major — same transitive-bump treatment, pulled in by Expo's
   # Metro/router tooling.
   nanoid@<3.3.18: ">=3.3.18"
+packageExtensions:
+  # react-native-worklets' Babel plugin requires @babel/generator without declaring it;
+  # without hoisting (pnpm 11 ignores .npmrc's shamefully-hoist) jest's babel-jest fails.
+  react-native-worklets:
+    dependencies:
+      '@babel/generator': '^7.25.0'

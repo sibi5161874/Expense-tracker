@@ -13,13 +13,14 @@ interface FabProps extends Omit<PressableProps, "style"> {
   style?: StyleProp<ViewStyle>;
 }
 
-/**
- * Material 3 Floating Action Button (FAB).
- * - Standard FAB: 56x56dp with 16dp radius (`rounded-2xl`).
- * - Extended FAB: 56dp height with pill shape (`rounded-full`) and horizontal padding.
- * - Elevation Level 3 resting with spring press scale.
- * - Variants: Primary, Surface, and Tonal.
- */
+const BACKGROUND: Record<FabVariant, "primary" | "surfaceContainerHigh" | "primaryContainer"> = {
+  primary: "primary",
+  surface: "surfaceContainerHigh",
+  tonal: "primaryContainer",
+};
+
+/** Stitch quick-add button: 48dp emerald circle (pill when labelled), flat with a faint
+ * same-colour ring instead of a drop shadow. */
 export function Fab({
   icon,
   label,
@@ -28,19 +29,14 @@ export function Fab({
   ...props
 }: FabProps) {
   const { theme } = useTheme();
-  const { animatedStyle, onPressIn, onPressOut } = usePressScale(0.94);
-  const size = 56;
-
-  const backgroundColor =
-    variant === "surface"
-      ? theme.surfaceContainerHigh || theme.card
-      : variant === "tonal"
-        ? theme.primaryContainer
-        : theme.primary;
+  const { animatedStyle, onPressIn, onPressOut } = usePressScale();
+  const size = label ? 52 : 48;
+  const backgroundColor = theme[BACKGROUND[variant]];
 
   return (
     <Animated.View style={animatedStyle}>
       <Pressable
+        accessibilityRole="button"
         onPressIn={(e) => {
           onPressIn();
           props.onPressIn?.(e);
@@ -53,18 +49,15 @@ export function Fab({
           {
             height: size,
             minWidth: size,
-            borderRadius: label ? 28 : 16,
+            borderRadius: 9999,
             paddingHorizontal: label ? 20 : 0,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
             gap: 10,
             backgroundColor,
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: theme.mode === "dark" ? 0.45 : 0.22,
-            shadowRadius: 10,
-            elevation: 6,
+            borderWidth: 1,
+            borderColor: `${backgroundColor}33`,
           },
           style,
         ]}

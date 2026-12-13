@@ -1,115 +1,98 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Dimensions, Easing, Modal, Pressable } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, Dimensions, Easing, Modal, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/ThemeProvider";
-import { m3Motion } from "@/theme/tokens";
+import { motion } from "@/theme/tokens";
+import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
 
 interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
   children: ReactNode;
+  /** Read by screen readers when the sheet opens. */
+  accessibilityLabel?: string;
 }
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
-
-const entranceEasing = Easing.bezier(
-  m3Motion.easing.emphasizedDecelerate.x1,
-  m3Motion.easing.emphasizedDecelerate.y1,
-  m3Motion.easing.emphasizedDecelerate.x2,
-  m3Motion.easing.emphasizedDecelerate.y2
-);
-
-const exitEasing = Easing.bezier(
-  m3Motion.easing.emphasizedAccelerate.x1,
-  m3Motion.easing.emphasizedAccelerate.y1,
-  m3Motion.easing.emphasizedAccelerate.x2,
-  m3Motion.easing.emphasizedAccelerate.y2
-);
+const enterEasing = Easing.bezier(motion.easeOut.x1, motion.easeOut.y1, motion.easeOut.x2, motion.easeOut.y2);
+const exitEasing = Easing.bezier(motion.easeIn.x1, motion.easeIn.y1, motion.easeIn.x2, motion.easeIn.y2);
 
 /**
- * Material 3 Bottom Sheet Component.
- * - 28dp top corners (`rounded-t-3xl` / M3 extra-large radius).
- * - 32x4dp drag handle on top.
- * - Resting surface container elevation.
- * - Material 3 Emphasized Decelerate entrance (500ms) and Emphasized Accelerate exit (200ms).
+ * Stitch sheet: 24dp top corners, 32x4 handle, hairline lit top edge, 250ms entrance on
+ * cubic-bezier(0.2, 0.9, 0.3, 1) with a 150ms backdrop fade. The Modal stays mounted until
+ * the exit animation finishes so closing is never an abrupt cut.
  */
-export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, children, accessibilityLabel }: BottomSheetProps) {
   const { theme } = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
 
   useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: m3Motion.duration.long2,
-          easing: entranceEasing,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: m3Motion.duration.medium2,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: SCREEN_HEIGHT,
-          duration: m3Motion.duration.short4,
-          easing: exitEasing,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: m3Motion.duration.short3,
-          useNativeDriver: true,
-        }),
-      ]).start();
+    if (visible) setMounted(true);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (reducedMotion) {
+      translateY.setValue(visible ? 0 : SCREEN_HEIGHT);
+      backdropOpacity.setValue(visible ? 1 : 0);
+      if (!visible) setMounted(false);
+      return;
     }
-  }, [visible, translateY, backdropOpacity]);
+    const animation = visible
+      ? Animated.parallel([
+          Animated.timing(translateY, { toValue: 0, duration: motion.duration.sheet, easing: enterEasing, useNativeDriver: true }),
+          Animated.timing(backdropOpacity, { toValue: 1, duration: motion.duration.fast, useNativeDriver: true }),
+        ])
+      : Animated.parallel([
+          Animated.timing(translateY, { toValue: SCREEN_HEIGHT, duration: motion.duration.base, easing: exitEasing, useNativeDriver: true }),
+          Animated.timing(backdropOpacity, { toValue: 0, duration: motion.duration.fast, useNativeDriver: true }),
+        ]);
+    animation.start(({ finished }) => {
+      if (finished && !visible) setMounted(false);
+    });
+  }, [visible, mounted, reducedMotion, translateY, backdropOpacity]);
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={{ flex: 1 }} onPress={onClose}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable
+        style={{ flex: 1 }}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close sheet"
+      >
         <Animated.View
           style={{
             flex: 1,
             backgroundColor: "#000000",
-            opacity: backdropOpacity.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] }),
+            opacity: backdropOpacity.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] }),
           }}
         />
       </Pressable>
       <Animated.View
+        accessibilityViewIsModal
+        accessibilityLabel={accessibilityLabel}
         style={{
           position: "absolute",
           left: 0,
           right: 0,
           bottom: 0,
           maxHeight: "92%",
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          backgroundColor: theme.surfaceContainerLow || theme.card,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderTopWidth: 1,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderColor: theme.outlineVariant,
+          backgroundColor: theme.surfaceContainerLowest,
           transform: [{ translateY }],
-          shadowColor: "#000000",
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: theme.mode === "dark" ? 0.35 : 0.12,
-          shadowRadius: 12,
-          elevation: 16,
         }}
       >
-        {/* M3 Drag Handle (32x4dp) */}
-        <Pressable onPress={() => {}} className="items-center py-3">
-          <Animated.View
-            style={{
-              width: 32,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: theme.outlineVariant || theme.border,
-            }}
-          />
-        </Pressable>
+        <View className="items-center pb-2 pt-3" importantForAccessibility="no">
+          <View style={{ width: 32, height: 4, borderRadius: 2, backgroundColor: theme.outline, opacity: 0.4 }} />
+        </View>
         <SafeAreaView edges={["bottom"]}>{children}</SafeAreaView>
       </Animated.View>
     </Modal>

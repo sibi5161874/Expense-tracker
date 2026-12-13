@@ -2,114 +2,102 @@
 @tailwind components;
 @tailwind utilities;
 
-/* PRISM OPS — apps/mobile's OWN token set as of this file. This deliberately stopped
-   mirroring apps/web/src/app/globals.css (confirmed decision, not an oversight): mobile now
-   has its own accent-picker/AMOLED system with no web equivalent. Do NOT port these values
-   back into apps/web/src/app/globals.css, and don't assume a color here also exists on web.
-   Canonical source for anything beyond raw CSS vars (accents, radius categories, typography,
-   spacing) is apps/mobile/src/theme/tokens.ts — this file only carries what NativeWind's
-   `dark:` className mechanism needs (background/card/foreground/border/semantic base
-   values); accent + AMOLED overrides are applied at runtime via ThemeProvider, not here. */
+/* KashMap mobile tokens (Stitch "Calm Editorial Fintech"). Source of truth is
+   src/theme/tokens.ts; ThemeProvider overrides every variable below at runtime for the
+   resolved mode, AMOLED and accent. These static values only cover the first frame before
+   preferences load, so keep them equal to tokens.ts light and dark (emerald accent). */
 :root {
-  /* Static defaults matching theme/tokens.ts's neutrals.light + accents.ocean.light — the
-     values ThemeProvider's vars() override replaces at runtime once preferences load. Kept
-     in sync by hand (there are only two blocks); see tokens.ts for the source hex. */
-  --background: 244 245 247;
-  --foreground: 26 26 26;
+  --background: 247 248 246;
+  --foreground: 17 20 18;
   --card: 255 255 255;
-  --card-foreground: 26 26 26;
-  --primary: 25 103 210;
+  --card-foreground: 17 20 18;
+  --primary: 21 128 61;
   --primary-foreground: 255 255 255;
-  --secondary: 241 243 244;
-  --secondary-foreground: 26 26 26;
-  --muted: 241 243 244;
-  --muted-foreground: 91 100 114;
-  --accent: 211 227 253;
-  --accent-foreground: 11 61 145;
+  --secondary: 236 239 233;
+  --secondary-foreground: 17 20 18;
+  --muted: 236 239 233;
+  --muted-foreground: 75 84 77;
+  --accent: 232 247 236;
+  --accent-foreground: 11 70 34;
   --accent2: 142 36 170;
   --accent2-foreground: 255 255 255;
-  --accent2-subtle: 243 229 245;
-  --destructive: 211 47 47;
-  --destructive-subtle: 253 236 234;
-  --success: 35 152 72;
-  --success-foreground: 247 254 248;
-  --success-subtle: 219 248 222;
-  --warning: 181 121 10;
-  --warning-foreground: 47 30 1;
-  --warning-subtle: 255 240 204;
-  --info: 25 118 210;
+  --accent2-subtle: 245 232 250;
+  --destructive: 220 38 38;
+  --destructive-subtle: 254 226 226;
+  --success: 21 128 61;
+  --success-foreground: 255 255 255;
+  --success-subtle: 232 247 236;
+  --warning: 180 83 9;
+  --warning-foreground: 255 255 255;
+  --warning-subtle: 254 243 199;
+  --info: 29 78 216;
   --info-foreground: 255 255 255;
-  --info-subtle: 227 242 253;
-  --border: 221 225 230;
-  /* Material 3 (M3) Surface Containers & Tonal Tokens */
+  --info-subtle: 224 231 255;
+  --border: 223 228 221;
   --surface-container-lowest: 255 255 255;
-  --surface-container-low: 247 242 250;
-  --surface-container: 243 237 247;
-  --surface-container-high: 236 230 240;
-  --surface-container-highest: 230 224 233;
-  --on-surface: 29 27 32;
-  --on-surface-variant: 73 69 79;
-  --outline: 121 116 126;
-  --outline-variant: 202 196 208;
-  --primary-container: 211 227 253;
-  --on-primary-container: 11 61 145;
-  --secondary-container: 217 223 246;
-  --on-secondary-container: 64 70 89;
-  --chart1: 25 118 210;
+  --surface-container-low: 243 245 242;
+  --surface-container: 236 239 233;
+  --surface-container-high: 228 232 225;
+  --surface-container-highest: 220 225 217;
+  --on-surface: 17 20 18;
+  --on-surface-variant: 75 84 77;
+  --outline: 115 124 117;
+  --outline-variant: 223 228 221;
+  --primary-container: 232 247 236;
+  --on-primary-container: 11 70 34;
+  --secondary-container: 245 232 250;
+  --on-secondary-container: 85 0 106;
+  --chart1: 21 128 61;
   --chart2: 142 36 170;
-  --chart3: 167 74 140;
-  --chart4: 53 102 184;
-  --chart5: 119 112 104;
+  --chart3: 176 159 255;
+  --chart4: 184 233 134;
+  --chart5: 115 124 117;
 }
 
 .dark {
-    /* Matching theme/tokens.ts's neutrals.dark + accents.ocean.dark. Note this is no longer
-       pure black by default — AMOLED (true #000000) is a separate, opt-in runtime override
-       (ThemeProvider), not this class's baseline. */
-    --background: 18 18 18;
-    --foreground: 230 230 230;
-    --card: 30 30 30;
-    --card-foreground: 230 230 230;
-    --primary: 138 180 248;
-    --primary-foreground: 26 26 26;
-    --secondary: 30 30 30;
-    --secondary-foreground: 230 230 230;
-    --muted: 30 30 30;
-    --muted-foreground: 168 173 180;
-    --accent: 30 58 95;
-    --accent-foreground: 211 227 253;
-    --accent2: 156 39 176;
-    --accent2-foreground: 255 255 255;
-    --accent2-subtle: 42 15 48;
-    --destructive: 229 57 53;
-    --destructive-subtle: 58 20 20;
-    --success: 75 184 102;
-    --success-foreground: 3 12 4;
-    --success-subtle: 12 49 22;
-    --warning: 236 179 60;
-    --warning-foreground: 31 20 1;
-    --warning-subtle: 58 43 7;
-    --info: 33 150 243;
-    --info-foreground: 255 255 255;
-    --info-subtle: 13 42 68;
-    --border: 46 46 46;
-    /* Material 3 (M3) Surface Containers & Tonal Tokens */
-    --surface-container-lowest: 15 13 19;
-    --surface-container-low: 29 27 32;
-    --surface-container: 33 31 38;
-    --surface-container-high: 43 41 48;
-    --surface-container-highest: 54 52 59;
-    --on-surface: 230 224 233;
-    --on-surface-variant: 202 196 208;
-    --outline: 147 143 153;
-    --outline-variant: 73 69 79;
-    --primary-container: 30 58 95;
-    --on-primary-container: 211 227 253;
-    --secondary-container: 64 70 89;
-    --on-secondary-container: 220 226 249;
-    --chart1: 33 150 243;
-    --chart2: 156 39 176;
-    --chart3: 210 114 180;
-    --chart4: 88 142 231;
-    --chart5: 163 158 148;
+  --background: 11 12 11;
+  --foreground: 244 246 244;
+  --card: 22 24 22;
+  --card-foreground: 244 246 244;
+  --primary: 34 197 94;
+  --primary-foreground: 5 46 22;
+  --secondary: 28 30 28;
+  --secondary-foreground: 244 246 244;
+  --muted: 28 30 28;
+  --muted-foreground: 163 171 165;
+  --accent: 20 83 45;
+  --accent-foreground: 220 252 231;
+  --accent2: 206 100 232;
+  --accent2-foreground: 52 0 66;
+  --accent2-subtle: 74 14 92;
+  --destructive: 248 113 113;
+  --destructive-subtle: 59 18 18;
+  --success: 34 197 94;
+  --success-foreground: 5 46 22;
+  --success-subtle: 15 46 27;
+  --warning: 251 191 36;
+  --warning-foreground: 69 26 3;
+  --warning-subtle: 58 42 8;
+  --info: 147 197 253;
+  --info-foreground: 11 26 51;
+  --info-subtle: 19 35 63;
+  --border: 42 45 42;
+  --surface-container-lowest: 7 8 7;
+  --surface-container-low: 22 24 22;
+  --surface-container: 28 30 28;
+  --surface-container-high: 34 37 34;
+  --surface-container-highest: 43 46 43;
+  --on-surface: 244 246 244;
+  --on-surface-variant: 163 171 165;
+  --outline: 120 128 122;
+  --outline-variant: 42 45 42;
+  --primary-container: 20 83 45;
+  --on-primary-container: 220 252 231;
+  --secondary-container: 74 14 92;
+  --on-secondary-container: 245 208 254;
+  --chart1: 34 197 94;
+  --chart2: 206 100 232;
+  --chart3: 176 159 255;
+  --chart4: 152 245 166;
+  --chart5: 120 128 122;
 }

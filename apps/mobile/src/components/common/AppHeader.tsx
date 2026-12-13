@@ -1,55 +1,79 @@
-import { useState } from "react";
-import {
-  Alert,
-  View,
-  Image,
-  Pressable,
-  Modal,
-  ScrollView,
-  Animated,
-  Dimensions,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState, type ReactNode } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
-  Sliders,
-  Settings,
-  CreditCard,
-  Sparkles,
-  MessageSquare,
-  LogOut,
-  X,
-  ChevronLeft,
+  ArrowLeft,
   ChevronRight,
-  ShieldCheck,
   Compass,
+  CreditCard,
+  Eye,
+  EyeOff,
+  IndianRupee,
+  LogOut,
+  MessageSquare,
+  Settings,
+  Sliders,
+  type LucideIcon,
 } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
+import { useTheme } from "@/theme/ThemeProvider";
 import { AppText } from "@/components/common/AppText";
+import { BottomSheet } from "@/components/common/BottomSheet";
 import { Dialog } from "@/components/common/Dialog";
+import { IconButton } from "@/components/common/IconButton";
+import { usePrivacy } from "@/lib/privacy";
 
 interface AppHeaderProps {
+  /** Page title. Omit on the dashboard to show the KashMap brand lockup. */
   title?: string;
+  /** Second line under the title (a greeting, a ticker's full name). */
+  subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
+  /** Trailing actions. Defaults to the Incognito toggle and the account menu. */
+  actions?: ReactNode;
 }
 
-export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProps) {
+function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function displayNameFrom(email: string | undefined): string | undefined {
+  if (!email) return undefined;
+  const local = email.split("@")[0]?.split(/[._-]/)[0];
+  if (!local) return undefined;
+  return local.charAt(0).toUpperCase() + local.slice(1);
+}
+
+/** Toggles Incognito masking for every AmountText on screen. */
+export function IncognitoToggle() {
   const { theme } = useTheme();
-  const { user, signOut } = useAuth();
+  const { masked, toggleMasked } = usePrivacy();
+  const Icon = masked ? EyeOff : Eye;
+  return (
+    <IconButton
+      onPress={toggleMasked}
+      accessibilityLabel={masked ? "Show amounts" : "Hide amounts"}
+      accessibilityState={{ selected: masked }}
+     icon={<Icon size={20} color={theme.onSurfaceVariant} />} />
+  );
+}
+
+/**
+ * Stitch 56dp header on a translucent surface with a hairline bottom edge. Three shapes:
+ * brand lockup (dashboard), tab-root title, and back-arrow inner page.
+ */
+export function AppHeader({ title, subtitle, showBack, onBack, actions }: AppHeaderProps) {
+  const { theme } = useTheme();
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
-  const email = user?.email ?? "User";
-  const initials = email.slice(0, 2).toUpperCase();
-
-  function navigateTo(path: Href) {
-    setMenuOpen(false);
-    setTimeout(() => {
-      router.push(path);
-    }, 150);
-  }
+  const isBrand = !title;
+  const name = user?.is_anonymous ? undefined : displayNameFrom(user?.email);
+  const brandSubtitle = name ? `${greetingFor(new Date())}, ${name}` : greetingFor(new Date());
 
   function handleBack() {
     if (onBack) {
@@ -58,280 +82,147 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
     }
     if (router.canGoBack()) {
       router.back();
-    } else {
-      router.replace("/more");
+      return;
     }
-  }
-
-  function handleSignOutPrompt() {
-    setMenuOpen(false);
-    setConfirmSignOut(true);
+    router.replace("/more");
   }
 
   return (
     <>
       <View
+        accessibilityRole="header"
+        className="flex-row items-center justify-between gap-2 px-4"
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 16,
-          paddingVertical: 12,
+          height: 56,
+          backgroundColor: `${theme.background}D9`,
           borderBottomWidth: 1,
-          borderBottomColor: theme.border,
-          backgroundColor: theme.background,
+          borderBottomColor: theme.outlineVariant,
         }}
       >
-        {/* Left: Brand Identity */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
           {showBack && (
-            <Pressable
-              onPress={handleBack}
-              hitSlop={2}
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: pressed ? theme.surfaceContainerHigh : theme.card,
-                borderWidth: 1,
-                borderColor: theme.border,
-                marginRight: 0,
-              })}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <ChevronLeft size={20} color={theme.foreground} />
-            </Pressable>
+            <IconButton onPress={handleBack} accessibilityLabel="Go back" icon={<ArrowLeft size={22} color={theme.onSurface} />} />
           )}
-
-          <Pressable
-            onPress={() => router.push("/dashboard")}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-          >
-            {/* Real Web App Logo */}
-            <Image
-              source={require("../../../assets/logo.webp")}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 12,
-              }}
-              resizeMode="cover"
-            />
-
-            <AppText style={{ fontSize: 20, fontWeight: "600", letterSpacing: -0.2, color: theme.foreground }}>
-              KashMap
+          {isBrand && (
+            <View
+              className="h-8 w-8 items-center justify-center rounded-md"
+              style={{ backgroundColor: theme.primary }}
+              importantForAccessibility="no-hide-descendants"
+            >
+              <IndianRupee size={18} color={theme.onPrimary} strokeWidth={2.25} />
+            </View>
+          )}
+          <View className="min-w-0 flex-1">
+            <AppText variant="titleMd" numberOfLines={1}>
+              {title ?? "KashMap"}
             </AppText>
-          </Pressable>
+            {(subtitle ?? (isBrand ? brandSubtitle : undefined)) && (
+              <AppText variant="labelSm" className="text-on-surface-variant" numberOfLines={1}>
+                {subtitle ?? brandSubtitle}
+              </AppText>
+            )}
+          </View>
         </View>
 
-        {/* Right: Signature Profile Avatar */}
-        <Pressable
-          onPress={() => setMenuOpen(true)}
-          style={({ pressed }) => [
-            {
-              flexDirection: "row",
-              alignItems: "center",
-              padding: 2,
-              borderRadius: 24,
-              borderWidth: 1.5,
-              borderColor: theme.primary,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: theme.primaryContainer,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AppText style={{ fontSize: 13, fontWeight: "700", color: theme.primary }}>
-              {initials}
-            </AppText>
-          </View>
-        </Pressable>
+        <View className="flex-row items-center gap-1">
+          {actions ?? (
+            <>
+              <IncognitoToggle />
+              <AccountButton onPress={() => setMenuOpen(true)} email={user?.email} />
+            </>
+          )}
+        </View>
       </View>
 
-      {/* Signature Profile Menu Sheet */}
-      <Modal
-        visible={menuOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMenuOpen(false)}
-        statusBarTranslucent
-      >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
-          <Pressable style={{ flex: 1 }} onPress={() => setMenuOpen(false)} />
-          <SafeAreaView
-            edges={["bottom"]}
-            style={{
-              backgroundColor: theme.card,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              borderTopWidth: 1,
-              borderColor: theme.border,
-              paddingTop: 8,
-              maxHeight: "85%",
-            }}
-          >
-            {/* Grab Handle */}
-            <View
-              style={{
-                width: 36,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: theme.outlineVariant || "#88888840",
-                alignSelf: "center",
-                marginBottom: 12,
-              }}
-            />
+      <AccountMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
+    </>
+  );
+}
 
-            {/* Menu Header / User Identity Card */}
-            <View
-              style={{
-                paddingHorizontal: 20,
-                paddingBottom: 16,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}20` : "#88888820",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View
-                  style={{
-                    width: 46,
-                    height: 46,
-                    borderRadius: 23,
-                    backgroundColor: theme.primaryContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderWidth: 1,
-                    borderColor: theme.primary + "30",
-                  }}
-                >
-                  <AppText style={{ fontSize: 17, fontWeight: "700", color: theme.primary }}>
-                    {initials}
-                  </AppText>
-                </View>
-                <View style={{ gap: 2 }}>
-                  <AppText style={{ fontSize: 16, fontWeight: "700", color: theme.foreground }}>
-                    {email}
-                  </AppText>
-                  <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
-                    Personal account
-                  </AppText>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={() => setMenuOpen(false)}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: theme.surfaceContainerHighest || "#88888815",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <X size={18} color={theme.foreground} />
-              </Pressable>
-            </View>
-
-            {/* Navigation Options List */}
-            <ScrollView
-              contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4 }}
-              showsVerticalScrollIndicator={false}
-            >
-              <MenuItem
-                icon={<Sliders size={20} color={theme.primary} />}
-                title="Config & master data"
-                subtitle="Accounts, categories, budget limits, recurring"
-                onPress={() => navigateTo("/config")}
-                theme={theme}
-              />
-              <MenuItem
-                icon={<Settings size={20} color={theme.primary} />}
-                title="Settings & appearance"
-                subtitle="Theme, accent color, profile"
-                onPress={() => navigateTo("/settings")}
-                theme={theme}
-              />
-              <MenuItem
-                icon={<CreditCard size={20} color={theme.primary} />}
-                title="Billing & subscription"
-                subtitle="Pro plan, trial status, payment history"
-                onPress={() => navigateTo("/billing")}
-                theme={theme}
-              />
-              <MenuItem
-                icon={<Compass size={20} color={theme.primary} />}
-                title="App tour"
-                subtitle="Replay the feature walkthrough"
-                onPress={() => navigateTo("/onboarding")}
-                theme={theme}
-              />
-              <MenuItem
-                icon={<MessageSquare size={20} color={theme.primary} />}
-                title="Feedback & roadmap"
-                subtitle="Report a bug or suggest a feature"
-                onPress={() => navigateTo("/feedback")}
-                theme={theme}
-              />
-
-              {/* Sign Out Button */}
-              <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}20` : "#88888820" }}>
-                <Pressable
-                  onPress={handleSignOutPrompt}
-                  style={({ pressed }) => [
-                    {
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 14,
-                      paddingVertical: 12,
-                      paddingHorizontal: 14,
-                      borderRadius: 16,
-                      backgroundColor: pressed ? theme.destructive + "15" : "transparent",
-                    },
-                  ]}
-                >
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
-                      backgroundColor: theme.destructive + "18",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <LogOut size={18} color={theme.destructive} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={{ fontSize: 15, fontWeight: "600", color: theme.destructive }}>
-                      Sign out
-                    </AppText>
-                    <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
-                      End the session on this device
-                    </AppText>
-                  </View>
-                </Pressable>
-              </View>
-            </ScrollView>
-          </SafeAreaView>
+function AccountButton({ onPress, email }: { onPress: () => void; email: string | undefined }) {
+  const { theme } = useTheme();
+  const initials = (email ?? "G").slice(0, 1).toUpperCase();
+  return (
+    <IconButton
+      onPress={onPress}
+      accessibilityLabel="Account menu"
+      icon={
+        <View
+          className="h-8 w-8 items-center justify-center rounded-full"
+          style={{ backgroundColor: theme.primaryContainer }}
+        >
+          <AppText className="text-sm font-semibold" style={{ color: theme.onPrimaryContainer }}>
+            {initials}
+          </AppText>
         </View>
-      </Modal>
+      }
+    />
+  );
+}
 
-      {/* React Native Sign Out Confirmation Dialog */}
+interface MenuEntry {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  href: Href;
+}
+
+const MENU_ENTRIES: MenuEntry[] = [
+  { icon: Sliders, title: "Config", subtitle: "Accounts, categories, budgets, recurring", href: "/config" },
+  { icon: Settings, title: "Settings", subtitle: "Theme, accent, privacy, data", href: "/settings" },
+  { icon: CreditCard, title: "Billing", subtitle: "Plan, trial and lifetime status", href: "/billing" },
+  { icon: Compass, title: "App tour", subtitle: "Replay the walkthrough", href: "/onboarding" },
+  { icon: MessageSquare, title: "Feedback", subtitle: "Report a bug or request a feature", href: "/feedback" },
+];
+
+function AccountMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { theme } = useTheme();
+  const { user, signOut } = useAuth();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const label = user?.is_anonymous ? "Guest session" : user?.email ?? "Signed in";
+
+  function navigate(href: Href) {
+    onClose();
+    router.push(href);
+  }
+
+  return (
+    <>
+      <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Account menu">
+        <View className="px-4 pb-2">
+          <AppText variant="titleMd" numberOfLines={1}>
+            {label}
+          </AppText>
+          <AppText variant="labelMd" className="text-on-surface-variant">
+            {user?.is_anonymous ? "Data stays on this guest account until you sign up" : "Personal account"}
+          </AppText>
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 8 }}>
+          {MENU_ENTRIES.map((entry) => (
+            <MenuRow key={entry.title} entry={entry} onPress={() => navigate(entry.href)} />
+          ))}
+          <View className="mx-2 my-2 h-px" style={{ backgroundColor: theme.outlineVariant }} />
+          <Pressable
+            onPress={() => {
+              onClose();
+              setConfirmSignOut(true);
+            }}
+            accessibilityRole="button"
+            className="min-h-[52px] flex-row items-center gap-3 rounded-nested px-3 active:opacity-80"
+          >
+            <View
+              className="h-10 w-10 items-center justify-center rounded-icon-badge"
+              style={{ backgroundColor: theme.destructiveSubtle }}
+            >
+              <LogOut size={18} color={theme.destructive} />
+            </View>
+            <AppText className="text-[15px] font-medium" style={{ color: theme.destructive }}>
+              Sign out
+            </AppText>
+          </Pressable>
+        </ScrollView>
+      </BottomSheet>
+
       <Dialog
         visible={confirmSignOut}
         title="Sign out of KashMap?"
@@ -350,56 +241,28 @@ export function AppHeader({ title = "KashMap", showBack, onBack }: AppHeaderProp
   );
 }
 
-function MenuItem({
-  icon,
-  title,
-  subtitle,
-  onPress,
-  theme,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-  theme: ResolvedTheme;
-}) {
+function MenuRow({ entry, onPress }: { entry: MenuEntry; onPress: () => void }) {
+  const { theme } = useTheme();
+  const Icon = entry.icon;
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 14,
-          minHeight: 48,
-          paddingVertical: 8,
-          paddingHorizontal: 12,
-          borderRadius: 16,
-          backgroundColor: pressed ? (theme.surfaceContainerHighest || "#88888815") : "transparent",
-        },
-      ]}
+      accessibilityRole="button"
+      className="min-h-[56px] flex-row items-center gap-3 rounded-nested px-3 active:opacity-80"
     >
       <View
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 12,
-          backgroundColor: theme.primaryContainer || "#88888812",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        className="h-10 w-10 items-center justify-center rounded-icon-badge"
+        style={{ backgroundColor: theme.primaryContainer }}
       >
-        {icon}
+        <Icon size={20} color={theme.onPrimaryContainer} />
       </View>
-      <View style={{ flex: 1 }}>
-        <AppText style={{ fontSize: 14, fontWeight: "600", color: theme.foreground }}>
-          {title}
-        </AppText>
-        <AppText style={{ fontSize: 11, color: theme.mutedForeground }}>
-          {subtitle}
+      <View className="flex-1">
+        <AppText className="text-[15px] font-medium">{entry.title}</AppText>
+        <AppText variant="labelMd" className="text-on-surface-variant" numberOfLines={1}>
+          {entry.subtitle}
         </AppText>
       </View>
-      <ChevronRight size={18} color={theme.mutedForeground} />
+      <ChevronRight size={18} color={theme.onSurfaceVariant} />
     </Pressable>
   );
 }

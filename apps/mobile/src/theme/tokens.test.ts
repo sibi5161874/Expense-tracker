@@ -1,8 +1,8 @@
-import { accents, neutrals, semantic, radius, spacing, m3Radius, m3Surfaces, m3Typescale } from "./tokens";
+import { DEFAULT_ACCENT, accents, neutrals, semantic, radius, spacing, m3Radius, m3Surfaces, m3Typescale } from "./tokens";
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
-describe("PRISM OPS tokens", () => {
+describe("KashMap tokens", () => {
   it("defines a valid 6-digit hex for every accent/mode/role", () => {
     for (const accent of Object.values(accents)) {
       for (const mode of ["light", "dark"] as const) {
@@ -34,16 +34,21 @@ describe("PRISM OPS tokens", () => {
     expect(neutrals.amoled.border).not.toBe(neutrals.dark.border);
   });
 
-  it("never derives semantic colors from the accent palette", () => {
-    // success/warning/destructive/info must stay fixed regardless of accent — picking
-    // "Mint" or "Inferno" as an accent must not make every button read as income/expense.
-    const accentHexes = new Set(
-      Object.values(accents).flatMap((a) => [a.light.primary, a.dark.primary])
-    );
-    for (const tier of Object.values(semantic)) {
-      expect(accentHexes.has(tier.success)).toBe(false);
-      expect(accentHexes.has(tier.destructive)).toBe(false);
+  it("keeps semantic colors independent of the accent picker", () => {
+    // Emerald is both the brand accent and Stitch's success colour, but choosing Plum must
+    // not turn income red or purple: success/destructive are fixed and never accent-derived.
+    expect(semantic.light.success).toBe("#15803D");
+    expect(semantic.dark.success).toBe("#22C55E");
+    for (const key of Object.keys(accents) as (keyof typeof accents)[]) {
+      if (key === "emerald") continue;
+      expect(accents[key].light.primary).not.toBe(semantic.light.destructive);
+      expect(accents[key].light.primary).not.toBe(semantic.light.success);
     }
+  });
+
+  it("defaults to the Stitch emerald accent", () => {
+    expect(DEFAULT_ACCENT).toBe("emerald");
+    expect(accents[DEFAULT_ACCENT].light.primary).toBe("#15803D");
   });
 
   it("gives dialog a larger radius than bottom sheet, and bottom sheet larger than input", () => {

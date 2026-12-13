@@ -1,7 +1,6 @@
 /**
- * Mirrors apps/web/src/app/globals.css exactly — same token names, same values (converted
- * from oklch to sRGB since React Native can't resolve oklch() at style-application time).
- * Don't add colors here that don't exist on web; add them to globals.css first, then port.
+ * Color names resolve to CSS variables set by src/theme/ThemeProvider.tsx (values live in
+ * src/theme/tokens.ts). Add a token there first, then expose it here.
  */
 const withOpacity = (variable) => `rgb(var(${variable}) / <alpha-value>)`;
 
@@ -62,32 +61,36 @@ module.exports = {
         "chart-4": withOpacity("--chart4"),
         "chart-5": withOpacity("--chart5"),
       },
-      // Legacy scale (sm..3xl) kept for any not-yet-migrated screen still using it.
-      // PRISM OPS tokens (apps/mobile/src/theme/tokens.ts `radius`) add named, per-surface
-      // keys below — prefer `rounded-card`/`rounded-button`/etc in new/touched components
-      // instead of the generic 2xl/3xl that previously meant "everything, uniformly".
+      // Stitch shape scale: 24 primary cards and sheets, 16 nested cards and grouped lists,
+      // 12 inputs and 40dp icon badges, full for pills, chips and primary buttons.
       borderRadius: {
         sm: "8px",
-        md: "10px",
+        md: "12px",
         lg: "12px",
-        xl: "14px",
-        "2xl": "16px",
-        "3xl": "20px",
-        card: "16px",
-        button: "12px",
-        chip: "12px",
-        toggle: "12px",
-        input: "20px",
+        xl: "16px",
+        "2xl": "24px",
+        "3xl": "28px",
+        card: "24px",
+        nested: "16px",
+        button: "9999px",
+        chip: "9999px",
+        toggle: "9999px",
+        input: "12px",
+        "icon-badge": "12px",
         "bottom-sheet": "24px",
         dialog: "28px",
         pill: "9999px",
-        // Material 3 (M3) Shape Scale
         "m3-xs": "4px",
         "m3-sm": "8px",
         "m3-md": "12px",
         "m3-lg": "16px",
         "m3-xl": "28px",
         "m3-full": "9999px",
+      },
+      fontFamily: {
+        sans: ["Inter_400Regular"],
+        display: ["CrimsonPro_600SemiBold"],
+        mono: ["SourceCodePro_500Medium"],
       },
     },
   },

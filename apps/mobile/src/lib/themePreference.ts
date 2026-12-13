@@ -9,7 +9,7 @@ export const AMOLED_PREFERENCE_STORAGE_KEY = "amoled-preference";
 export const ACCENT_PREFERENCE_STORAGE_KEY = "accent-preference";
 export const DYNAMIC_COLOR_STORAGE_KEY = "dynamic-color-preference";
 
-const ACCENT_KEYS: AccentKey[] = ["ocean", "mint", "amber", "peach", "amethyst", "inferno"];
+const ACCENT_KEYS: AccentKey[] = ["emerald", "plum", "mint"];
 
 function isAccentKey(value: string | null): value is AccentKey {
   return !!value && (ACCENT_KEYS as string[]).includes(value);

@@ -1,89 +1,95 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, LayoutChangeEvent, Pressable, View } from "react-native";
+import { Animated, Easing, type LayoutChangeEvent, Pressable, View } from "react-native";
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/theme/ThemeProvider";
-import { cn } from "@/lib/cn";
+import { motion } from "@/theme/tokens";
+import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
 
 export interface SegmentedControlOption {
   value: string;
   label: string;
 }
 
-/**
- * Material 3 Animated Segmented Button Component with smooth spring sliding active pill.
- */
+const TRACK_PADDING = 4;
+
+/** Stitch segmented control: plum pill slides between options on a tinted track. */
 export function SegmentedControl({
   options,
   value,
   onChange,
+  size = "default",
 }: {
   options: SegmentedControlOption[];
   value: string;
   onChange: (value: string) => void;
+  size?: "sm" | "default";
 }) {
   const { theme } = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
   const [containerWidth, setContainerWidth] = useState(0);
 
-  const activeIndex = options.findIndex((o) => o.value === value);
-  const safeIndex = activeIndex >= 0 ? activeIndex : 0;
-  const numOptions = options.length || 1;
-  const segmentWidth = containerWidth > 0 ? (containerWidth - 8) / numOptions : 0;
-
+  const activeIndex = Math.max(0, options.findIndex((o) => o.value === value));
+  const segmentWidth = containerWidth > 0 ? (containerWidth - TRACK_PADDING * 2) / Math.max(options.length, 1) : 0;
   const translateX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (segmentWidth > 0) {
-      Animated.spring(translateX, {
-        toValue: safeIndex * segmentWidth,
-        tension: 68,
-        friction: 10,
-        useNativeDriver: true,
-      }).start();
+    if (segmentWidth <= 0) return;
+    const toValue = activeIndex * segmentWidth;
+    if (reducedMotion) {
+      translateX.setValue(toValue);
+      return;
     }
-  }, [safeIndex, segmentWidth, translateX]);
+    Animated.timing(translateX, {
+      toValue,
+      duration: motion.duration.fast,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, segmentWidth, translateX, reducedMotion]);
+
+  const height = size === "sm" ? 40 : 44;
 
   return (
     <View
       onLayout={(e: LayoutChangeEvent) => setContainerWidth(e.nativeEvent.layout.width)}
-      className="flex-row items-center rounded-full border p-1"
+      accessibilityRole="tablist"
+      className="flex-row items-center rounded-full border"
       style={{
-        borderColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border,
-        backgroundColor: theme.surfaceContainer || "transparent",
-        position: "relative",
+        height,
+        padding: TRACK_PADDING,
+        borderColor: theme.border,
+        backgroundColor: theme.surfaceContainer,
       }}
     >
-      {/* Sliding Pill Indicator */}
       {segmentWidth > 0 && (
         <Animated.View
           style={{
             position: "absolute",
-            left: 4,
-            top: 4,
-            bottom: 4,
+            left: TRACK_PADDING,
+            top: TRACK_PADDING,
+            bottom: TRACK_PADDING,
             width: segmentWidth,
-            borderRadius: 999,
-            backgroundColor: theme.primary,
+            borderRadius: 9999,
+            backgroundColor: theme.secondary,
             transform: [{ translateX }],
           }}
         />
       )}
 
-      {options.map((option, idx) => {
+      {options.map((option) => {
         const active = option.value === value;
         return (
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
-            className="flex-1 items-center justify-center rounded-full py-2 px-3 z-10"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            className="h-full flex-1 items-center justify-center rounded-full px-3"
           >
             <AppText
-              className="text-xs tracking-wide"
-              style={{
-                color: active
-                  ? theme.onPrimary || "#ffffff"
-                  : theme.mutedForeground,
-                fontWeight: active ? "700" : "500",
-              }}
+              className={active ? "text-sm font-semibold" : "text-sm font-medium"}
+              style={{ color: active ? theme.onSecondary : theme.mutedForeground }}
+              numberOfLines={1}
             >
               {option.label}
             </AppText>

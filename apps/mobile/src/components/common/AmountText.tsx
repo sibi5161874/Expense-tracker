@@ -1,31 +1,33 @@
+import { useCallback } from "react";
+import type { StyleProp, TextStyle } from "react-native";
 import { formatINR, formatCompactCurrency } from "@repo/shared/utils";
 import { AppText } from "@/components/common/AppText";
 import { cn } from "@/lib/cn";
-import type { StyleProp, TextStyle } from "react-native";
+import { MASKED_AMOUNT, usePrivacy } from "@/lib/privacy";
+import type { TypographyVariant } from "@/theme/tokens";
+
+type AmountSign = "positive" | "negative" | "neutral";
 
 export interface AmountTextProps {
   value: number;
-  /** When set, colors by sign regardless of `sign`. Use for raw +/- amounts. */
+  /** Color by the numeric sign. Ignored when `sign` is set. */
   colorBySign?: boolean;
-  /** Force a color independent of the numeric sign (e.g. Income always green even though stored positive). */
-  sign?: "positive" | "negative" | "neutral";
-  /** Format in compact notation (e.g. ₹40K, ₹7.5L) */
+  /** Force a color independent of the numeric sign (e.g. income stored as a positive number). */
+  sign?: AmountSign;
+  /** Prefix "+" on positive values (changes, P&L). */
+  showPlus?: boolean;
+  /** Compact Indian notation: ₹48.72L, ₹1.24 Cr. */
   compact?: boolean;
+  /** Hero figures use the Crimson Pro display scale instead of Source Code Pro. */
+  variant?: TypographyVariant;
   className?: string;
   style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
 }
 
-/**
- * Smart currency formatter for mobile screens:
- * - When `compact: true`, uses locale-aware compact representation (e.g. ₹40K, ₹7.5L).
- * - When amount is an exact integer, omits trailing `.00` to prevent cramped numbers from overflowing cards.
- * - Tabular number alignment is preserved.
- */
-export function formatSmartINR(value: number, compact: boolean = false): string {
-  if (compact) {
-    return formatCompactCurrency(value, "INR");
-  }
-  // If amount is an integer, omit .00 to prevent text overflow
+/** ₹48,72,450 for whole rupees (no trailing .00), ₹1,234.50 otherwise; compact on request. */
+export function formatSmartINR(value: number, compact = false): string {
+  if (compact) return formatCompactCurrency(value, "INR");
   if (Math.abs(value % 1) < 0.005) {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -37,37 +39,54 @@ export function formatSmartINR(value: number, compact: boolean = false): string 
   return formatINR(value);
 }
 
-/**
- * Mirrors apps/web/src/components/shared/AmountText.tsx with mobile responsive safeguards.
- */
+/** Formatter that honours Incognito masking, for amounts built into longer strings. */
+export function useMoneyFormatter(): (value: number, compact?: boolean) => string {
+  const { masked } = usePrivacy();
+  return useCallback(
+    (value: number, compact = false) => (masked ? MASKED_AMOUNT : formatSmartINR(value, compact)),
+    [masked]
+  );
+}
+
+const SIGN_CLASS: Record<AmountSign, string | undefined> = {
+  positive: "text-success",
+  negative: "text-destructive",
+  neutral: undefined,
+};
+
+function signOf(value: number): AmountSign {
+  if (value > 0) return "positive";
+  if (value < 0) return "negative";
+  return "neutral";
+}
+
+/** Every rendered rupee amount goes through this: tabular mono digits, Incognito masking. */
 export function AmountText({
   value,
   colorBySign = true,
   sign,
+  showPlus = false,
   compact = false,
+  variant,
   className,
   style,
+  numberOfLines = 1,
 }: AmountTextProps) {
-  const resolvedSign =
-    sign ??
-    (colorBySign
-      ? value > 0
-        ? "positive"
-        : value < 0
-        ? "negative"
-        : "neutral"
-      : "neutral");
+  const { masked } = usePrivacy();
+  const resolvedSign = sign ?? (colorBySign ? signOf(value) : "neutral");
+  const prefix = showPlus && value > 0 ? "+" : "";
+  const text = masked ? MASKED_AMOUNT : `${prefix}${formatSmartINR(value, compact)}`;
 
   return (
     <AppText
-      style={[{ fontVariant: ["tabular-nums"] }, style]}
-      className={cn(
-        resolvedSign === "positive" && "text-success",
-        resolvedSign === "negative" && "text-destructive",
-        className
-      )}
+      variant={variant}
+      mono={!variant}
+      numberOfLines={numberOfLines}
+      accessibilityLabel={masked ? "Amount hidden" : undefined}
+      className={cn(SIGN_CLASS[resolvedSign], className)}
+      style={style}
     >
-      {formatSmartINR(value, compact)}
+      {text}
     </AppText>
   );
 }

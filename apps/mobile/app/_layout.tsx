@@ -4,13 +4,14 @@ import { View } from "react-native";
 import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import {
-  useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
+import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
+import { CrimsonPro_600SemiBold } from "@expo-google-fonts/crimson-pro/600SemiBold";
+import { SourceCodePro_500Medium } from "@expo-google-fonts/source-code-pro/500Medium";
+import { SourceCodePro_600SemiBold } from "@expo-google-fonts/source-code-pro/600SemiBold";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { QueryProvider } from "@/lib/QueryProvider";
 import { AppText } from "@/components/common/AppText";
@@ -18,6 +19,7 @@ import { Button } from "@/components/common/Button";
 import { OfflineBanner } from "@/components/common/OfflineBanner";
 import { loadThemePreference } from "@/lib/themePreference";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+import { PrivacyProvider } from "@/lib/privacy";
 
 /** Root-level catch-all — expo-router wraps the whole app in this when any screen throws. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -60,14 +62,16 @@ export default function RootLayout() {
     loadThemePreference();
   }, []);
 
-  // Gated on fontError too, not just fontsLoaded — a failed font fetch (offline first
-  // launch, CDN hiccup) must fall through to the OS default font, never leave the app
-  // stuck on a blank screen forever waiting for Inter.
+  // Gated on fontError too: a failed font load must fall through to the OS font, never a
+  // blank screen. Weights are imported by subpath so only these 7 files are bundled.
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    CrimsonPro_600SemiBold,
+    SourceCodePro_500Medium,
+    SourceCodePro_600SemiBold,
   });
   if (!fontsLoaded && !fontError) return null;
 
@@ -76,7 +80,9 @@ export default function RootLayout() {
       <ThemeProvider>
         <QueryProvider>
           <AuthProvider>
-            <AppContent />
+            <PrivacyProvider>
+              <AppContent />
+            </PrivacyProvider>
           </AuthProvider>
         </QueryProvider>
       </ThemeProvider>
