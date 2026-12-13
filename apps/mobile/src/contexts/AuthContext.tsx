@@ -17,15 +17,36 @@ interface AuthContextType {
   signInAnonymously: () => Promise<{ error: AuthError | null }>;
   signInWithGoogle: () => Promise<{ error: AuthError | Error | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: AuthError | null }>;
+  /** Sets a new password for the signed-in (or recovery-link) session. */
+  updatePassword: (password: string) => Promise<{ error: AuthError | null }>;
+  /** True after opening a password-recovery link, until the new password is saved. */
+  passwordRecovery: boolean;
+  /** Why the last auth deep link failed (expired link, denied consent), if it did. */
+  callbackError: string | null;
+  clearCallbackError: () => void;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** PKCE links carry `code`; implicit-flow links (older emails) carry the token pair. */
+async function sessionFromCallbackParams(params: URLSearchParams) {
+  const code = params.get("code");
+  if (code) return supabase.auth.exchangeCodeForSession(code);
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  if (accessToken && refreshToken) {
+    return supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  }
+  return null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [callbackError, setCallbackError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -36,39 +57,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
     });
 
-    const handleDeepLink = async ({ url }: { url: string }) => {
+    const handleDeepLink = async ({ url }: { url: string | null }) => {
+      if (!url || !url.includes("auth/callback")) return;
       try {
-        if (!url || !url.includes("auth/callback")) return;
         const parsed = new URL(url);
         const params = new URLSearchParams(parsed.hash ? parsed.hash.slice(1) : parsed.search);
-        const code = params.get("code");
-        const accessToken = params.get("access_token");
-        const refreshToken = params.get("refresh_token");
-
-        if (code) {
-          const { data } = await supabase.auth.exchangeCodeForSession(code);
-          if (data?.session) {
-            setSession(data.session);
-            setUser(data.user);
-          }
-        } else if (accessToken && refreshToken) {
-          const { data } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-          if (data?.session) {
-            setSession(data.session);
-            setUser(data.user);
-          }
+        const providerError = params.get("error_description") ?? params.get("error");
+        if (providerError) {
+          setCallbackError(providerError.replace(/\+/g, " "));
+          return;
         }
-      } catch {
-        // Ignore deep link parse errors
+        if (params.get("type") === "recovery") setPasswordRecovery(true);
+
+        const result = await sessionFromCallbackParams(params);
+        if (!result) return;
+        if (result.error) {
+          setCallbackError(result.error.message);
+          return;
+        }
+        if (result.data.session) {
+          setSession(result.data.session);
+          setUser(result.data.user);
+        }
+      } catch (error: unknown) {
+        setCallbackError(error instanceof Error ? error.message : "This sign-in link could not be read.");
       }
     };
 
+    Linking.getInitialURL().then((url) => handleDeepLink({ url }));
     const linkSub = Linking.addEventListener("url", handleDeepLink);
 
     return () => {
@@ -124,6 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const updatePassword = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (!error) setPasswordRecovery(false);
+    return { error };
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setSession(null);
@@ -142,6 +171,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInAnonymously,
         signInWithGoogle,
         resetPasswordForEmail,
+        updatePassword,
+        passwordRecovery,
+        callbackError,
+        clearCallbackError: () => setCallbackError(null),
         signOut,
       }}
     >

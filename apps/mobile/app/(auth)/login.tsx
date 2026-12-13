@@ -1,216 +1,172 @@
-import { useState, useEffect } from "react";
-import { View, ScrollView, Linking } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState } from "react";
+import { Linking, Pressable, View, type TextInput } from "react-native";
 import { router } from "expo-router";
-import { Mail, Lock, UserCheck, WifiOff, IndianRupee } from "lucide-react-native";
+import { Lock, UserRound } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { AppText } from "@/components/common/AppText";
-import { TextField } from "@/components/common/TextField";
 import { Button } from "@/components/common/Button";
+import { InlineAlert } from "@/components/common/InlineAlert";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { TextField } from "@/components/common/TextField";
+import { AuthCard, AuthShell } from "@/components/auth/AuthShell";
+import { GoogleMark } from "@/components/auth/GoogleMark";
 import { useTheme } from "@/theme/ThemeProvider";
 import { WEB_APP_URL } from "@/lib/webApi";
+
+type PendingAction = "password" | "google" | "guest" | null;
+
+const OFFLINE_MESSAGE = "You're offline. Connect to the internet to sign in.";
+
+function messageFrom(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export default function LoginScreen() {
   const { theme } = useTheme();
   const isOnline = useNetworkStatus();
-  const { user, loading: authLoading, signIn, signInAnonymously, signInWithGoogle } = useAuth();
+  const { user, loading: authLoading, signIn, signInAnonymously, signInWithGoogle, callbackError, clearCallbackError } =
+    useAuth();
+  const passwordRef = useRef<TextInput>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<PendingAction>(null);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      router.replace("/dashboard");
-    }
+    if (!authLoading && user) router.replace("/dashboard");
   }, [user, authLoading]);
 
-  async function handleLogin() {
+  useEffect(() => {
+    if (!callbackError) return;
+    setError(callbackError);
+    clearCallbackError();
+  }, [callbackError, clearCallbackError]);
+
+  async function run(action: Exclude<PendingAction, null>, task: () => Promise<{ error: { message: string } | null }>, fallback: string) {
     if (!isOnline) {
-      setError("You are currently offline. An active internet connection is required to sign in.");
+      setError(OFFLINE_MESSAGE);
       return;
     }
+    setError(null);
+    setPending(action);
+    try {
+      const { error: authError } = await task();
+      if (authError) setError(authError.message);
+    } catch (caught: unknown) {
+      setError(messageFrom(caught, fallback));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  function handleLogin() {
     if (!email.trim() || !password) {
       setError("Enter your email and password to sign in.");
       return;
     }
-    setError(null);
-    setLoading(true);
-    try {
-      const { error: err } = await signIn(email.trim(), password);
-      if (err) {
-        setError(err.message);
-        setLoading(false);
-        return;
-      }
-      router.replace("/dashboard");
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Could not sign in. Check your connection and try again.");
-    } finally {
-      setLoading(false);
-    }
+    run("password", () => signIn(email.trim(), password), "Could not sign in. Check your connection and retry.");
   }
 
-  async function handleGuest() {
-    if (!isOnline) {
-      setError("You are currently offline. An active internet connection is required to sign in.");
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    try {
-      const { error: err } = await signInAnonymously();
-      if (err) {
-        setError(err.message);
-        setLoading(false);
-        return;
-      }
-      router.replace("/dashboard");
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Guest sign in failed.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleGoogle() {
-    if (!isOnline) {
-      setError("You are currently offline. An active internet connection is required to sign in.");
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    try {
-      const { error: err } = await signInWithGoogle();
-      if (err) setError(err.message);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Could not open Google sign-in.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const busy = pending !== null;
 
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top", "bottom"]}
-    >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          paddingHorizontal: 24,
-          paddingVertical: 32,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="gap-6">
-          <View className="items-center gap-3">
-            <View className="size-12 items-center justify-center rounded-2xl" style={{ backgroundColor: theme.primary }}>
-              <IndianRupee size={24} color={theme.onPrimary} />
-            </View>
-            <View className="items-center gap-1.5">
-              <AppText className="text-center text-3xl font-semibold tracking-tight text-foreground">
-                Welcome to KashMap
-              </AppText>
-              <AppText className="text-center text-base text-muted-foreground">
-                Private net-worth tracking built for calm daily review.
-              </AppText>
-            </View>
-          </View>
+    <AuthShell title="Welcome to KashMap" subtitle="Private, encrypted net-worth tracking built for calm daily review." showTerms>
+      <View className="gap-6">
+        <SegmentedControl
+          options={[
+            { label: "Sign in", value: "signin" },
+            { label: "Create account", value: "signup" },
+          ]}
+          value="signin"
+          onChange={(value) => {
+            if (value === "signup") router.replace("/signup");
+          }}
+        />
 
-          <SegmentedControl
-            options={[
-              { label: "Sign in", value: "signin" },
-              { label: "Create account", value: "signup" },
-            ]}
-            value="signin"
-            onChange={(val: string) => {
-              if (val === "signup") router.push("/signup");
-            }}
+        <AuthCard>
+          {!isOnline && <InlineAlert tone="offline">{OFFLINE_MESSAGE}</InlineAlert>}
+          {error && isOnline && <InlineAlert tone="error">{error}</InlineAlert>}
+
+          <TextField
+            label="Email address"
+            placeholder="you@domain.com"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
 
-          <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
-            {!isOnline && (
-              <View
-                className="flex-row items-center gap-2 rounded-xl border p-3"
-                style={{ backgroundColor: theme.warningSubtle, borderColor: theme.border }}
-              >
-                <WifiOff size={16} color={theme.warning} />
-                <AppText className="flex-1 text-xs text-muted-foreground">
-                  You are offline. Connect to the internet to sign in.
-                </AppText>
-              </View>
-            )}
-
-            {error && (
-              <View
-                className="rounded-xl border p-3"
-                style={{ backgroundColor: theme.destructiveSubtle, borderColor: theme.destructive }}
-              >
-                <AppText className="text-xs font-medium text-destructive">{error}</AppText>
-              </View>
-            )}
-
-            <TextField
-              label="Email address"
-              placeholder="you@domain.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              leadingIcon={<Mail size={16} color={theme.mutedForeground} />}
-            />
-
-            <View className="gap-1">
-              <TextField
-                label="Password"
-                placeholder="••••••••"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                leadingIcon={<Lock size={16} color={theme.mutedForeground} />}
-              />
-              <View className="items-end">
-                <Button variant="text" size="sm" onPress={() => router.push("/forgot-password")}>
+          <TextField
+            ref={passwordRef}
+            label="Password"
+            placeholder="Your password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
+            labelAccessory={
+              <Pressable onPress={() => router.push("/forgot-password")} hitSlop={10} accessibilityRole="link">
+                <AppText variant="labelLg" className="text-primary">
                   Forgot password?
-                </Button>
-              </View>
-            </View>
+                </AppText>
+              </Pressable>
+            }
+          />
 
-            <Button variant="primary" onPress={handleLogin} loading={loading} className="rounded-full">
-              Sign in
-            </Button>
+          <Button onPress={handleLogin} loading={pending === "password"} disabled={busy}>
+            Sign in
+          </Button>
 
-            <Button variant="outline" onPress={handleGoogle} disabled={loading} className="rounded-full">
-              Continue with Google
-            </Button>
-
-            <View className="flex-row items-center justify-center gap-1.5">
-              <Lock size={13} color={theme.primary} />
-              <AppText className="text-sm text-muted-foreground">End-to-end encrypted vault</AppText>
-            </View>
+          <View className="flex-row items-center gap-3" importantForAccessibility="no-hide-descendants">
+            <View className="h-px flex-1" style={{ backgroundColor: theme.outlineVariant }} />
+            <AppText variant="labelMd" className="text-on-surface-variant">
+              or
+            </AppText>
+            <View className="h-px flex-1" style={{ backgroundColor: theme.outlineVariant }} />
           </View>
 
-          <View className="gap-1">
-            <Button
-              variant="tonal"
-              onPress={handleGuest}
-              disabled={loading}
-              leadingIcon={<UserCheck size={16} color={theme.primary} />}
-            >
-              Try demo as guest
-            </Button>
-            <Button variant="text" size="sm" onPress={() => Linking.openURL(WEB_APP_URL)}>
-              Open the web app
-            </Button>
+          <Button
+            variant="outline"
+            onPress={() => run("google", signInWithGoogle, "Could not open Google sign-in.")}
+            loading={pending === "google"}
+            disabled={busy}
+            leadingIcon={<GoogleMark size={18} />}
+          >
+            Continue with Google
+          </Button>
+
+          <View className="flex-row items-center justify-center gap-1.5">
+            <Lock size={14} color={theme.primary} />
+            <AppText variant="bodyMd" className="text-on-surface-variant">
+              End-to-end encrypted vault
+            </AppText>
           </View>
+        </AuthCard>
+
+        <View className="items-center gap-1">
+          <Button
+            variant="text"
+            onPress={() => run("guest", signInAnonymously, "Guest sign-in failed. Check your connection and retry.")}
+            loading={pending === "guest"}
+            disabled={busy}
+            leadingIcon={<UserRound size={16} color={theme.primary} />}
+          >
+            Try the demo as a guest
+          </Button>
+          <Button variant="text" size="sm" onPress={() => Linking.openURL(WEB_APP_URL)}>
+            Open the web app
+          </Button>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </AuthShell>
   );
 }

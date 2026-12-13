@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { TextInput, View, type TextInputProps } from "react-native";
+import { forwardRef, useState, type ReactNode } from "react";
+import { Pressable, TextInput, View, type TextInputProps } from "react-native";
+import { Eye, EyeOff } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fontFamily } from "@/theme/tokens";
@@ -11,33 +12,50 @@ interface TextFieldProps extends TextInputProps {
   helperText?: string;
   leadingIcon?: ReactNode;
   trailingIcon?: ReactNode;
+  /** Rendered at the end of the label row (e.g. a "Forgot password?" link). */
+  labelAccessory?: ReactNode;
+  /** Kept for existing call sites; Stitch has one input style. */
   variant?: "outlined" | "filled";
+  /** Source Code Pro with tabular digits, for amount and quantity inputs. */
+  mono?: boolean;
+}
+
+function borderColorFor(error: string | undefined, focused: boolean, theme: ReturnType<typeof useTheme>["theme"]) {
+  if (error) return theme.destructive;
+  if (focused) return theme.primary;
+  return theme.outlineVariant;
 }
 
 /**
- * Material 3 Text Field Component.
- * - Supports Outlined (default, 16dp radius, outline-variant border) and Filled.
- * - Leading icon & trailing icon accessory slots.
- * - Focused 2px active primary indicator.
- * - Accessible error and supporting text states.
+ * Stitch input: label-lg label above a 48dp field with a 12dp radius, surface-container-low
+ * fill and a 1px outline-variant border that turns emerald on focus (colour only, so the
+ * layout never shifts). Password fields get a show/hide toggle automatically.
  */
-export function TextField({
-  label,
-  error,
-  helperText,
-  leadingIcon,
-  trailingIcon,
-  variant = "outlined",
-  className,
-  style,
-  value,
-  multiline,
-  onFocus,
-  onBlur,
-  ...props
-}: TextFieldProps) {
+export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+  {
+    label,
+    error,
+    helperText,
+    leadingIcon,
+    trailingIcon,
+    labelAccessory,
+    mono = false,
+    className,
+    style,
+    multiline,
+    secureTextEntry,
+    onFocus,
+    onBlur,
+    editable,
+    ...props
+  },
+  ref
+) {
   const { theme } = useTheme();
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const isSecret = secureTextEntry === true;
+  const disabled = editable === false;
 
   const handleFocus: NonNullable<TextInputProps["onFocus"]> = (e) => {
     setFocused(true);
@@ -49,69 +67,40 @@ export function TextField({
     onBlur?.(e);
   };
 
-  const borderColor = error
-    ? theme.destructive
-    : focused
-      ? theme.primary
-      : theme.outlineVariant || theme.border;
-
-  const isFilled = variant === "filled";
-  let borderWidth = 1;
-  if (isFilled) {
-    borderWidth = 0;
-  } else if (focused) {
-    borderWidth = 2;
-  }
+  const supportingText = error ?? helperText;
 
   return (
-    <View className="gap-1.5">
-      <AppText
-        className={cn(
-          "text-xs font-semibold tracking-wider",
-          error
-            ? "text-destructive"
-            : focused
-              ? "text-primary"
-              : "text-muted-foreground"
-        )}
-      >
-        {label}
-      </AppText>
+    <View className={cn("gap-2", disabled && "opacity-50")}>
+      <View className="flex-row items-center justify-between gap-2">
+        <AppText variant="labelLg" className={error ? "text-destructive" : "text-on-surface"}>
+          {label}
+        </AppText>
+        {labelAccessory}
+      </View>
       <View
-        className={cn(
-          "flex-row items-center",
-          isFilled
-            ? "rounded-t-xl bg-surface-container-highest/70 px-4 border-b-2"
-            : "rounded-xl border bg-card/60 px-4",
-          multiline ? "py-3 min-h-[96px] items-start" : "h-12",
-          focused && "bg-card"
-        )}
+        className={cn("flex-row items-center rounded-input px-4", multiline ? "min-h-[96px] items-start py-3" : "h-12")}
         style={{
-          borderWidth,
-          borderBottomWidth: focused ? 2 : 1,
-          borderColor,
-          backgroundColor: isFilled
-            ? undefined
-            : focused
-              ? (theme.surfaceContainerHigh || theme.card)
-              : (theme.surfaceContainerLow || theme.card),
+          borderWidth: 1,
+          borderColor: borderColorFor(error, focused, theme),
+          backgroundColor: focused ? theme.surfaceContainerLowest : theme.surfaceContainerLow,
         }}
       >
         {leadingIcon && <View className="mr-3">{leadingIcon}</View>}
         <TextInput
-          value={value}
+          ref={ref}
           onFocus={handleFocus}
           onBlur={handleBlur}
           multiline={multiline}
-          placeholderTextColor={theme.mutedForeground}
-          className={cn(
-            "flex-1 text-sm text-foreground",
-            multiline ? "text-left" : "",
-            className
-          )}
+          editable={editable}
+          secureTextEntry={isSecret && !revealed}
+          placeholderTextColor={theme.onSurfaceVariant}
+          accessibilityLabel={label}
+          accessibilityHint={error}
+          className={cn("flex-1 text-[15px] text-foreground", className)}
           style={[
             {
-              fontFamily: fontFamily.regular,
+              fontFamily: mono ? fontFamily.mono : fontFamily.regular,
+              fontVariant: mono ? ["tabular-nums"] : undefined,
               textAlignVertical: multiline ? "top" : "center",
               paddingVertical: 0,
               margin: 0,
@@ -120,13 +109,32 @@ export function TextField({
           ]}
           {...props}
         />
-        {trailingIcon && <View className="ml-3">{trailingIcon}</View>}
+        {isSecret && (
+          <Pressable
+            onPress={() => setRevealed((value) => !value)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? "Hide password" : "Show password"}
+            className="ml-3 h-11 w-11 items-center justify-center -mr-3"
+          >
+            {revealed ? (
+              <EyeOff size={20} color={theme.onSurfaceVariant} />
+            ) : (
+              <Eye size={20} color={theme.onSurfaceVariant} />
+            )}
+          </Pressable>
+        )}
+        {!isSecret && trailingIcon && <View className="ml-3">{trailingIcon}</View>}
       </View>
-      {error ? (
-        <AppText className="text-xs font-medium text-destructive">{error}</AppText>
-      ) : helperText ? (
-        <AppText className="text-xs text-muted-foreground">{helperText}</AppText>
-      ) : null}
+      {supportingText && (
+        <AppText
+          variant="labelMd"
+          className={error ? "text-destructive" : "text-on-surface-variant"}
+          accessibilityLiveRegion={error ? "polite" : undefined}
+        >
+          {supportingText}
+        </AppText>
+      )}
     </View>
   );
-}
+});

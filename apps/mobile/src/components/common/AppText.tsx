@@ -11,73 +11,118 @@ export interface AppTextProps extends TextProps {
   mono?: boolean;
 }
 
-type FontWeightValue = NonNullable<TextStyle["fontWeight"]>;
+type Weight = "regular" | "medium" | "semibold" | "bold";
 
-const INTER_BY_WEIGHT: Record<string, string> = {
-  "100": fontFamily.regular,
-  "200": fontFamily.regular,
-  "300": fontFamily.regular,
-  "400": fontFamily.regular,
-  normal: fontFamily.regular,
-  "500": fontFamily.medium,
-  "600": fontFamily.semibold,
-  "700": fontFamily.bold,
-  bold: fontFamily.bold,
-  "800": fontFamily.bold,
-  "900": fontFamily.bold,
+const WEIGHT_BY_CLASS: Record<string, Weight> = {
+  "font-thin": "regular",
+  "font-extralight": "regular",
+  "font-light": "regular",
+  "font-normal": "regular",
+  "font-medium": "medium",
+  "font-semibold": "semibold",
+  "font-bold": "bold",
+  "font-extrabold": "bold",
+  "font-black": "bold",
 };
 
-const MONO_BY_WEIGHT: Record<string, string> = {
-  "600": fontFamily.monoSemibold,
-  "700": fontFamily.monoSemibold,
-  "800": fontFamily.monoSemibold,
-  "900": fontFamily.monoSemibold,
+const WEIGHT_BY_VALUE: Record<string, Weight> = {
+  "500": "medium",
+  "600": "semibold",
+  "700": "bold",
+  "800": "bold",
+  "900": "bold",
+  bold: "bold",
+};
+
+const INTER: Record<Weight, string> = {
+  regular: fontFamily.regular,
+  medium: fontFamily.medium,
+  semibold: fontFamily.semibold,
+  bold: fontFamily.bold,
+};
+
+const MONO: Record<Weight, string> = {
+  regular: fontFamily.mono,
+  medium: fontFamily.mono,
+  semibold: fontFamily.monoSemibold,
   bold: fontFamily.monoSemibold,
 };
 
 const TABULAR: TextStyle["fontVariant"] = ["tabular-nums", "lining-nums"];
 
-/**
- * Static font files ignore `fontWeight` on Android, so a `font-semibold` className would
- * silently render Regular. Resolve the weight to the matching font file instead and drop
- * `fontWeight` so iOS doesn't synthesize a fake bold on top of it.
- */
-function resolveFontFamily(weight: FontWeightValue | undefined, mono: boolean): string {
-  const key = String(weight ?? "400");
-  if (mono) return MONO_BY_WEIGHT[key] ?? fontFamily.mono;
-  return INTER_BY_WEIGHT[key] ?? fontFamily.regular;
+/** Last `font-*` weight utility in the className wins, as in Tailwind. */
+function weightFromClassName(className: string | undefined): Weight | undefined {
+  if (!className) return undefined;
+  let found: Weight | undefined;
+  for (const token of className.split(/\s+/)) {
+    const weight = WEIGHT_BY_CLASS[token];
+    if (weight) found = weight;
+  }
+  return found;
 }
 
-function AppTextBase({ variant, mono = false, style, ...props }: AppTextProps) {
+function weightFromStyle(style: TextStyle | undefined): Weight | undefined {
+  if (style?.fontWeight === undefined) return undefined;
+  return WEIGHT_BY_VALUE[String(style.fontWeight)] ?? "regular";
+}
+
+function defaultWeightForFamily(family: string | undefined): Weight {
+  if (family === fontFamily.monoSemibold) return "semibold";
+  if (family === fontFamily.mono) return "medium";
+  return "regular";
+}
+
+interface BaseProps extends AppTextProps {
+  classWeight?: Weight;
+}
+
+/**
+ * Static font files ignore `fontWeight` on Android, so a `font-semibold` would silently
+ * render Regular. The weight (from className or style) is resolved to the matching font
+ * file and `fontWeight` is reset so iOS and web don't synthesize a fake bold on top.
+ * The style array is never flattened into the rendered prop: on web NativeWind's className
+ * styles are CSS-class objects, and merging them with inline styles drops inline colours.
+ */
+function AppTextBase({ variant, mono = false, classWeight, style, ...props }: BaseProps) {
   const variantStyle = variant ? typography[variant] : undefined;
-  const flattened = StyleSheet.flatten(style) ?? {};
-  const requestedFamily = flattened.fontFamily ?? variantStyle?.family;
+  const inline = StyleSheet.flatten(style) as TextStyle | undefined;
+  const explicitFamily = typeof inline?.fontFamily === "string" ? inline.fontFamily : undefined;
+  const requestedFamily = explicitFamily ?? variantStyle?.family;
+
   const isMono = mono || (requestedFamily?.startsWith("SourceCodePro") ?? false);
   const isDisplay = requestedFamily?.startsWith("CrimsonPro") ?? false;
+  const weight = weightFromStyle(inline) ?? classWeight;
 
-  const base: TextStyle = variantStyle
+  const base: TextStyle | undefined = variantStyle
     ? {
         fontSize: variantStyle.size,
         lineHeight: variantStyle.lineHeight,
         letterSpacing: variantStyle.letterSpacing,
         fontFamily: variantStyle.family,
       }
-    : {};
+    : undefined;
 
-  const resolved: TextStyle = { ...base, ...flattened };
-  const needsWeightResolution = !variantStyle || flattened.fontWeight !== undefined;
-  if (!isDisplay && (isMono || !flattened.fontFamily) && needsWeightResolution) {
-    resolved.fontFamily = resolveFontFamily(flattened.fontWeight, isMono);
+  const overrides: TextStyle = {};
+  const needsFamily = weight !== undefined || !requestedFamily || isMono;
+  if (!isDisplay && needsFamily) {
+    const resolvedWeight = weight ?? defaultWeightForFamily(requestedFamily);
+    overrides.fontFamily = isMono ? MONO[resolvedWeight] : INTER[resolvedWeight];
+    overrides.fontWeight = "normal";
   }
-  delete resolved.fontWeight;
-  if (isMono) resolved.fontVariant = TABULAR;
+  if (isMono) overrides.fontVariant = TABULAR;
 
-  return <Text {...props} style={resolved} />;
+  return <Text {...props} style={[base, style, overrides]} />;
 }
 
 cssInterop(AppTextBase, { className: "style" });
 
 /** Base text primitive: every screen composes on this rather than raw RN <Text>. */
 export function AppText({ className, ...props }: AppTextProps) {
-  return <AppTextBase className={cn("text-foreground", className)} {...props} />;
+  return (
+    <AppTextBase
+      className={cn("text-foreground", className)}
+      classWeight={weightFromClassName(className)}
+      {...props}
+    />
+  );
 }

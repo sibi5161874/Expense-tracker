@@ -1,19 +1,13 @@
 import { Redirect, Stack } from "expo-router";
-import { View, ActivityIndicator } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTheme } from "@/theme/ThemeProvider";
+import { GlobalLoader } from "@/components/common/GlobalLoader";
+import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
 
 export default function AuthLayout() {
   const { user, loading } = useAuth();
-  const { theme } = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}>
-        <ActivityIndicator size="large" color={theme.primary} />
-      </View>
-    );
-  }
+  if (loading) return <GlobalLoader />;
 
   if (user) {
     return <Redirect href="/dashboard" />;
@@ -23,7 +17,7 @@ export default function AuthLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        animation: "slide_from_right",
+        animation: reducedMotion ? "none" : "slide_from_right",
         animationDuration: 250,
       }}
     />

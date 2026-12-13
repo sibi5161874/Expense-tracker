@@ -7,13 +7,13 @@ import {
   Pressable,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
-  type TextStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ArrowRight, Check, Plus, EyeOff, WifiOff, Coffee } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
+import { MintGlow } from "@/components/auth/AuthShell";
 import { Button } from "@/components/common/Button";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
@@ -53,7 +53,6 @@ const SLIDES: SlideCopy[] = [
   },
 ];
 
-const TABULAR: Pick<TextStyle, "fontVariant"> = { fontVariant: ["tabular-nums"] };
 const SAMPLE_MONTHS = [
   { label: "Jul", height: 36 },
   { label: "Aug", height: 52 },
@@ -87,14 +86,14 @@ function Pill({ label, theme, icon }: { label: string; theme: ResolvedTheme; ico
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
         borderRadius: 9999,
-        backgroundColor: theme.primaryContainer,
+        backgroundColor: theme.mintTint,
       }}
     >
       {icon}
-      <AppText style={{ fontSize: 12, fontWeight: "500", color: theme.onPrimaryContainer, ...TABULAR }}>
+      <AppText variant="monoSm" style={{ color: "#102A12" }}>
         {label}
       </AppText>
     </View>
@@ -110,25 +109,21 @@ function NetWorthSlide({ theme }: { theme: ResolvedTheme }) {
   return (
     <PreviewCard theme={theme}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <AppText style={{ fontSize: 13, fontWeight: "500", color: theme.mutedForeground }}>Total net worth</AppText>
+        <AppText variant="labelLg" className="text-on-surface-variant">Total net worth</AppText>
         <Pill label="13 asset classes" theme={theme} />
       </View>
-      <AppText style={{ fontSize: 32, lineHeight: 38, fontWeight: "600", letterSpacing: -0.5, color: theme.foreground, ...TABULAR }}>
-        ₹48,72,450
-      </AppText>
+      <AppText variant="displayLg">₹48,72,450</AppText>
       <View style={{ height: 1, backgroundColor: theme.border }} />
       <View style={{ flexDirection: "row", gap: 8 }}>
         {tiles.map((tile) => (
           <View
             key={tile.label}
-            style={{ flex: 1, gap: 4, borderRadius: 16, padding: 12, backgroundColor: theme.surfaceContainer }}
+            style={{ flex: 1, gap: 6, borderRadius: 16, padding: 10, backgroundColor: theme.surfaceContainerLow }}
           >
-            <AppText style={{ fontSize: 11, fontWeight: "500", color: theme.mutedForeground }} numberOfLines={1}>
+            <AppText variant="labelMd" className="text-on-surface-variant" numberOfLines={1}>
               {tile.label}
             </AppText>
-            <AppText style={{ fontSize: 13, fontWeight: "600", color: theme.foreground, ...TABULAR }}>
-              {tile.value}
-            </AppText>
+            <AppText variant="monoSm">{tile.value}</AppText>
           </View>
         ))}
       </View>
@@ -140,12 +135,10 @@ function XirrSlide({ theme }: { theme: ResolvedTheme }) {
   return (
     <PreviewCard theme={theme}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <AppText style={{ fontSize: 13, fontWeight: "500", color: theme.mutedForeground }}>Portfolio XIRR</AppText>
+        <AppText variant="labelLg" className="text-on-surface-variant">Portfolio XIRR</AppText>
         <Pill label="+14.8% p.a." theme={theme} />
       </View>
-      <AppText style={{ fontSize: 32, lineHeight: 38, fontWeight: "600", letterSpacing: -0.5, color: theme.success, ...TABULAR }}>
-        +₹6,18,900
-      </AppText>
+      <AppText variant="displayLg" style={{ color: theme.success }}>+₹6,18,900</AppText>
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", height: 110 }}>
         {SAMPLE_MONTHS.map((month) => (
           <View key={month.label} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -186,7 +179,7 @@ function PrivacySlide({ theme }: { theme: ResolvedTheme }) {
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ gap: 4 }}>
           <AppText style={{ fontSize: 12, fontWeight: "500", color: theme.mutedForeground }}>HDFC Savings ••4821</AppText>
-          <AppText style={{ fontSize: 18, fontWeight: "600", color: theme.foreground, ...TABULAR }}>₹ ••••••</AppText>
+          <AppText variant="monoLg">₹ ••••••</AppText>
         </View>
         <Pill label="Offline ready" theme={theme} icon={<WifiOff size={12} color={theme.onPrimaryContainer} />} />
       </View>
@@ -225,7 +218,7 @@ function QuickAddSlide({ theme }: { theme: ResolvedTheme }) {
       </View>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
         <AppText style={{ fontSize: 22, fontWeight: "600", color: theme.mutedForeground }}>₹</AppText>
-        <AppText style={{ fontSize: 32, lineHeight: 38, fontWeight: "600", color: theme.foreground, ...TABULAR }}>420</AppText>
+        <AppText variant="displayLg">420</AppText>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <View style={chipStyle}>
@@ -249,6 +242,62 @@ const SLIDE_PREVIEWS: Record<string, (props: { theme: ResolvedTheme }) => ReactN
   privacy: (props) => <PrivacySlide {...props} />,
   "quick-add": (props) => <QuickAddSlide {...props} />,
 };
+
+const DOT = 8;
+const DOT_STEP = 16;
+const ACTIVE_DOT = 28;
+
+/**
+ * Stitch pager: grey 8dp dots and a 28dp emerald pill. Width never animates; dots after the
+ * active page translate right to make room and the pill slides, both driven by scroll offset.
+ */
+function PageDots({ count, scrollX, theme }: { count: number; scrollX: Animated.Value; theme: ResolvedTheme }) {
+  const width = (count - 1) * DOT_STEP + ACTIVE_DOT;
+  const pages = Array.from({ length: count }, (_, index) => index);
+  const pillX = scrollX.interpolate({
+    inputRange: pages.map((page) => page * SCREEN_WIDTH),
+    outputRange: pages.map((page) => page * DOT_STEP),
+    extrapolate: "clamp",
+  });
+  return (
+    <View style={{ alignSelf: "center", width, height: DOT }} importantForAccessibility="no-hide-descendants">
+      {pages.map((index) => (
+        <Animated.View
+          key={index}
+          style={{
+            position: "absolute",
+            width: DOT,
+            height: DOT,
+            borderRadius: DOT / 2,
+            backgroundColor: theme.outlineVariant,
+            transform: [
+              {
+                translateX:
+                  index === 0
+                    ? 0
+                    : scrollX.interpolate({
+                        inputRange: [(index - 1) * SCREEN_WIDTH, index * SCREEN_WIDTH],
+                        outputRange: [index * DOT_STEP + ACTIVE_DOT - DOT, index * DOT_STEP],
+                        extrapolate: "clamp",
+                      }),
+              },
+            ],
+          }}
+        />
+      ))}
+      <Animated.View
+        style={{
+          position: "absolute",
+          width: ACTIVE_DOT,
+          height: DOT,
+          borderRadius: DOT / 2,
+          backgroundColor: theme.primary,
+          transform: [{ translateX: pillX }],
+        }}
+      />
+    </View>
+  );
+}
 
 export default function OnboardingScreen() {
   const { theme } = useTheme();
@@ -283,6 +332,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={["top", "bottom"]}>
+      <MintGlow />
       <View
         style={{
           flexDirection: "row",
@@ -321,7 +371,7 @@ export default function OnboardingScreen() {
       </View>
 
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <FlatList
+        <Animated.FlatList
           ref={listRef}
           data={SLIDES}
           keyExtractor={(item) => item.id}
@@ -330,7 +380,8 @@ export default function OnboardingScreen() {
           style={{ flexGrow: 0 }}
           showsHorizontalScrollIndicator={false}
           getItemLayout={(_, index) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * index, index })}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true })}
+          scrollEventThrottle={16}
           onMomentumScrollEnd={handleMomentumScrollEnd}
           renderItem={({ item }) => (
             <View style={{ width: SCREEN_WIDTH, paddingHorizontal: CARD_MARGIN, justifyContent: "center" }}>
@@ -342,37 +393,15 @@ export default function OnboardingScreen() {
 
       <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 24 }}>
         <View style={{ alignItems: "center", gap: 8, minHeight: 96, paddingHorizontal: 8 }}>
-          <AppText
-            accessibilityRole="header"
-            style={{
-              fontSize: 24,
-              lineHeight: 30,
-              fontWeight: "600",
-              letterSpacing: -0.3,
-              textAlign: "center",
-              color: theme.foreground,
-            }}
-          >
+          <AppText variant="headlineLg" accessibilityRole="header" className="text-center">
             {slide.title}
           </AppText>
-          <AppText style={{ fontSize: 14, lineHeight: 20, textAlign: "center", color: theme.mutedForeground }}>
+          <AppText variant="bodyLg" className="text-center text-on-surface-variant">
             {slide.description}
           </AppText>
         </View>
 
-        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}>
-          {SLIDES.map((item, index) => {
-            const inputRange = [(index - 1) * SCREEN_WIDTH, index * SCREEN_WIDTH, (index + 1) * SCREEN_WIDTH];
-            const dotWidth = scrollX.interpolate({ inputRange, outputRange: [8, 28, 8], extrapolate: "clamp" });
-            const opacity = scrollX.interpolate({ inputRange, outputRange: [0.3, 1, 0.3], extrapolate: "clamp" });
-            return (
-              <Animated.View
-                key={item.id}
-                style={{ height: 8, width: dotWidth, borderRadius: 4, backgroundColor: theme.primary, opacity }}
-              />
-            );
-          })}
-        </View>
+        <PageDots count={SLIDES.length} scrollX={scrollX} theme={theme} />
 
         <Button
           variant="primary"

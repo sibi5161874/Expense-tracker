@@ -1,10 +1,12 @@
 import { Redirect, Tabs } from "expo-router";
-import { View, ActivityIndicator, Easing } from "react-native";
+import { View, Easing } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useGenerateRecurringTransactions } from "@/hooks/useGenerateRecurringTransactions";
 import { BottomNav } from "@/components/common/BottomNav";
+import { GlobalLoader } from "@/components/common/GlobalLoader";
 import { useTheme } from "@/theme/ThemeProvider";
+import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
 
 const HIDDEN_ROUTES = [
   "investments",
@@ -43,13 +45,9 @@ export default function AppLayout() {
   const { data: profile, isLoading: profileLoading } = useUserProfile();
   useGenerateRecurringTransactions();
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}>
-        <ActivityIndicator size="large" color={theme.primary} />
-      </View>
-    );
-  }
+  const reducedMotion = usePrefersReducedMotion();
+
+  if (loading) return <GlobalLoader />;
 
   if (!user) {
     return <Redirect href="/login" />;
@@ -61,13 +59,13 @@ export default function AppLayout() {
         tabBar={(props) => <BottomNav {...props} />}
         screenOptions={{
           headerShown: false,
-          animation: "shift",
+          animation: reducedMotion ? "none" : "fade",
           sceneStyle: { backgroundColor: theme.background },
           transitionSpec: {
             animation: "timing",
             config: {
               duration: 150,
-              easing: Easing.inOut(Easing.ease),
+              easing: Easing.out(Easing.ease),
             },
           },
         }}

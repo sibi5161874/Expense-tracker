@@ -1,221 +1,166 @@
-import { useState } from "react";
-import { View, ScrollView } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useRef, useState } from "react";
+import { View, type TextInput } from "react-native";
 import { router } from "expo-router";
-import { Mail, Lock, CheckCircle2, WifiOff, IndianRupee } from "lucide-react-native";
+import { MailCheck } from "lucide-react-native";
+import { signupSchema } from "@repo/shared/schemas/auth.schema";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { AppText } from "@/components/common/AppText";
-import { TextField } from "@/components/common/TextField";
 import { Button } from "@/components/common/Button";
+import { InlineAlert } from "@/components/common/InlineAlert";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { TextField } from "@/components/common/TextField";
+import { AuthCard, AuthShell } from "@/components/auth/AuthShell";
+import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { useTheme } from "@/theme/ThemeProvider";
+
+type FieldErrors = Partial<Record<"email" | "password" | "confirmPassword", string>>;
 
 export default function SignupScreen() {
   const { theme } = useTheme();
   const isOnline = useNetworkStatus();
   const { signUp } = useAuth();
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function handleSignup() {
     setError(null);
+    const parsed = signupSchema.safeParse({ email: email.trim(), password, confirmPassword });
+    if (!parsed.success) {
+      const next: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if ((field === "email" || field === "password" || field === "confirmPassword") && !next[field]) {
+          next[field] = issue.message;
+        }
+      }
+      setFieldErrors(next);
+      return;
+    }
+    setFieldErrors({});
     if (!isOnline) {
-      setError("You are currently offline. An active internet connection is required to create an account.");
-      return;
-    }
-    if (!email.trim() || !password) {
-      setError("Please fill out all fields.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords don't match.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError("You're offline. Connect to the internet to create an account.");
       return;
     }
 
     setLoading(true);
     try {
-      const { session, error: err } = await signUp(email.trim(), password);
-      if (err) {
-        setError(err.message);
+      const { session, error: authError } = await signUp(parsed.data.email, parsed.data.password);
+      if (authError) {
+        setError(authError.message);
         return;
       }
       if (session) {
         router.replace("/dashboard");
-      } else {
-        setDone(true);
+        return;
       }
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Signup failed. Please try again.");
+      setSentTo(parsed.data.email);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : "Could not create the account. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
   }
 
-  if (done) {
+  if (sentTo) {
     return (
-      <SafeAreaView
-        className="flex-1"
-        style={{ backgroundColor: theme.background }}
-        edges={["top", "bottom"]}
+      <AuthShell
+        layout="plain"
+        title="Check your email"
+        subtitle={`We sent a confirmation link to ${sentTo}. Open it on this phone to activate your account.`}
+        back={{ label: "Back to sign in", onPress: () => router.replace("/login") }}
       >
-        <View className="flex-1 items-center justify-center p-8 gap-4">
-          <View
-            className="size-16 items-center justify-center rounded-3xl"
-            style={{ backgroundColor: theme.successSubtle || "#dcfce7" }}
-          >
-            <CheckCircle2 size={36} color={theme.success} />
+        <AuthCard>
+          <View className="h-10 w-10 items-center justify-center rounded-icon-badge" style={{ backgroundColor: theme.primaryContainer }}>
+            <MailCheck size={20} color={theme.onPrimaryContainer} />
           </View>
-          <AppText className="text-2xl font-semibold text-foreground">
-            Check your email
+          <AppText variant="bodyMd" className="text-on-surface-variant">
+            No email after a few minutes? Check spam, or sign up again with the correct address.
           </AppText>
-          <AppText className="text-sm text-center text-muted-foreground leading-5">
-            A confirmation link was sent to {email}. Follow the instructions to activate your KashMap account.
-          </AppText>
-          <Button
-            variant="primary"
-            onPress={() => router.replace("/login")}
-            className="mt-4"
-          >
-            Back to sign in
+          <Button variant="outline" onPress={() => setSentTo(null)}>
+            Use a different email
           </Button>
-        </View>
-      </SafeAreaView>
+        </AuthCard>
+      </AuthShell>
     );
   }
 
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top", "bottom"]}
-    >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          paddingHorizontal: 24,
-          paddingVertical: 32,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="gap-6">
-          <View className="items-center gap-3">
-            <View className="size-12 items-center justify-center rounded-2xl" style={{ backgroundColor: theme.primary }}>
-              <IndianRupee size={24} color={theme.onPrimary} />
-            </View>
-            <View className="items-center gap-1.5">
-              <AppText className="text-center text-3xl font-semibold tracking-tight text-foreground">
-                Create your account
-              </AppText>
-              <AppText className="text-center text-base text-muted-foreground">
-                Track net worth, stocks, cash flow and debts in one place.
-              </AppText>
-            </View>
-          </View>
+    <AuthShell title="Create your account" subtitle="Track net worth, holdings, cash flow and loans in one place." showTerms>
+      <View className="gap-6">
+        <SegmentedControl
+          options={[
+            { label: "Sign in", value: "signin" },
+            { label: "Create account", value: "signup" },
+          ]}
+          value="signup"
+          onChange={(value) => {
+            if (value === "signin") router.replace("/login");
+          }}
+        />
 
-          <SegmentedControl
-            options={[
-              { label: "Sign in", value: "signin" },
-              { label: "Create account", value: "signup" },
-            ]}
-            value="signup"
-            onChange={(val: string) => {
-              if (val === "signin") router.replace("/login");
-            }}
+        <AuthCard>
+          {!isOnline && <InlineAlert tone="offline">You're offline. Connect to the internet to create an account.</InlineAlert>}
+          {error && <InlineAlert tone="error">{error}</InlineAlert>}
+
+          <TextField
+            label="Email address"
+            placeholder="you@domain.com"
+            value={email}
+            onChangeText={setEmail}
+            error={fieldErrors.email}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
 
-          {/* Form Card */}
-          <View className="gap-4 rounded-2xl border bg-card p-5" style={{ borderColor: theme.border }}>
-            {!isOnline && (
-              <View
-                className="flex-row items-center gap-2 rounded-xl border p-3"
-                style={{
-                  backgroundColor: theme.warningSubtle,
-                  borderColor: theme.border,
-                }}
-              >
-                <WifiOff size={16} color={theme.warning || "#f59e0b"} />
-                <AppText className="flex-1 text-xs text-muted-foreground">
-                  You are offline. Connect to the internet to create an account.
-                </AppText>
-              </View>
-            )}
-
-            {error && (
-              <View
-                className="rounded-xl border p-3"
-                style={{
-                  backgroundColor: theme.destructiveSubtle || "#fee2e2",
-                  borderColor: theme.destructive,
-                }}
-              >
-                <AppText className="text-xs font-medium text-destructive">{error}</AppText>
-              </View>
-            )}
-
+          <View className="gap-2">
             <TextField
-              label="Email address"
-              placeholder="you@domain.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              leadingIcon={<Mail size={16} color={theme.mutedForeground} />}
-            />
-
-            <TextField
-              label="Password (min. 6 characters)"
-              placeholder="••••••••"
+              ref={passwordRef}
+              label="Password"
+              placeholder="At least 8 characters"
               value={password}
               onChangeText={setPassword}
+              error={fieldErrors.password}
               secureTextEntry
-              leadingIcon={<Lock size={16} color={theme.mutedForeground} />}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="next"
+              onSubmitEditing={() => confirmRef.current?.focus()}
             />
-
-            <TextField
-              label="Confirm password"
-              placeholder="••••••••"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              leadingIcon={<Lock size={16} color={theme.mutedForeground} />}
-            />
-
-            <Button
-              variant="primary"
-              onPress={handleSignup}
-              loading={loading}
-              className="rounded-full"
-            >
-              Create account
-            </Button>
+            <PasswordStrengthMeter value={password} />
           </View>
 
-          {/* Sign In Redirect */}
-          <View className="flex-row items-center justify-center gap-1.5">
-            <AppText className="text-xs text-muted-foreground">
-              Already have an account?
-            </AppText>
-            <Button
-              variant="text"
-              size="sm"
-              onPress={() => router.replace("/login")}
-            >
-              Sign In
-            </Button>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          <TextField
+            ref={confirmRef}
+            label="Confirm password"
+            placeholder="Repeat the password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            error={fieldErrors.confirmPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={handleSignup}
+          />
+
+          <Button onPress={handleSignup} loading={loading}>
+            Create account
+          </Button>
+        </AuthCard>
+      </View>
+    </AuthShell>
   );
 }
