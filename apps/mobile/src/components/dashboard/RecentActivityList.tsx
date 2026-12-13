@@ -1,20 +1,8 @@
 import { Pressable, View } from "react-native";
-import {
-  ArrowLeftRight,
-  Car,
-  Coffee,
-  HeartPulse,
-  Home,
-  ReceiptText,
-  ShoppingBag,
-  TrendingUp,
-  Wallet,
-  Zap,
-  type LucideIcon,
-} from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AmountText } from "@/components/common/AmountText";
 import { EmptyState } from "@/components/common/EmptyState";
+import { categoryIcon } from "@/lib/categoryIcon";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export interface RecentActivityItem {
@@ -25,23 +13,6 @@ export interface RecentActivityItem {
   title: string;
   subtitle: string;
   category: string | null;
-}
-
-const CATEGORY_ICONS: Array<{ pattern: RegExp; icon: LucideIcon }> = [
-  { pattern: /coffee|dining|food|restaurant|cafe/i, icon: Coffee },
-  { pattern: /grocer|shopping|clothes|amazon/i, icon: ShoppingBag },
-  { pattern: /util|electric|power|bill|internet|mobile/i, icon: Zap },
-  { pattern: /rent|housing|home/i, icon: Home },
-  { pattern: /fuel|petrol|travel|transport|uber|cab/i, icon: Car },
-  { pattern: /health|medical|pharma/i, icon: HeartPulse },
-  { pattern: /invest|sip|mutual|stock/i, icon: TrendingUp },
-  { pattern: /salary|income|freelance|refund|cashback/i, icon: Wallet },
-];
-
-function iconFor(item: RecentActivityItem): LucideIcon {
-  if (item.type === "Transfer") return ArrowLeftRight;
-  const haystack = `${item.category ?? ""} ${item.title}`;
-  return CATEGORY_ICONS.find((entry) => entry.pattern.test(haystack))?.icon ?? ReceiptText;
 }
 
 function formatShortDate(iso: string): string {
@@ -74,7 +45,7 @@ export function RecentActivityList({
   return (
     <View className="overflow-hidden rounded-card border border-outline-variant bg-surface-container-lowest">
       {items.map((item, index) => {
-        const Icon = iconFor(item);
+        const Icon = categoryIcon(item.type, item.category, item.title);
         const isIncome = item.type === "Income";
         return (
           <Pressable

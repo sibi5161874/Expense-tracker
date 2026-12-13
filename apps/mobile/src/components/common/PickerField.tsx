@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, ChevronDown, X } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { InstitutionLogo } from "@/components/shared/InstitutionLogo";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 import { cn } from "@/lib/cn";
 
 export interface PickerOption {
@@ -26,6 +26,12 @@ interface PickerFieldProps {
  * High-end mobile picker with bottom sheet presentation, grab handle, institution logos,
  * and clear selection feedback.
  */
+function triggerBorder(theme: ResolvedTheme, state: { error: boolean; open: boolean }): string {
+  if (state.error) return theme.destructive;
+  if (state.open) return theme.primary;
+  return theme.outlineVariant;
+}
+
 export function PickerField({
   label,
   value,
@@ -39,43 +45,34 @@ export function PickerField({
   const selected = options.find((o) => o.value === value);
 
   return (
-    <View className="gap-1.5">
-      <AppText className="text-xs font-semibold text-muted-foreground">
+    <View className="gap-2">
+      <AppText variant="labelLg" className={error ? "text-destructive" : "text-on-surface"}>
         {label}
       </AppText>
       <Pressable
         onPress={() => setOpen(true)}
-        className={cn(
-          "h-12 flex-row items-center justify-between rounded-2xl border px-4",
-          open && "border-primary"
-        )}
-        style={{
-          borderWidth: 1.5,
-          borderColor: error
-            ? theme.destructive
-            : open
-              ? theme.primary
-              : theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border,
-          backgroundColor: open
-            ? (theme.surfaceContainerHigh || theme.card)
-            : (theme.surfaceContainerLow || theme.card),
-        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selected?.label ?? placeholder ?? "not chosen"}`}
+        className="h-12 flex-row items-center justify-between rounded-input border px-4"
+        style={{ borderColor: triggerBorder(theme, { error: !!error, open }), backgroundColor: theme.surfaceContainerLow }}
       >
         <View className="flex-1 flex-row items-center gap-2.5">
           {selected?.domain && <InstitutionLogo domain={selected.domain} size={18} />}
           <AppText
-            className={cn(
-              "text-sm",
-              selected ? "font-medium text-foreground" : "text-muted-foreground"
-            )}
+            variant="bodyLg"
+            className={selected ? "text-on-surface" : "text-on-surface-variant"}
             numberOfLines={1}
           >
             {selected?.label ?? placeholder}
           </AppText>
         </View>
-        <ChevronDown size={18} color={theme.mutedForeground} />
+        <ChevronDown size={18} color={theme.onSurfaceVariant} />
       </Pressable>
-      {error && <AppText className="text-xs font-medium text-destructive">{error}</AppText>}
+      {error ? (
+        <AppText variant="labelMd" className="text-destructive">
+          {error}
+        </AppText>
+      ) : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable

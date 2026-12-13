@@ -1,280 +1,238 @@
-import { useState, useMemo } from "react";
-import { View, FlatList, Pressable, TextInput, ScrollView } from "react-native";
+import { useMemo, useState } from "react";
+import { FlatList, Linking, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Search, ArrowLeftRight } from "lucide-react-native";
-import { formatINR } from "@repo/shared/utils";
-import { useTransactions } from "@/hooks/useTransactions";
+import { CalendarDays, FileUp, Plus, Search, X } from "lucide-react-native";
+import type { TransactionInput } from "@repo/shared/schemas";
+import { formatMonth } from "@repo/shared/utils";
+import { useMonthlyOverview, useTransactions } from "@/hooks/useTransactions";
+import { useTransactionsList, type TransactionTypeFilter } from "@/hooks/useTransactionsList";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
 import { AppText } from "@/components/common/AppText";
-import { Chip } from "@/components/common/Chip";
-import {
-  PaginationControl,
-  PaginationHeader,
-} from "@/components/common/PaginationControl";
+import { AmountText } from "@/components/common/AmountText";
 import { Button } from "@/components/common/Button";
+import { Chip } from "@/components/common/Chip";
+import { Dialog } from "@/components/common/Dialog";
+import { EmptyState } from "@/components/common/EmptyState";
+import { IconButton } from "@/components/common/IconButton";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { PaginationControl } from "@/components/common/PaginationControl";
+import { AppHeader, IncognitoToggle } from "@/components/common/AppHeader";
 import { TransactionListItem } from "@/components/transactions/TransactionListItem";
 import { TransactionListSkeleton } from "@/components/transactions/TransactionListSkeleton";
 import { TransactionsCalendarView } from "@/components/transactions/TransactionsCalendarView";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Dialog } from "@/components/common/Dialog";
+import { WEB_APP_URL } from "@/lib/webApi";
 import { useTheme } from "@/theme/ThemeProvider";
 
-type FilterType = "All" | "Expense" | "Income" | "Transfer";
+type FilterKey = "All" | "Expense" | "Income" | "Transfer";
 type ViewMode = "list" | "calendar";
+
+const FILTERS: FilterKey[] = ["All", "Expense", "Income", "Transfer"];
+const FILTER_TYPE: Record<FilterKey, TransactionTypeFilter> = {
+  All: undefined,
+  Expense: "Expense",
+  Income: "Income",
+  Transfer: "Transfer",
+};
+const PAGE_SIZES = [20, 50, 100];
+
+type SheetState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; id: string; values: TransactionInput };
 
 export default function TransactionsScreen() {
   const { theme } = useTheme();
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(5); // Default 5 rows per page
-  const [filterType, setFilterType] = useState<FilterType>("All");
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]!);
+  const [filter, setFilter] = useState<FilterKey>("All");
   const [viewMode, setViewMode] = useState<ViewMode>("list");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showAddSheet, setShowAddSheet] = useState(false);
-  const [sheetVisible, setSheetVisible] = useState(false);
+  const [search, setSearch] = useState("");
+  const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
+  const [pagerSheetVisible, setPagerSheetVisible] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
-  const {
-    data,
-    isLoading,
-    refetch,
-    isRefetching,
-    createTransaction,
-    deleteTransaction,
-  } = useTransactions({ page });
+  const { createTransaction, updateTransaction, deleteTransaction } = useTransactions({ page: 0 });
+  const { income, expense, netSavings } = useMonthlyOverview(formatMonth(new Date()));
+  const list = useTransactionsList({ type: FILTER_TYPE[filter], search, page, pageSize });
 
-  const rawTransactions = data ?? [];
+  const dayGroups = useMemo(() => groupByDay(list.data), [list.data]);
+  const hasQuery = search.trim().length > 0 || filter !== "All";
 
-  const filteredTransactions = useMemo(() => {
-    return rawTransactions.filter((tx) => {
-      // Filter by type (case-insensitive check for API and schema resilience)
-      if (
-        filterType !== "All" &&
-        tx.type?.toLowerCase() !== filterType.toLowerCase()
-      ) {
-        return false;
-      }
-      // Filter by search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const categoryMatch =
-          tx.category?.name?.toLowerCase().includes(query) ?? false;
-        const notesMatch = tx.notes?.toLowerCase().includes(query) ?? false;
-        const accountMatch =
-          tx.from_account?.name?.toLowerCase().includes(query) ?? false;
-        if (!categoryMatch && !notesMatch && !accountMatch) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [rawTransactions, filterType, searchQuery]);
-
-  const totalCount = filteredTransactions.length;
-  const paginatedTransactions = useMemo(() => {
-    return filteredTransactions.slice(page * pageSize, (page + 1) * pageSize);
-  }, [filteredTransactions, page, pageSize]);
-
-  const handleDelete = (id: string) => {
-    setDeleteTargetId(id);
-  };
-
-  const summary = useMemo(() => {
-    const inflow = filteredTransactions.filter((tx) => tx.type === "Income").reduce((sum, tx) => sum + tx.amount, 0);
-    const outflow = filteredTransactions.filter((tx) => tx.type === "Expense").reduce((sum, tx) => sum + tx.amount, 0);
-    return { inflow, outflow, net: inflow - outflow };
-  }, [filteredTransactions]);
-
-  const dayGroups = useMemo(() => groupByDay(paginatedTransactions), [paginatedTransactions]);
-
-  const selectFilter = (type: FilterType) => {
-    setFilterType(type);
+  const selectFilter = (key: FilterKey) => {
+    setFilter(key);
     setViewMode("list");
     setPage(0);
   };
 
+  const openEdit = (id: string) => {
+    const tx = list.data.find((row) => row.id === id);
+    if (!tx) return;
+    setSheet({
+      mode: "edit",
+      id,
+      values: {
+        date: tx.date.slice(0, 10),
+        type: tx.type,
+        amount: tx.amount,
+        category_id: tx.category_id,
+        from_account_id: tx.from_account_id,
+        to_account_id: tx.to_account_id,
+        notes: tx.notes ?? undefined,
+        sub_category: tx.sub_category ?? undefined,
+      },
+    });
+  };
+
+  const reportFailure = (action: string) => (err: unknown) => {
+    const reason = err instanceof Error ? err.message : "the server rejected the change";
+    setMutationError(`Could not ${action}: ${reason}. Your list has been restored.`);
+  };
+
+  const submitSheet = (data: TransactionInput) => {
+    setMutationError(null);
+    const pending = sheet.mode === "edit" ? updateTransaction({ id: sheet.id, data }) : createTransaction(data);
+    pending.catch(reportFailure(sheet.mode === "edit" ? "save your changes" : "add the transaction"));
+    setSheet({ mode: "closed" });
+  };
+
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
-      <AppHeader showBack={false} />
+      <AppHeader
+        title="Transactions"
+        showBack={false}
+        actions={
+          <View className="flex-row items-center gap-1">
+            <IncognitoToggle />
+            <IconButton
+              onPress={() => Linking.openURL(`${WEB_APP_URL}/import`)}
+              accessibilityLabel="Import a statement on the web app"
+              icon={<FileUp size={20} color={theme.onSurfaceVariant} />}
+            />
+            <Button size="sm" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setSheet({ mode: "create" })}>
+              Add
+            </Button>
+          </View>
+        }
+      />
 
       <View className="gap-3 px-4 pb-2 pt-3">
-        <View className="flex-row items-center justify-between">
-          <AppText className="text-2xl font-semibold tracking-tight text-foreground">Transactions</AppText>
-          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setShowAddSheet(true)}>
-            Add
-          </Button>
-        </View>
-
-        <View
-          className="h-12 flex-row items-center rounded-full border px-4"
-          style={{ backgroundColor: theme.card, borderColor: theme.border }}
-        >
-          <Search size={16} color={theme.mutedForeground} />
+        <View className="h-12 flex-row items-center rounded-full border border-outline-variant bg-surface-container-lowest px-4">
+          <Search size={18} color={theme.mutedForeground} />
           <TextInput
-            value={searchQuery}
+            value={search}
             onChangeText={(text) => {
-              setSearchQuery(text);
+              setSearch(text);
               setPage(0);
             }}
             accessibilityLabel="Search transactions"
-            placeholder="Search merchant, note, or amount"
+            placeholder="Search note, category or account"
             placeholderTextColor={theme.mutedForeground}
-            className="flex-1 px-3 text-sm text-foreground"
+            returnKeyType="search"
+            className="flex-1 px-3 font-sans text-[15px] text-foreground"
             style={{ paddingVertical: 0 }}
           />
+          {search ? (
+            <IconButton
+              onPress={() => setSearch("")}
+              accessibilityLabel="Clear search"
+              icon={<X size={16} color={theme.mutedForeground} />}
+            />
+          ) : null}
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {FILTERS.map((type) => (
-            <Chip
-              key={type}
-              label={type}
-              selected={viewMode === "list" && filterType === type}
-              onPress={() => selectFilter(type)}
-              activeColor={theme.primary}
-            />
+          {FILTERS.map((key) => (
+            <Chip key={key} label={key} selected={viewMode === "list" && filter === key} onPress={() => selectFilter(key)} />
           ))}
           <Chip
             label="Calendar"
+            icon={<CalendarDays size={15} color={viewMode === "calendar" ? theme.onSecondary : theme.foreground} />}
             selected={viewMode === "calendar"}
             onPress={() => setViewMode(viewMode === "calendar" ? "list" : "calendar")}
-            activeColor={theme.primary}
           />
         </ScrollView>
 
-        {viewMode === "list" && (
-          <View className="flex-row rounded-2xl border bg-card py-3" style={{ borderColor: theme.border }}>
+        {mutationError ? <InlineAlert tone="error">{mutationError}</InlineAlert> : null}
+
+        {viewMode === "list" ? (
+          <View className="flex-row rounded-card border border-outline-variant bg-surface-container-lowest px-4 py-3.5" accessibilityLabel="Totals for this month">
             {[
-              { label: "Inflow", value: `+${formatINR(summary.inflow)}`, color: theme.success },
-              { label: "Outflow", value: `-${formatINR(summary.outflow)}`, color: theme.destructive },
-              { label: "Net", value: `${summary.net >= 0 ? "+" : "-"}${formatINR(Math.abs(summary.net))}`, color: theme.foreground },
+              { label: "Inflow", value: income, sign: "positive" as const, plus: true },
+              { label: "Outflow", value: -expense, sign: "negative" as const, plus: false },
+              { label: "Net", value: netSavings, sign: "neutral" as const, plus: true },
             ].map((cell, index) => (
               <View
                 key={cell.label}
-                className="flex-1 gap-0.5 px-3"
-                style={{ borderLeftWidth: index === 0 ? 0 : 1, borderLeftColor: theme.border }}
+                className="flex-1 gap-0.5"
+                style={{ paddingLeft: index === 0 ? 0 : 12, borderLeftWidth: index === 0 ? 0 : 1, borderLeftColor: theme.outlineVariant }}
               >
-                <AppText className="text-xs text-muted-foreground">{cell.label}</AppText>
-                <AppText
-                  style={{ fontSize: 13, fontWeight: "600", color: cell.color, fontVariant: ["tabular-nums"] }}
-                  numberOfLines={1}
-                >
-                  {cell.value}
+                <AppText variant="labelMd" className="text-on-surface-variant">
+                  {cell.label}
                 </AppText>
+                <AmountText
+                  value={cell.value}
+                  sign={cell.value === 0 ? "neutral" : cell.sign}
+                  showPlus={cell.plus}
+                  variant="monoMd"
+                  className={cell.sign === "neutral" ? "text-on-surface" : undefined}
+                />
               </View>
             ))}
           </View>
-        )}
+        ) : null}
       </View>
 
       {viewMode === "calendar" ? (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96 }}>
           <TransactionsCalendarView />
         </ScrollView>
-      ) : isLoading ? (
-        <TransactionListSkeleton />
-      ) : filteredTransactions.length === 0 ? (
-        <View className="flex-1 items-center justify-center gap-3 p-8">
-          <View
-            className="size-12 items-center justify-center rounded-xl"
-            style={{ backgroundColor: theme.primaryContainer }}
-          >
-            <ArrowLeftRight size={22} color={theme.primary} />
-          </View>
-          <AppText className="text-base font-semibold text-foreground">
-            {searchQuery ? "No matching transactions" : "No transactions yet"}
-          </AppText>
-          <AppText className="text-center text-sm text-muted-foreground">
-            {searchQuery ? "Try a different merchant, note, or amount." : "Add your first transaction to see it here."}
-          </AppText>
-          {!searchQuery && (
-            <Button variant="primary" className="rounded-full" onPress={() => setShowAddSheet(true)}>
-              Add transaction
-            </Button>
-          )}
-        </View>
       ) : (
-        <FlatList
-          data={dayGroups}
-          keyExtractor={(group) => group.date}
-          onRefresh={refetch}
-          refreshing={isRefetching}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 16 }}
-          ListHeaderComponent={
-            totalCount > 0 ? (
-              <PaginationHeader
-                page={page}
-                pageSize={pageSize}
-                totalCount={totalCount}
-                onOpenSheet={() => setSheetVisible(true)}
-              />
-            ) : null
-          }
-          renderItem={({ item: group }) => (
-            <View className="gap-2">
-              <View className="flex-row items-center justify-between px-1">
-                <AppText className="text-sm font-medium text-muted-foreground">{formatDayLabel(group.date)}</AppText>
-                <AppText
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "500",
-                    color: group.net < 0 ? theme.destructive : theme.success,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                >
-                  {group.net < 0 ? "-" : "+"}
-                  {formatINR(Math.abs(group.net))}
-                </AppText>
-              </View>
-              <View className="overflow-hidden rounded-2xl border bg-card" style={{ borderColor: theme.border }}>
-                {group.items.map((item, index) => (
-                  <TransactionListItem
-                    key={item.id}
-                    showDivider={index > 0}
-                    transaction={{
-                      id: item.id,
-                      date: item.date,
-                      type: item.type,
-                      amount: item.amount,
-                      categoryName: item.category?.name ?? null,
-                      accountName: item.from_account?.name ?? null,
-                      notes: item.notes ?? null,
-                    }}
-                    onPress={() => {}}
-                    onDelete={handleDelete}
-                  />
-                ))}
-              </View>
-            </View>
-          )}
+        <TransactionList
+          isLoading={list.isLoading}
+          error={list.error}
+          hasQuery={hasQuery}
+          groups={dayGroups}
+          refreshing={list.isFetching && !list.isLoading}
+          onRefresh={list.refetch}
+          onEdit={openEdit}
+          onDelete={setDeleteTargetId}
+          onAdd={() => setSheet({ mode: "create" })}
+          onClear={() => {
+            setSearch("");
+            selectFilter("All");
+          }}
         />
       )}
 
-      {viewMode === "list" && totalCount > 0 && (
-        <View className="border-t px-4 py-2" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
+      {viewMode === "list" && list.totalCount > pageSize ? (
+        <View className="border-t border-outline-variant bg-surface-container-lowest px-4 py-2">
           <PaginationControl
             page={page}
             pageSize={pageSize}
-            totalCount={totalCount}
+            totalCount={list.totalCount}
             onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[5, 10, 25, 50, 100]}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(0);
+            }}
+            pageSizeOptions={PAGE_SIZES}
             showTelemetry={false}
-            sheetVisible={sheetVisible}
-            onSheetVisibilityChange={setSheetVisible}
+            sheetVisible={pagerSheetVisible}
+            onSheetVisibilityChange={setPagerSheetVisible}
           />
         </View>
-      )}
+      ) : null}
 
       <AddTransactionSheet
-        visible={showAddSheet}
-        onClose={() => setShowAddSheet(false)}
+        key={sheet.mode === "edit" ? sheet.id : "new"}
+        visible={sheet.mode !== "closed"}
+        editing={sheet.mode === "edit" ? sheet.values : undefined}
+        onClose={() => setSheet({ mode: "closed" })}
         accounts={accounts ?? []}
         categories={categories ?? []}
-        onSubmit={(data) => createTransaction(data)}
+        onSubmit={submitSheet}
       />
 
       <Dialog
@@ -286,9 +244,10 @@ export default function TransactionsScreen() {
         destructive
         onConfirm={() => {
           if (deleteTargetId) {
-            deleteTransaction(deleteTargetId);
-            setDeleteTargetId(null);
+            setMutationError(null);
+            deleteTransaction(deleteTargetId, { onError: reportFailure("delete the transaction") });
           }
+          setDeleteTargetId(null);
         }}
         onCancel={() => setDeleteTargetId(null)}
       />
@@ -296,7 +255,85 @@ export default function TransactionsScreen() {
   );
 }
 
-const FILTERS: FilterType[] = ["All", "Expense", "Income", "Transfer"];
+type Row = ReturnType<typeof useTransactionsList>["data"][number];
+
+interface TransactionListProps {
+  isLoading: boolean;
+  error: Error | null;
+  hasQuery: boolean;
+  groups: Array<DayGroup<Row>>;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  onAdd: () => void;
+  onClear: () => void;
+}
+
+function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRefresh, onEdit, onDelete, onAdd, onClear }: TransactionListProps) {
+  if (isLoading) return <TransactionListSkeleton />;
+  if (error) {
+    return (
+      <View className="px-4 pt-4">
+        <InlineAlert tone="error">{`Could not load transactions: ${error.message}. Pull down to retry.`}</InlineAlert>
+      </View>
+    );
+  }
+  if (groups.length === 0) {
+    return (
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}>
+        {hasQuery ? (
+          <EmptyState illustration="searchEmpty" primaryAction={{ label: "Clear search and filters", onPress: onClear }} />
+        ) : (
+          <EmptyState
+            illustration="transactions"
+            primaryAction={{ onPress: onAdd }}
+            secondaryAction={{ label: "Import on the web app", onPress: () => Linking.openURL(`${WEB_APP_URL}/import`) }}
+          />
+        )}
+      </ScrollView>
+    );
+  }
+  return (
+    <FlatList
+      data={groups}
+      keyExtractor={(group) => group.date}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 20 }}
+      renderItem={({ item: group }) => (
+        <View className="gap-2">
+          <View className="flex-row items-center justify-between px-1">
+            <AppText variant="labelLg" className="text-on-surface-variant">
+              {formatDayLabel(group.date)}
+            </AppText>
+            <AmountText value={group.net} showPlus variant="monoSm" />
+          </View>
+          <View className="overflow-hidden rounded-card border border-outline-variant bg-surface-container-lowest">
+            {group.items.map((item, index) => (
+              <TransactionListItem
+                key={item.id}
+                showDivider={index > 0}
+                transaction={{
+                  id: item.id,
+                  date: item.date,
+                  type: item.type,
+                  amount: item.amount,
+                  categoryName: item.category?.name ?? null,
+                  accountName: item.from_account?.name ?? null,
+                  toAccountName: item.to_account?.name ?? null,
+                  notes: item.notes ?? null,
+                }}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+    />
+  );
+}
 
 interface DayGroup<T extends { date: string; type: string; amount: number }> {
   date: string;
