@@ -1,76 +1,42 @@
 {
   "expo": {
-    "name": "KashMap",
-    "slug": "mobile",
-    "scheme": "moneymanager",
+    "name": "fresh",
+    "slug": "fresh",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/images/icon.png",
+    "scheme": "fresh",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.kashmap.app",
-      "supportsTablet": true
+      "icon": "./assets/expo.icon"
     },
     "android": {
-      "package": "com.kashmap.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar",
-      "expo-sharing",
-      "expo-font",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "enableProguardInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true
-          }
-        }
-      ],
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#208AEF",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
         }
-      ],
-      [
-        "react-native-android-widget",
-        {
-          "widgets": [
-            {
-              "name": "QuickAdd",
-              "label": "KashMap Quick Add",
-              "description": "Log an expense or income without opening the app.",
-              "minWidth": "180dp",
-              "minHeight": "80dp",
-              "targetCellWidth": 3,
-              "targetCellHeight": 1,
-              "resizeMode": "horizontal"
-            }
-          ]
-        }
-      ],
-      "./plugins/withAndroidShortcuts"
+      ]
     ],
-    "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "6603ceb5-d33b-4e17-a169-47d6f7f3c570"
-      }
-    },
-    "owner": "sibi433"
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
   }
 }

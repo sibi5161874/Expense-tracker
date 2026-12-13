@@ -1,47 +1,56 @@
-# apps/mobile
+# Welcome to your Expo app 👋
 
-Expo Router app for KashMap. See the repo root [CLAUDE.md](../../CLAUDE.md) for monorepo-wide
-commands and architecture; this file covers what's specific to the mobile app.
+This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
-## APK size budget
+## Get started
 
-**Target: 35–40 MB** release APK/AAB (down from an unoptimized ~120 MB universal build).
-CI enforces a **42 MB** hard ceiling — [`android-build.yml`](../../.github/workflows/android-build.yml)
-fails the build if the assembled release APK exceeds it.
+1. Install dependencies
 
-What keeps it in budget, enforced by `app.json` / `eas.json`:
-
-- `expo-build-properties` → `enableProguardInReleaseBuilds` + `enableShrinkResourcesInReleaseBuilds`
-  (R8/ProGuard code and resource shrinking).
-- ABI splits in `eas.json`'s `preview` profile (`arm64-v8a` only) instead of a universal APK;
-  `production` builds an AAB (`buildType: "app-bundle"`), which lets Play Store serve
-  per-device splits.
-- All raster assets under `assets/` are WebP (`scripts/optimize-assets.mjs`, via `sharp`), not
-  PNG/JPG.
-- No `xlsx` (replaced by `papaparse` for CSV export), no `react-native-webview` (payments route
-  to the web app instead), no `expo-blur` (opacity-based `<View>` instead).
-
-### Diagnosing a budget overrun
-
-1. **Get a real number first.** Local `gradlew assembleRelease` output and an EAS cloud build
-   can differ (signing config, split config) — don't guess from one source.
-   ```powershell
-   eas build --profile preview --platform android --non-interactive
+   ```bash
+   npm install
    ```
-2. **Find what grew.** `apps/mobile/android/app/build/outputs/apk/release/output-metadata.json`
-   (after a local `expo prebuild` + Gradle build) lists per-ABI sizes; `unzip -l` the APK and sort
-   by size to spot an unexpectedly large asset or `.so` file.
-3. **Check for a new native dependency.** A new RN library often pulls in its own native code
-   per ABI — `react-native-android-widget` and anything with a `.aar`/`.so` are the usual
-   suspects. Confirm ABI splits are still active (`eas.json`) after adding one.
-4. **Check `assets/`.** A PNG/JPG committed without going through `optimize-assets.mjs` is the
-   most common regression — raster assets should only ever land as WebP.
-5. **Re-run the budget check locally** before pushing, so you're not waiting on CI to find out:
-   ```powershell
-   cd apps/mobile/android
-   ./gradlew assembleRelease
-   ```
-   then compare `app/build/outputs/apk/release/app-release.apk`'s size against 42 MB.
 
-See `MOBILE_APK_PLAN.md` at the repo root for the full phased history of how the app got to this
-budget, and the root `MOBILE_ROADMAP.md` for current feature-parity status against `apps/web`.
+2. Start the app
+
+   ```bash
+   npx expo start
+   ```
+
+In the output, you'll find options to open the app in a
+
+- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
+- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
+- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+
+You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+
+## Get a fresh project
+
+When you're ready, run:
+
+```bash
+npm run reset-project
+```
+
+This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+
+### Other setup steps
+
+- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
+- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
+- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+
+## Learn more
+
+To learn more about developing your project with Expo, look at the following resources:
+
+- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
+- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+
+## Join the community
+
+Join our community of developers creating universal apps.
+
+- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
+- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.

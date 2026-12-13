@@ -79,7 +79,7 @@ export async function refineWithLLM(
 
     if (!response.ok) return null;
 
-    const body = await response.json();
+    const body = (await response.json()) as ChatCompletionBody;
     const content = body?.choices?.[0]?.message?.content;
     if (typeof content !== "string") return null;
 
@@ -167,4 +167,8 @@ export function mergeLLMWithLocal(local: ParseResult, llm: ParseResult): ParseRe
     sourceText: local.sourceText,
     reasoning: llm.reasoning,
   };
+}
+
+interface ChatCompletionBody {
+  choices?: Array<{ message?: { content?: unknown } }>;
 }
