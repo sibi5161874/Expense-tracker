@@ -25,6 +25,7 @@
   "dependencies": {
     "@base-ui/react": "^1.6.0",
     "@blobatar/react": "^2.7.0",
+    "@google/genai": "^3.8.0",
     "@hookform/resolvers": "^5.4.0",
     "@openuidev/lang-core": "1.2.0",
     "@openuidev/react-lang": "1.2.0",
