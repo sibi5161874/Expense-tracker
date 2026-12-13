@@ -1,13 +1,17 @@
-import { Modal, Pressable, ScrollView, View, Switch } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useForm, Controller, type DefaultValues, type FieldValues, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { X } from "lucide-react-native";
+import { Trash2, X } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
-import { TextField } from "@/components/common/TextField";
-import { PickerField } from "@/components/common/PickerField";
+import { BottomSheet } from "@/components/common/BottomSheet";
 import { Button } from "@/components/common/Button";
+import { IconButton } from "@/components/common/IconButton";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { PickerField } from "@/components/common/PickerField";
+import { Switch } from "@/components/common/Switch";
+import { TextField } from "@/components/common/TextField";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export interface AssetFieldConfig<T extends FieldValues> {
@@ -21,144 +25,171 @@ export interface AssetFieldConfig<T extends FieldValues> {
 
 interface AssetFormProps<S extends z.ZodType<FieldValues>> {
   visible: boolean;
-  title: string;
+  /** Lower-case noun, e.g. "fixed deposit": titles read "Add fixed deposit" / "Edit fixed deposit". */
+  noun: string;
+  editing: boolean;
   schema: S;
   fields: readonly AssetFieldConfig<z.infer<S>>[];
   defaultValues: DefaultValues<z.infer<S>>;
   onClose: () => void;
-  onSubmit: (data: z.infer<S>) => void;
+  onSubmit: (data: z.infer<S>) => Promise<unknown>;
+  onDelete?: () => void;
+}
+
+/** Keeps the raw text while typing so "7." and "0.0" survive until the next digit; the
+ * form value is the parsed number, or undefined when the field is blank. */
+function NumberInput({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  value: unknown;
+  onChange: (next: number | undefined) => void;
+  error?: string;
+}) {
+  const [text, setText] = useState(typeof value === "number" ? String(value) : "");
+  return (
+    <TextField
+      label={label}
+      mono
+      keyboardType="decimal-pad"
+      value={text}
+      placeholder="0"
+      error={error}
+      onChangeText={(next) => {
+        const cleaned = next.replace(/[^0-9.]/g, "");
+        setText(cleaned);
+        const parsed = Number.parseFloat(cleaned);
+        onChange(Number.isFinite(parsed) ? parsed : undefined);
+      }}
+    />
+  );
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
- * One config-driven form for all 8 asset sub-types (FD, Gold, Loans, EPF, NPS, SSY, SGB,
- * ULIP) instead of 8 near-identical hand-written forms — each type's Zod schema (already
- * shared with web) drives both validation and which fields render. `T` is derived from the
- * schema itself (`z.infer<S>`) rather than passed independently, so the schema and the
- * fields/defaultValues/onSubmit types can never drift out of sync. See RULES.md §11 (DRY).
+ * One config-driven sheet for all 14 asset classes: each class's Zod schema (shared with
+ * web) drives validation, and its field config drives which inputs render. `T` is derived
+ * from the schema so schema, fields, defaults and onSubmit cannot drift apart.
  */
 export function AssetForm<S extends z.ZodType<FieldValues>>({
   visible,
-  title,
+  noun,
+  editing,
   schema,
   fields,
   defaultValues,
   onClose,
   onSubmit,
+  onDelete,
 }: AssetFormProps<S>) {
   type T = z.infer<S>;
   const { theme } = useTheme();
-  // zodResolver's overloads want a concrete Zod schema type, not a generic `S` bounded by
-  // z.ZodType<FieldValues> — TS can't confirm a not-yet-resolved generic satisfies them even
-  // though every concrete instantiation (assetFixedDepositSchema, assetGoldSchema, ...) does.
-  // Narrow, deliberate bridge cast at the generic boundary; the actual runtime validation is
-  // unaffected — schema is still the real Zod schema, just re-typed for this call.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // zodResolver's overloads want a concrete schema type, not the generic `S`; every concrete
+  // instantiation satisfies them, so this cast only bridges the generic boundary.
   const form = useForm<T>({ resolver: zodResolver(schema as never) as never, defaultValues });
+  const title = `${editing ? "Edit" : "Add"} ${noun}`;
 
-  function handleSubmit(data: T) {
-    onSubmit(data);
-    form.reset();
+  async function handleSubmit(data: T) {
+    setSaveError(null);
+    try {
+      await onSubmit(data);
+      onClose();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      setSaveError(`Could not save this ${noun}: ${reason}`);
+    }
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView
-        className="flex-1"
-        style={{ backgroundColor: theme.background }}
-      >
-        <View
-          className="flex-row items-center justify-between border-b px-4 py-3.5"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
-          <AppText className="text-base font-semibold text-foreground">{title}</AppText>
-          <Pressable onPress={onClose} hitSlop={14} className="rounded-full bg-muted/60 p-1.5 active:bg-muted">
-            <X size={18} color={theme.foreground} />
-          </Pressable>
+    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={title}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
+          <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
+          <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
+            {capitalise(title)}
+          </AppText>
+          {editing && onDelete ? (
+            <IconButton onPress={onDelete} accessibilityLabel={`Delete this ${noun}`} icon={<Trash2 size={20} color={theme.destructive} />} />
+          ) : (
+            <View className="size-11" />
+          )}
         </View>
 
         <ScrollView
-          contentContainerClassName="gap-4 p-4"
-          style={{ backgroundColor: theme.background }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ padding: 20, gap: 16 }}
+          style={{ maxHeight: 560 }}
         >
+          {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
           {fields.map((fieldConfig) => (
             <Controller
               key={fieldConfig.name}
               control={form.control}
               name={fieldConfig.name}
               render={({ field, fieldState }) => {
-                if (fieldConfig.type === "boolean") {
-                  return (
-                    <View className="flex-row items-center justify-between rounded-2xl bg-card px-4 py-3">
-                      <AppText className="text-sm font-medium">{fieldConfig.label}</AppText>
-                      <Switch value={!!field.value} onValueChange={field.onChange} />
-                    </View>
-                  );
+                const label = fieldConfig.optional ? `${fieldConfig.label} (optional)` : fieldConfig.label;
+                switch (fieldConfig.type) {
+                  case "boolean":
+                    return (
+                      <View className="min-h-[56px] flex-row items-center justify-between rounded-nested border border-outline-variant px-4">
+                        <AppText variant="labelLg">{label}</AppText>
+                        <Switch value={!!field.value} onValueChange={field.onChange} />
+                      </View>
+                    );
+                  case "enum":
+                    return (
+                      <PickerField
+                        label={label}
+                        value={field.value ?? undefined}
+                        options={(fieldConfig.options ?? []).map((o) => ({ label: o, value: o }))}
+                        onChange={field.onChange}
+                        error={fieldState.error?.message}
+                      />
+                    );
+                  case "number":
+                    return <NumberInput label={label} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
+                  case "date":
+                    return (
+                      <TextField
+                        label={label}
+                        mono
+                        value={field.value ?? ""}
+                        onChangeText={field.onChange}
+                        placeholder="YYYY-MM-DD"
+                        autoCapitalize="none"
+                        error={fieldState.error?.message}
+                      />
+                    );
+                  default:
+                    return (
+                      <TextField label={label} value={field.value ?? ""} onChangeText={field.onChange} error={fieldState.error?.message} />
+                    );
                 }
-                if (fieldConfig.type === "enum") {
-                  return (
-                    <PickerField
-                      label={fieldConfig.label}
-                      value={field.value ?? undefined}
-                      options={(fieldConfig.options ?? []).map((o) => ({ label: o, value: o }))}
-                      onChange={field.onChange}
-                      error={fieldState.error?.message}
-                    />
-                  );
-                }
-                if (fieldConfig.type === "number") {
-                  return (
-                    <TextField
-                      label={fieldConfig.label}
-                      keyboardType="decimal-pad"
-                      value={field.value != null && field.value !== "" ? String(field.value) : ""}
-                      onChangeText={(t) => field.onChange(t ? Number(t) : fieldConfig.optional ? undefined : 0)}
-                      placeholder="0"
-                      error={fieldState.error?.message}
-                    />
-                  );
-                }
-                return (
-                  <TextField
-                    label={fieldConfig.label}
-                    value={field.value ?? ""}
-                    onChangeText={field.onChange}
-                    placeholder={fieldConfig.type === "date" ? "YYYY-MM-DD" : undefined}
-                    error={fieldState.error?.message}
-                  />
-                );
               }}
             />
           ))}
         </ScrollView>
 
-        <View
-          className="flex-row items-center gap-3 border-t p-4"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
+        <View className="border-t border-outline-variant px-5 pb-2 pt-4">
           <Button
-            variant="outline"
             size="lg"
-            className="flex-1 h-12 rounded-2xl"
-            onPress={onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            size="lg"
-            className="flex-1 h-12 rounded-2xl"
+            className="w-full"
             onPress={form.handleSubmit(handleSubmit)}
+            loading={form.formState.isSubmitting}
             disabled={form.formState.isSubmitting}
           >
-            Save
+            {editing ? "Save changes" : capitalise(`Save ${noun}`)}
           </Button>
         </View>
-      </SafeAreaView>
-    </Modal>
+      </KeyboardAvoidingView>
+    </BottomSheet>
   );
 }
