@@ -73,12 +73,14 @@ export function EmptyState({
         opacity: enter,
         transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
       }}
-      className={cn(
-        "items-center px-6",
-        compact ? "py-8" : "py-10",
-        variant === "card" && "rounded-card border border-outline-variant bg-surface-container-lowest"
-      )}
     >
+      <View
+        className={cn(
+          "items-center px-6",
+          compact ? "py-8" : "py-10",
+          variant === "card" && "rounded-card border border-outline-variant bg-surface-container-lowest"
+        )}
+      >
       <View
         importantForAccessibility="no-hide-descendants"
         className="mb-5 items-center justify-center rounded-full"
@@ -118,6 +120,7 @@ export function EmptyState({
         </View>
       )}
       {!primaryAction && action && <View className="mt-6">{action}</View>}
+      </View>
     </Animated.View>
   );
 }

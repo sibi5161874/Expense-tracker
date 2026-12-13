@@ -1,83 +1,69 @@
-import { View, Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { CheckCircle2, XCircle } from "lucide-react-native";
 import { useFinancialEssentials } from "@/hooks/useFinancialEssentials";
-import { formatINR } from "@repo/shared/utils/currency";
 import { AppText } from "@/components/common/AppText";
-import { StatusBadge } from "@/components/common/Badge";
-import type { BadgeTone } from "@/lib/badgeTones";
-import { useThemeColor } from "@/lib/colors";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
-function scoreTone(score: number): BadgeTone {
-  if (score >= 8) return "success";
-  if (score >= 5) return "warning";
-  return "destructive";
+function scoreColors(score: number, theme: ResolvedTheme): { fg: string; bg: string } {
+  if (score >= 8) return { fg: theme.onPrimaryContainer, bg: theme.primaryContainer };
+  if (score >= 5) return { fg: theme.warning, bg: theme.warningSubtle };
+  return { fg: theme.destructive, bg: theme.destructiveSubtle };
 }
 
-/** Awwwards-Craft Financial Essentials Check with tactile feedback and tabular numerals. */
+/** Emergency fund, insurance and similar cover checks against recommended amounts. */
 export function FinancialEssentialsCard() {
   const { theme } = useTheme();
+  const money = useMoneyFormatter();
   const { items, isLoading, hasProfileData, score } = useFinancialEssentials();
-  const success = useThemeColor("success");
-  const destructive = useThemeColor("destructive");
 
-  if (isLoading) return null;
+  // A brand-new account has nothing to measure against, so a perfect score would mislead.
+  const hasBasis = items.some((item) => item.recommended > 0 || item.current > 0);
+  if (isLoading || !hasBasis) return null;
+  const badge = score === null ? null : scoreColors(score, theme);
 
   return (
-    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5">
-      <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-2">
-          <AppText className="text-sm font-semibold tracking-tight text-foreground">
-            Financial Essentials Check
-          </AppText>
-          {score !== null && (
-            <StatusBadge tone={scoreTone(score)}>
-              {`${score}/10`}
-            </StatusBadge>
-          )}
-        </View>
-        {!hasProfileData && (
-          <Pressable
-            onPress={() => router.push("/settings")}
-            className="active:opacity-75"
-          >
-            <AppText className="text-xs font-semibold text-primary">
-              Add details
-            </AppText>
-          </Pressable>
-        )}
-      </View>
-
+    <DashboardCard
+      title="Financial essentials"
+      subtitle="Estimated from your income and expenses"
+      trailing={
+        badge ? (
+          <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: badge.bg }}>
+            <AppText variant="monoSm" style={{ color: badge.fg }}>{`${score}/10`}</AppText>
+          </View>
+        ) : null
+      }
+    >
       <View className="gap-3">
         {items.map((item) => (
           <View key={item.key} className="flex-row items-center justify-between gap-3">
             <View className="flex-1 flex-row items-center gap-2.5">
               {item.adequate ? (
-                <CheckCircle2 size={16} color={success} />
+                <CheckCircle2 size={16} color={theme.primary} />
               ) : (
-                <XCircle size={16} color={destructive} />
+                <XCircle size={16} color={theme.destructive} />
               )}
-              <AppText className="flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
+              <AppText variant="labelLg" className="flex-1" numberOfLines={1}>
                 {item.label}
               </AppText>
             </View>
-            <AppText
-              className="text-xs font-medium"
-              style={{
-                fontVariant: ["tabular-nums"],
-                color: item.adequate ? success : destructive,
-              }}
-            >
-              {formatINR(item.current)} / {formatINR(item.recommended)}
+            <AppText variant="monoSm" className={item.adequate ? "text-on-surface-variant" : "text-destructive"}>
+              {money(item.current, true)} / {money(item.recommended, true)}
             </AppText>
           </View>
         ))}
       </View>
-
-      <AppText className="text-[11px] text-muted-foreground">
-        Estimates based on your financial data.
-      </AppText>
-    </View>
+      {!hasProfileData ? (
+        <Pressable
+          onPress={() => router.push("/settings")}
+          accessibilityRole="button"
+          className="min-h-[44px] justify-center self-start active:opacity-70"
+        >
+          <AppText variant="labelMd" className="text-primary">Add income and dependants for a sharper check</AppText>
+        </Pressable>
+      ) : null}
+    </DashboardCard>
   );
 }

@@ -1,34 +1,42 @@
 import { useMemo } from "react";
-import { View, Pressable } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { useBudgetLimits } from "@/hooks/useBudgetLimits";
 import { useMonthlyOverview } from "@/hooks/useTransactions";
 import { calculateBudgetStatus, type BudgetStatus } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils/currency";
 import { formatMonth } from "@repo/shared/utils";
 import { AppText } from "@/components/common/AppText";
-import { StatusBadge } from "@/components/common/Badge";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ProgressBar } from "@/components/common/ProgressBar";
-import { budgetStatusTone } from "@/lib/badgeTones";
-import { useThemeColor } from "@/lib/colors";
-import { useTheme } from "@/theme/ThemeProvider";
+import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
-const INDICATOR_COLOR_TOKEN: Record<BudgetStatus, "success" | "warning" | "destructive"> = {
-  ok: "success",
-  warning: "warning",
-  over: "destructive",
+const STATUS_TEXT: Record<BudgetStatus, string> = {
+  ok: "text-on-surface-variant",
+  warning: "text-warning",
+  over: "text-destructive",
 };
 
-/** Awwwards-Craft Budget Health Card with hairline borders and tabular numerals. */
+function statusFill(status: BudgetStatus, theme: ResolvedTheme): string {
+  switch (status) {
+    case "over":
+      return theme.destructive;
+    case "warning":
+      return theme.warning;
+    default:
+      return theme.primary;
+  }
+}
+
+/** Stitch budget health: the three categories closest to (or past) their limit. */
 export function BudgetHealthCard() {
   const { theme } = useTheme();
+  const money = useMoneyFormatter();
   const currentMonth = formatMonth(new Date());
+  const monthName = new Date().toLocaleDateString("en-IN", { month: "long" });
   const { data: budgetLimits } = useBudgetLimits();
   const { categoryBreakdown } = useMonthlyOverview(currentMonth);
-  const success = useThemeColor("success");
-  const warning = useThemeColor("warning");
-  const destructive = useThemeColor("destructive");
-  const colorByTone = { success, warning, destructive };
 
   const rows = useMemo(() => {
     if (!budgetLimits) return [];
@@ -36,7 +44,8 @@ export function BudgetHealthCard() {
       .map((limit) => {
         const actual = categoryBreakdown.find((c) => c.name === limit.category?.name)?.value ?? 0;
         return {
-          category: limit.category?.name ?? "Unknown",
+          id: limit.id,
+          category: limit.category?.name ?? "Uncategorised",
           limit: limit.monthly_limit,
           actual,
           status: calculateBudgetStatus(actual, limit.monthly_limit),
@@ -44,59 +53,44 @@ export function BudgetHealthCard() {
         };
       })
       .sort((a, b) => b.pct - a.pct)
-      .slice(0, 4);
+      .slice(0, 3);
   }, [budgetLimits, categoryBreakdown]);
 
   return (
-    <View className="gap-4 rounded-2xl border border-border/70 bg-card p-4.5">
-      <View className="flex-row items-center justify-between">
-        <AppText className="text-sm font-semibold tracking-tight text-foreground">
-          Budget Health
-        </AppText>
-        <Pressable
-          onPress={() => router.push("/config")}
-          className="active:opacity-75"
-        >
-          <AppText className="text-xs font-medium text-primary">
-            Manage
-          </AppText>
-        </Pressable>
-      </View>
-
+    <DashboardCard
+      title="Budget health"
+      trailing={<AppText variant="labelMd" className="text-on-surface-variant">{monthName}</AppText>}
+      onPressTitle={() => router.push("/config")}
+    >
       {rows.length === 0 ? (
-        <AppText className="text-sm text-muted-foreground">
-          No budget limits set yet.{" "}
-          <AppText
-            className="text-sm font-semibold text-primary"
-            onPress={() => router.push("/config")}
-          >
-            Add limits in Config
-          </AppText>{" "}
-          to track spending limits.
-        </AppText>
+        <EmptyState
+          illustration="budgets"
+          variant="plain"
+          compact
+          primaryAction={{ onPress: () => router.push("/config") }}
+        />
       ) : (
-        <View className="gap-4">
+        <View className="gap-3.5">
           {rows.map((row) => (
-            <View key={row.category} className="gap-1.5">
+            <View key={row.id} className="gap-1.5">
               <View className="flex-row items-center justify-between gap-2">
-                <AppText className="flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
+                <AppText variant="labelLg" className="flex-1" numberOfLines={1}>
                   {row.category}
                 </AppText>
-                <View className="flex-row items-center gap-2">
-                  <AppText
-                    className="text-xs text-muted-foreground"
-                    style={{ fontVariant: ["tabular-nums"] }}
-                  >
-                    {formatINR(row.actual)} / {formatINR(row.limit)}
-                  </AppText>
-                  <StatusBadge tone={budgetStatusTone(row.status)}>{row.status}</StatusBadge>
-                </View>
+                <AppText variant="monoSm" className={STATUS_TEXT[row.status]}>
+                  {money(row.actual)} / {money(row.limit)}
+                </AppText>
               </View>
-              <ProgressBar value={row.pct} color={colorByTone[INDICATOR_COLOR_TOKEN[row.status]]} />
+              <ProgressBar
+                value={row.pct}
+                height={8}
+                color={statusFill(row.status, theme)}
+                accessibilityLabel={`${row.category} ${Math.round(row.pct)} percent of budget used`}
+              />
             </View>
           ))}
         </View>
       )}
-    </View>
+    </DashboardCard>
   );
 }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, View, type LayoutChangeEvent } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Easing, View } from "react-native";
 import { useThemeColor } from "@/lib/colors";
 import { motion } from "@/theme/tokens";
 import { usePrefersReducedMotion } from "@/theme/usePrefersReducedMotion";
@@ -16,14 +16,13 @@ interface ProgressBarProps {
 
 const revealEasing = Easing.bezier(motion.reveal.x1, motion.reveal.y1, motion.reveal.x2, motion.reveal.y2);
 
-/** Flat rounded track; the fill grows with a transform (scaleX from the left edge), never a
- * width animation, over 250ms on the Stitch reveal curve. */
+/** Flat rounded track; the fill grows with scaleX anchored at the left edge (transformOrigin),
+ * never a width animation, over 250ms on the Stitch reveal curve. */
 export function ProgressBar({ value, color, height = 6, accessibilityLabel }: ProgressBarProps) {
   const primary = useThemeColor("primary");
   const track = useThemeColor("surfaceContainerHigh");
   const reducedMotion = usePrefersReducedMotion();
   const clamped = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
-  const [trackWidth, setTrackWidth] = useState(0);
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -40,11 +39,8 @@ export function ProgressBar({ value, color, height = 6, accessibilityLabel }: Pr
     }).start();
   }, [clamped, reducedMotion, progress]);
 
-  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-trackWidth / 2, 0] });
-
   return (
     <View
-      onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped) }}
@@ -52,11 +48,16 @@ export function ProgressBar({ value, color, height = 6, accessibilityLabel }: Pr
       style={{ height, backgroundColor: track }}
     >
       <Animated.View
-        className="h-full rounded-full"
         style={{
-          width: trackWidth,
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          borderRadius: 9999,
           backgroundColor: color ?? primary,
-          transform: [{ translateX }, { scaleX: progress }],
+          transformOrigin: "left",
+          transform: [{ scaleX: progress }],
         }}
       />
     </View>

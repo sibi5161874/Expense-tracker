@@ -5,8 +5,9 @@ import { TrendingUp, TrendingDown } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { useNetWorthSnapshots } from "@/hooks/useNetWorthSnapshots";
 import { filterSnapshotsByRange, calculateSnapshotGrowthPct, type NetWorthHistoryRange } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils/currency";
 import { AppText } from "@/components/common/AppText";
+import { AmountText } from "@/components/common/AmountText";
+import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { ProBlurredPreview } from "@/components/shared/ProGate";
 import { AreaLineChart } from "@/components/charts/AreaLineChart";
@@ -35,79 +36,67 @@ function LiveHistoricalChart() {
   const firstNetWorth = filtered.length > 0 ? filtered[0]!.net_worth : null;
   const pctChange = currentNetWorth !== null ? calculateSnapshotGrowthPct(currentNetWorth, firstNetWorth) : null;
 
-  return (
-    <View className="gap-4 rounded-2xl bg-card p-4">
-      <View className="flex-row items-center justify-between">
-        <AppText className="text-sm font-semibold">Net Worth History</AppText>
-      </View>
-      <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={(v) => setRange(v as NetWorthHistoryRange)} />
+  const snapshotCount = (snapshots ?? []).length;
 
-      {(snapshots ?? []).length === 0 ? (
-        <AppText className="py-4 text-sm text-muted-foreground">
-          Take a net worth snapshot to start building your history.
-        </AppText>
-      ) : filtered.length === 0 ? (
-        <AppText className="py-4 text-sm text-muted-foreground">No snapshots in this range yet.</AppText>
-      ) : (
+  return (
+    <DashboardCard title="Net worth history" subtitle="From your saved snapshots">
+      <SegmentedControl size="sm" options={RANGE_OPTIONS} value={range} onChange={(v) => setRange(v as NetWorthHistoryRange)} />
+      {snapshotCount === 0 ? (
+        <HistoryNote text="Snapshots are saved as you use KashMap. Your trend line starts after the second one." />
+      ) : null}
+      {snapshotCount > 0 && filtered.length < 2 ? (
+        <HistoryNote text="Not enough snapshots in this range for a trend yet. Try a longer range." />
+      ) : null}
+      {filtered.length >= 2 ? (
         <>
-          <View className="flex-row items-baseline gap-3">
-            <AppText className="text-2xl font-semibold" style={{ fontVariant: ["tabular-nums"] }}>
-              {formatINR(currentNetWorth ?? 0)}
-            </AppText>
-            {pctChange !== null && (
+          <View className="flex-row items-center gap-3">
+            <AmountText value={currentNetWorth ?? 0} colorBySign={false} variant="displayMd" className="text-on-surface" />
+            {pctChange !== null ? (
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 2,
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                  borderRadius: 12,
-                  backgroundColor: pctChange >= 0 ? theme.primary + "18" : theme.destructive + "18",
-                }}
+                className="flex-row items-center gap-1 rounded-full px-2 py-0.5"
+                style={{ backgroundColor: pctChange >= 0 ? theme.primaryContainer : theme.destructiveSubtle }}
               >
                 {pctChange >= 0 ? (
-                  <TrendingUp size={12} color={theme.primary} />
+                  <TrendingUp size={12} color={theme.onPrimaryContainer} />
                 ) : (
                   <TrendingDown size={12} color={theme.destructive} />
                 )}
                 <AppText
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: pctChange >= 0 ? theme.primary : theme.destructive,
-                  }}
+                  variant="monoSm"
+                  style={{ color: pctChange >= 0 ? theme.onPrimaryContainer : theme.destructive }}
                 >
-                  {Math.abs(pctChange)}%
+                  {`${Math.abs(pctChange)}%`}
                 </AppText>
               </View>
-            )}
+            ) : null}
           </View>
           <AreaLineChart
             data={filtered.map((s) => ({ label: s.snapshot_date, value: s.net_worth }))}
             height={160}
           />
         </>
-      )}
+      ) : null}
+    </DashboardCard>
+  );
+}
+
+function HistoryNote({ text }: { text: string }) {
+  return (
+    <View className="rounded-nested bg-surface-container-low px-4 py-5">
+      <AppText variant="bodyMd" className="text-center text-on-surface-variant">
+        {text}
+      </AppText>
     </View>
   );
 }
 
 function HistoricalChartPlaceholder() {
   return (
-    <View className="gap-4 rounded-2xl bg-card p-4">
-      <AppText className="text-sm font-semibold">Net Worth History</AppText>
-      <SegmentedControl options={RANGE_OPTIONS} value="1Y" onChange={() => {}} />
-      <View className="flex-row items-baseline gap-3">
-        <AppText className="text-2xl font-semibold" style={{ fontVariant: ["tabular-nums"] }}>
-          {formatINR(1_400_000)}
-        </AppText>
-        <View className="rounded-full bg-success-subtle px-2 py-0.5">
-          <AppText className="text-xs font-semibold text-success">12.5%</AppText>
-        </View>
-      </View>
+    <DashboardCard title="Net worth history" subtitle="Sample trend">
+      <SegmentedControl size="sm" options={RANGE_OPTIONS} value="1Y" onChange={() => undefined} />
+      <AppText variant="displayMd">₹14,00,000</AppText>
       <AreaLineChart data={PLACEHOLDER_DATA} height={160} />
-    </View>
+    </DashboardCard>
   );
 }
 
@@ -121,7 +110,7 @@ export function HistoricalNetWorthChart() {
   return (
     <ProBlurredPreview
       feature="historicalCharts"
-      title="Net Worth History"
+      title="Net worth history"
       description="See your net worth trend over any time range, from 1 month to all-time."
       onUpgradePress={goToUpgrade}
     >

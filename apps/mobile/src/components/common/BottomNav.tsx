@@ -68,7 +68,7 @@ function NavTabItem({
       accessibilityLabel={config.label}
       className="min-h-[48px] flex-1 items-center justify-center"
     >
-      <Animated.View style={animatedStyle} className="items-center gap-0.5">
+      <Animated.View style={[animatedStyle, { alignItems: "center", gap: 2 }]}>
         <IconComponent size={22} color={color} strokeWidth={isFocused ? 2.25 : 1.75} />
         <AppText variant="labelSm" style={{ color }}>
           {config.label}
