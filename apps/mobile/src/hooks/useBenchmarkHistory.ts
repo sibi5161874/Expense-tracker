@@ -20,7 +20,8 @@ export function useBenchmarkHistory(ticker: string, range: BenchmarkRange, enabl
         `/api/live-price/history?ticker=${encodeURIComponent(ticker)}&range=${range}`,
         session.access_token
       );
-      return data.points;
+      // An empty or malformed payload is "no history", never undefined (TanStack rejects that).
+      return Array.isArray(data?.points) ? data.points : [];
     },
     enabled: enabled && !!session,
     staleTime: SIX_HOURS_MS,

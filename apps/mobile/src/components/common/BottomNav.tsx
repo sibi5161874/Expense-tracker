@@ -78,6 +78,19 @@ function NavTabItem({
   );
 }
 
+/** Hidden detail routes light up the tab they were opened from; anything else unlisted lives
+ * under More (settings, reports, goals, ...). */
+const PARENT_TAB: Record<string, string> = {
+  "stock-detail": "portfolio",
+  investments: "portfolio",
+  "transactions-date": "transactions",
+};
+
+function activeTabName(routeName: string): string {
+  if (TAB_CONFIGS[routeName]) return routeName;
+  return PARENT_TAB[routeName] ?? "more";
+}
+
 /** Stitch bottom nav: 4 tabs on a 90% opaque surface with a hairline top edge. Glass blur
  * is approximated with translucency because expo-blur was dropped to keep the APK small. */
 export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
@@ -97,13 +110,13 @@ export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
       }}
     >
       <View className="flex-row items-center">
-        {state.routes.map((route, index) => {
+        {state.routes.map((route) => {
           const { options } = descriptors[route.key];
           const href = (options as { href?: string | null })?.href;
           const config = TAB_CONFIGS[route.name];
           if (href === null || !config) return null;
 
-          const isFocused = state.index === index;
+          const isFocused = activeTabName(state.routes[state.index]?.name ?? "") === route.name;
 
           const onPress = () => {
             const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });

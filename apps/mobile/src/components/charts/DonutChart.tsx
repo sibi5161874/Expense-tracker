@@ -75,7 +75,7 @@ export function DonutChart({
           />
 
           {/* Slices */}
-          <G rotation="-90" origin={`${center}, ${center}`}>
+          <G transform={`rotate(-90 ${center} ${center})`}>
             {validData.map((slice, index) => {
               const fraction = slice.value / total;
               const strokeDasharray = `${circumference * fraction} ${circumference * (1 - fraction)}`;
