@@ -23,6 +23,7 @@ import { NetWorthHero, type SummaryKey } from "@/components/dashboard/NetWorthHe
 import { KpiGrid, type KpiStatItem } from "@/components/dashboard/KpiGrid";
 import { CashFlowBars, CashFlowLegend } from "@/components/dashboard/CashFlowBars";
 import { RingBreakdown, type RingSegment } from "@/components/dashboard/RingBreakdown";
+import { categorySegments, chartPalette } from "@/lib/chartPalette";
 import { DashboardCard, SectionHeader } from "@/components/dashboard/DashboardCard";
 import { BudgetHealthCard } from "@/components/dashboard/BudgetHealthCard";
 import { GoalsProgressCard } from "@/components/dashboard/GoalsProgressCard";
@@ -39,29 +40,6 @@ const HERO_ROUTES: Record<SummaryKey, "/assets" | "/portfolio"> = {
   portfolioValue: "/portfolio",
   liabilitiesTotal: "/assets",
 };
-
-/** Stitch chart order: emerald, plum, mint, lavender, outline. */
-function chartPalette(theme: ResolvedTheme): string[] {
-  return [theme.primary, theme.secondary, theme.mintTint, theme.lavenderTint, theme.outline];
-}
-
-function categorySegments(
-  breakdown: Array<{ name: string; value: number }>,
-  palette: string[]
-): RingSegment[] {
-  const sorted = [...breakdown].filter((c) => c.value > 0).sort((a, b) => b.value - a.value);
-  const total = sorted.reduce((sum, c) => sum + c.value, 0);
-  if (total === 0) return [];
-  const top = sorted.slice(0, 4);
-  const rest = sorted.slice(4).reduce((sum, c) => sum + c.value, 0);
-  const rows = rest > 0 ? [...top, { name: "Other", value: rest }] : top;
-  return rows.map((row, index) => ({
-    key: row.name,
-    label: row.name,
-    pct: Math.round((row.value / total) * 100),
-    color: palette[index % palette.length]!,
-  }));
-}
 
 function savingsRateTone(rate: number): KpiStatItem["valueTone"] {
   if (rate < 0) return "destructive";

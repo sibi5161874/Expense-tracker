@@ -1,152 +1,97 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Target, AlertTriangle, CheckCircle2 } from "lucide-react-native";
+import { router } from "expo-router";
 import { useBudgetLimits } from "@/hooks/useBudgetLimits";
-import { useMonthlyOverview } from "@/hooks/useTransactions";
-import { calculateBudgetStatus } from "@repo/shared/logic";
-import { formatMonth, formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { StatusBadge } from "@/components/common/Badge";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { useCategories } from "@/hooks/useCategories";
+import { useTransactionsInRange } from "@/hooks/useReportsData";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { ReportHero, ReportList, ReportScaffold, type Tone } from "@/components/reports/ReportKit";
+import { buildBudgetRows, monthBounds, type BudgetRow } from "@/lib/configView";
+import { formatPct, monthLabel } from "@/lib/cashflowReports";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
-function getBudgetTone(isOver: boolean, pct: number): "destructive" | "warning" | "success" {
-  if (isOver) return "destructive";
-  if (pct > 80) return "warning";
-  return "success";
+const STATUS_TONE: Record<BudgetRow["status"], Tone> = { ok: "default", warning: "warning", over: "negative" };
+const STATUS_LABEL: Record<BudgetRow["status"], string> = { ok: "On track", warning: "Near limit", over: "Over limit" };
+
+function statusColor(status: BudgetRow["status"], theme: ResolvedTheme): string {
+  const colors: Record<BudgetRow["status"], string> = { ok: theme.primary, warning: theme.warning, over: theme.destructive };
+  return colors[status];
 }
 
-function getBudgetProgressColor(isOver: boolean, pct: number, theme: ResolvedTheme): string {
-  if (isOver) return theme.destructive;
-  if (pct > 80) return theme.warning;
-  return theme.success;
-}
-
-/**
- * Material 3 Budget vs Actual Report Screen
- */
 export default function BudgetVsActualReportScreen() {
   const { theme } = useTheme();
-  const currentMonth = formatMonth(new Date());
-  const { data: budgetLimits, isLoading: budgetsLoading, error: budgetsError } = useBudgetLimits();
-  const { categoryBreakdown, isLoading: overviewLoading, error: overviewError } = useMonthlyOverview(currentMonth);
+  const money = useMoneyFormatter();
+  const today = isoDaysAgo(0);
+  const month = monthBounds(today);
+  const monthName = monthLabel(today.slice(0, 7), true);
+  const limits = useBudgetLimits();
+  const categories = useCategories();
+  const transactions = useTransactionsInRange(month.from, month.to);
 
-  const rows = useMemo(() => {
-    if (!budgetLimits) return [];
-    return budgetLimits.map((limit) => {
-      const actual = categoryBreakdown.find((c) => c.name === limit.category?.name)?.value ?? 0;
-      return {
-        category: limit.category?.name ?? "Unknown",
-        limit: limit.monthly_limit,
-        actual,
-        status: calculateBudgetStatus(actual, limit.monthly_limit),
-      };
-    });
-  }, [budgetLimits, categoryBreakdown]);
+  const rows = useMemo(
+    () => buildBudgetRows(limits.data ?? [], categories.data ?? [], transactions.data ?? []),
+    [limits.data, categories.data, transactions.data]
+  );
+  const totalLimit = rows.reduce((sum, r) => sum + r.limit, 0);
+  const totalSpent = rows.reduce((sum, r) => sum + r.spent, 0);
+  const usedPct = totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0;
+  const overCount = rows.filter((r) => r.status === "over").length;
 
   const sheets = useMemo(
     () => [
       {
-        name: "Budget vs Actual",
-        headers: ["Category", "Monthly Limit", "Actual Spend", "Status"],
+        name: "Budget vs actual",
+        headers: ["Category", "Monthly limit (INR)", "Spent (INR)", "Used", "Status"],
         rows: rows.map((r) => ({
-          Category: r.category,
-          "Monthly Limit": r.limit,
-          "Actual Spend": r.actual,
-          Status: r.status,
+          Category: r.categoryName,
+          "Monthly limit (INR)": r.limit,
+          "Spent (INR)": r.spent,
+          Used: formatPct(r.limit > 0 ? (r.spent / r.limit) * 100 : 0),
+          Status: STATUS_LABEL[r.status],
         })),
       },
     ],
     [rows]
   );
 
-  const isLoading = budgetsLoading || overviewLoading;
-  const error = budgetsError || overviewError;
-
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Budget vs actual"
+      scope={`Spending in ${monthName} against each monthly limit.`}
+      exportTitle={`Budget vs actual ${monthName}`}
+      sheets={sheets}
+      isLoading={limits.isLoading || categories.isLoading || transactions.isLoading}
+      error={limits.error ?? categories.error ?? transactions.error}
+      onRefresh={() => {
+        void limits.refetch();
+        void transactions.refetch();
+      }}
+      isEmpty={rows.length === 0}
+      emptyTitle="No budget limits set"
+      emptyDescription="Set a monthly limit for a category to compare it with what you spend."
+      emptyAction={{ label: "Set a limit", onPress: () => router.push({ pathname: "/config", params: { tab: "budgets" } }) }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Budget vs Actual"
-          description={`Spend against your monthly limits for ${currentMonth}`}
-        />
-
-        <ReportExportBar
-          title={`Budget vs Actual - ${currentMonth}`}
-          description={`Tracking category budgets against actual spend in ${currentMonth}`}
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        <View className="gap-3">
-          {rows.map((r) => {
-            const isOver = r.actual > r.limit;
-            const pct = r.limit > 0 ? (r.actual / r.limit) * 100 : 0;
-            return (
-              <Card key={r.category} variant="outlined" className="p-4 gap-2.5">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-2">
-                    <Target size={18} color={isOver ? theme.destructive : theme.primary} />
-                    <AppText className="text-sm font-semibold text-foreground">{r.category}</AppText>
-                  </View>
-                  <StatusBadge tone={getBudgetTone(isOver, pct)}>
-                    {r.status.toUpperCase()}
-                  </StatusBadge>
-                </View>
-
-                <View className="flex-row items-center justify-between text-xs">
-                  <AppText className="text-xs text-muted-foreground">
-                    Budget: {formatINR(r.limit)}
-                  </AppText>
-                  <View className="flex-row items-center gap-1">
-                    <AppText className="text-xs text-muted-foreground">Spent:</AppText>
-                    <AmountText
-                      value={r.actual}
-                      sign={isOver ? "negative" : "neutral"}
-                      className="text-xs font-semibold"
-                    />
-                  </View>
-                </View>
-
-                {/* Progress Bar */}
-                <View className="h-2 rounded-full bg-surface-container-highest overflow-hidden">
-                  <View
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.min(100, Math.max(3, pct))}%`,
-                      backgroundColor: getBudgetProgressColor(isOver, pct, theme),
-                    }}
-                  />
-                </View>
-              </Card>
-            );
-          })}
-
-          {!isLoading && rows.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">No monthly budget limits configured.</AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow={monthName}
+        value={`${formatPct(usedPct, 0)} used`}
+        caption={`${money(totalSpent)} of ${money(totalLimit)} across ${rows.length} limits`}
+        stats={[
+          { label: "Left", value: money(Math.max(0, totalLimit - totalSpent), true), tone: "positive" },
+          { label: "Over limit", value: String(overCount), tone: overCount > 0 ? "negative" : "default" },
+          { label: "Limits", value: String(rows.length) },
+        ]}
+      />
+      <ReportList
+        rows={rows.map((r) => ({
+          key: r.id,
+          label: r.categoryName,
+          detail: `${STATUS_LABEL[r.status]} · ${money(r.spent)} of ${money(r.limit)}`,
+          value: formatPct(r.limit > 0 ? (r.spent / r.limit) * 100 : 0, 0),
+          valueTone: STATUS_TONE[r.status],
+          progress: r.progress,
+          progressColor: statusColor(r.status, theme),
+        }))}
+      />
+    </ReportScaffold>
   );
 }

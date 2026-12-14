@@ -1,43 +1,27 @@
-import {
-  Scale,
-  PieChart,
-  ListTree,
-  Calendar,
-  TrendingUp,
-  ArrowLeftRight,
-  Award,
-  Coins,
-  Target,
-  Users,
-  CalendarClock,
-  Wallet,
-  BarChart3,
-  Percent,
-  ReceiptText,
-  type LucideIcon,
-} from "lucide-react-native";
+export type ReportHref =
+  | "/overall-report"
+  | "/net-worth-report"
+  | "/category-breakdown-report"
+  | "/monthly-summary-report"
+  | "/budget-vs-actual-report"
+  | "/spending-trend-report"
+  | "/account-flow-report"
+  | "/year-in-review-report"
+  | "/asset-allocation-report"
+  | "/dividend-income-report"
+  | "/best-worst-performers-report"
+  | "/capital-gains-report"
+  | "/charges-and-fees-report"
+  | "/xirr-report"
+  | "/cashbook-net-position-report"
+  | "/asset-maturity-calendar-report"
+  | "/goal-progress-report";
 
 export interface ReportLink {
-  href:
-    | "/monthly-summary-report"
-    | "/budget-vs-actual-report"
-    | "/category-breakdown-report"
-    | "/spending-trend-report"
-    | "/account-flow-report"
-    | "/year-in-review-report"
-    | "/portfolio"
-    | "/asset-allocation-report"
-    | "/dividend-income-report"
-    | "/best-worst-performers-report"
-    | "/capital-gains-report"
-    | "/charges-and-fees-report"
-    | "/xirr-report"
-    | "/net-worth-report"
-    | "/cashbook-net-position-report"
-    | "/asset-maturity-calendar-report"
-    | "/goal-progress-report";
-  icon: LucideIcon;
+  href: ReportHref;
   title: string;
+  /** Chip label in the report switcher. */
+  short: string;
   description: string;
 }
 
@@ -46,39 +30,44 @@ export interface ReportSection {
   reports: ReportLink[];
 }
 
-/** All reports matching apps/web/src/components/reports/ 1:1. */
+/** Every mobile report, grouped as on the Stitch reports hub. Mirrors apps/web/src/components/reports/. */
 export const REPORT_SECTIONS: ReportSection[] = [
   {
-    title: "Cash Flow",
+    title: "Spending & cashflow",
     reports: [
-      { href: "/monthly-summary-report", icon: Wallet, title: "Monthly Summary", description: "Income, expense, and savings this month." },
-      { href: "/budget-vs-actual-report", icon: BarChart3, title: "Budget vs Actual", description: "Spend against your monthly limit." },
-      { href: "/category-breakdown-report", icon: ListTree, title: "Category Breakdown", description: "Where your money went this month." },
-      { href: "/spending-trend-report", icon: TrendingUp, title: "Spending Trend", description: "Top expense categories over 6 months." },
-      { href: "/account-flow-report", icon: ArrowLeftRight, title: "Account-wise Flow", description: "Money in vs out per account." },
-      { href: "/year-in-review-report", icon: Calendar, title: "Year in Review", description: "This year's totals, biggest month, top category." },
+      { href: "/net-worth-report", title: "Net worth", short: "Net worth", description: "Assets, portfolio and liabilities today" },
+      { href: "/category-breakdown-report", title: "Category breakdown", short: "Category", description: "Where this month's money went" },
+      { href: "/monthly-summary-report", title: "Monthly summary", short: "Monthly", description: "Income, expense and savings this month" },
+      { href: "/budget-vs-actual-report", title: "Budget vs actual", short: "Budget", description: "Spend against each monthly limit" },
+      { href: "/spending-trend-report", title: "Spending trend", short: "Trend", description: "Top categories over 6 months" },
+      { href: "/account-flow-report", title: "Account flow", short: "Accounts", description: "Money in and out per account" },
+      { href: "/year-in-review-report", title: "Year in review", short: "Year", description: "This year's totals and biggest month" },
     ],
   },
   {
-    title: "Investments",
+    title: "Investments & tax",
     reports: [
-      { href: "/portfolio", icon: PieChart, title: "Portfolio Summary", description: "Current value, invested amount, and P&L per holding." },
-      { href: "/asset-allocation-report", icon: Coins, title: "Asset Allocation", description: "Portfolio split by asset type and holding." },
-      { href: "/dividend-income-report", icon: Wallet, title: "Dividend Income", description: "Total dividends received." },
-      { href: "/best-worst-performers-report", icon: Award, title: "Best/Worst Performers", description: "Holdings ranked by return %." },
-      { href: "/capital-gains-report", icon: ReceiptText, title: "Capital Gains (STCG/LTCG)", description: "Realized gains & tax-season breakdown by FY." },
-      { href: "/charges-and-fees-report", icon: ReceiptText, title: "Charges & Fees", description: "Brokerage, STT, and taxes paid across trades." },
-      { href: "/xirr-report", icon: Percent, title: "XIRR Return Analysis", description: "Annualized internal rate of return." },
+      { href: "/asset-allocation-report", title: "Asset allocation", short: "Allocation", description: "Portfolio split by asset type" },
+      { href: "/dividend-income-report", title: "Dividend income", short: "Dividends", description: "Dividends received by holding" },
+      { href: "/best-worst-performers-report", title: "Best & worst performers", short: "Performers", description: "Holdings ranked by return" },
+      { href: "/xirr-report", title: "XIRR returns", short: "XIRR", description: "Annualised return on your cashflows" },
+      { href: "/capital-gains-report", title: "Capital gains", short: "Capital gains", description: "STCG and LTCG by financial year" },
+      { href: "/charges-and-fees-report", title: "Charges & fees", short: "Charges", description: "Brokerage, STT and taxes paid" },
     ],
   },
   {
-    title: "Net Worth & Obligations",
+    title: "Wealth & goals",
     reports: [
-      { href: "/net-worth-report", icon: Scale, title: "Net Worth Statement", description: "Assets, portfolio, and liabilities snapshot." },
-      { href: "/cashbook-net-position-report", icon: Users, title: "Cashbook Net Position", description: "Who owes you, who you owe." },
-      { href: "/asset-maturity-calendar-report", icon: CalendarClock, title: "Asset Maturity Calendar", description: "FDs, premiums, and loans by date." },
-      { href: "/goal-progress-report", icon: Target, title: "Goal Progress", description: "Saved vs target for every goal." },
+      { href: "/cashbook-net-position-report", title: "Cashbook net position", short: "Cashbook", description: "Who owes you and whom you owe" },
+      { href: "/asset-maturity-calendar-report", title: "Asset maturity calendar", short: "Maturities", description: "FDs, RDs and policies by date" },
+      { href: "/goal-progress-report", title: "Goal progress", short: "Goals", description: "Saved against target for each goal" },
     ],
   },
 ];
 
+export const REPORT_COUNT = REPORT_SECTIONS.reduce((sum, section) => sum + section.reports.length, 0);
+
+export const REPORT_SWITCHER: Array<{ href: ReportHref; short: string }> = [
+  { href: "/overall-report", short: "Overall" },
+  ...REPORT_SECTIONS.flatMap((section) => section.reports.map(({ href, short }) => ({ href, short }))),
+];

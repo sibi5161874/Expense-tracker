@@ -1,116 +1,82 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { TrendingDown, Calendar } from "lucide-react-native";
-import { useTransactionsInRange, monthsAgo } from "@/hooks/useReportsData";
-import { formatMonth, formatINR } from "@repo/shared/utils";
-import { isOperationalTransaction } from "@repo/shared/logic";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
-import { useTheme } from "@/theme/ThemeProvider";
+import { router } from "expo-router";
+import { useTransactionsInRange } from "@/hooks/useReportsData";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle, type Tone } from "@/components/reports/ReportKit";
+import { CashFlowBars } from "@/components/dashboard/CashFlowBars";
+import { formatPct, lastMonthKeys, monthLabel, nextMonthStart, spendingTrend } from "@/lib/cashflowReports";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
 const MONTHS_BACK = 6;
 
-/**
- * Material 3 Spending Trend Report Screen
- */
-export default function SpendingTrendReportScreen() {
-  const { theme } = useTheme();
-  const from = monthsAgo(MONTHS_BACK - 1);
-  const to = formatMonth(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)) + "-01";
-  const { data: transactions, isLoading, error } = useTransactionsInRange(from, to);
+function changeTone(change: number): Tone {
+  if (change > 0) return "negative";
+  if (change < 0) return "positive";
+  return "default";
+}
 
-  const monthlyBreakdowns = useMemo(() => {
-    const expenses = (transactions ?? []).filter((t) => t.type === "Expense" && isOperationalTransaction(t));
-    const months: string[] = [];
-    for (let i = MONTHS_BACK - 1; i >= 0; i--) {
-      const d = new Date();
-      months.push(formatMonth(new Date(d.getFullYear(), d.getMonth() - i, 1)));
-    }
-    return months.map((month) => {
-      const totals = new Map<string, number>();
-      for (const t of expenses) {
-        if (!t.date.startsWith(month)) continue;
-        const name = t.category?.name ?? "Uncategorized";
-        totals.set(name, (totals.get(name) ?? 0) + t.amount);
-      }
-      return { month, data: Array.from(totals, ([name, value]) => ({ name, value })) };
-    });
-  }, [transactions]);
+export default function SpendingTrendReportScreen() {
+  const money = useMoneyFormatter();
+  const today = isoDaysAgo(0);
+  const keys = lastMonthKeys(MONTHS_BACK, today);
+  const { data, isLoading, error, refetch } = useTransactionsInRange(`${keys[0]}-01`, nextMonthStart(today));
+  const trend = useMemo(() => spendingTrend(data ?? [], keys), [data, keys.join()]);
+
+  const total = trend.months.reduce((sum, m) => sum + m.total, 0);
+  const average = total / MONTHS_BACK;
+  const current = trend.months[trend.months.length - 1]?.total ?? 0;
+  const previous = trend.months[trend.months.length - 2]?.total ?? 0;
+  const change = previous > 0 ? ((current - previous) / previous) * 100 : 0;
+  const range = `${monthLabel(keys[0]!, true)} – ${monthLabel(keys[keys.length - 1]!, true)}`;
 
   const sheets = useMemo(
     () => [
       {
-        name: "Monthly Spending Trend",
+        name: "Spending trend",
         headers: ["Month", "Category", "Amount (INR)"],
-        rows: monthlyBreakdowns.flatMap(({ month, data }) =>
-          data.map((cat) => ({
-            Month: month,
-            Category: cat.name,
-            "Amount (INR)": cat.value,
-          }))
-        ),
+        rows: trend.months.flatMap((m) => [...m.byCategory].map(([category, amount]) => ({ Month: monthLabel(m.key, true), Category: category, "Amount (INR)": amount }))),
       },
     ],
-    [monthlyBreakdowns]
+    [trend]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Spending trend"
+      scope={`Operational expense over the last ${MONTHS_BACK} months, ${range}.`}
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      onRefresh={() => void refetch()}
+      isEmpty={total === 0}
+      emptyTitle="No expenses in the last 6 months"
+      emptyDescription="Log expenses and the month-by-month trend appears here."
+      emptyAction={{ label: "Add expense", onPress: () => router.push("/transactions") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Spending Trend"
-          description={`Top expense categories over the last ${MONTHS_BACK} months`}
-        />
-
-        <ReportExportBar
-          title="Spending Trend Analysis"
-          description={`Historical category spending trend across ${MONTHS_BACK} months`}
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        <View className="gap-3">
-          {monthlyBreakdowns.map(({ month, data }) => (
-            <Card key={month} variant="outlined" className="p-4 gap-3">
-              <View className="flex-row items-center gap-2">
-                <Calendar size={18} color={theme.primary} />
-                <AppText className="text-sm font-bold text-foreground">{month}</AppText>
-              </View>
-
-              <View className="gap-2">
-                {data.map((cat) => (
-                  <View key={cat.name} className="flex-row justify-between items-center py-0.5">
-                    <AppText className="text-sm text-muted-foreground">{cat.name}</AppText>
-                    <AmountText value={cat.value} sign="negative" className="text-sm font-semibold" />
-                  </View>
-                ))}
-
-                {data.length === 0 && (
-                  <AppText className="text-xs text-muted-foreground italic">No expenses recorded.</AppText>
-                )}
-              </View>
-            </Card>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow={`${MONTHS_BACK}-month average`}
+        value={money(average)}
+        caption={previous > 0 ? `${monthLabel(keys[keys.length - 1]!)} is ${formatPct(Math.abs(change), 0)} ${change >= 0 ? "above" : "below"} ${monthLabel(keys[keys.length - 2]!)}` : "Average monthly spend"}
+        stats={[
+          { label: "This month", value: money(current, true) },
+          { label: "Change", value: previous > 0 ? `${change > 0 ? "+" : ""}${formatPct(change, 0)}` : "—", tone: changeTone(change) },
+          { label: `${MONTHS_BACK}-month total`, value: money(total, true) },
+        ]}
+      />
+      <ReportCard title="Expense by month">
+        <CashFlowBars data={trend.months.map((m) => ({ label: monthLabel(m.key), income: 0, expense: m.total }))} />
+      </ReportCard>
+      <ReportSectionTitle>Top categories</ReportSectionTitle>
+      <ReportList
+        rows={trend.categories.slice(0, 8).map((c) => ({
+          key: c.name,
+          label: c.name,
+          detail: `${money(c.total / MONTHS_BACK)} a month on average`,
+          value: money(c.total),
+          valueDetail: formatPct((c.total / total) * 100),
+          progress: c.total / (trend.categories[0]?.total ?? 1),
+        }))}
+      />
+    </ReportScaffold>
   );
 }

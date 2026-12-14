@@ -1,112 +1,74 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { PieChart } from "lucide-react-native";
+import { router } from "expo-router";
+import { formatMonth } from "@repo/shared/utils";
 import { useMonthlyOverview } from "@/hooks/useTransactions";
-import { formatMonth, formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
+import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
+import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { formatPct, monthLabel } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Category Breakdown Report Screen
- */
 export default function CategoryBreakdownReportScreen() {
   const { theme } = useTheme();
-  const currentMonth = formatMonth(new Date());
-  const { categoryBreakdown, expense, isLoading, error } = useMonthlyOverview(currentMonth);
-
-  const sortedCategories = useMemo(
-    () => [...categoryBreakdown].sort((a, b) => b.value - a.value),
-    [categoryBreakdown]
-  );
+  const money = useMoneyFormatter();
+  const month = formatMonth(new Date());
+  const monthName = monthLabel(month, true);
+  const { categoryBreakdown, expense, isLoading, error } = useMonthlyOverview(month);
+  const sorted = useMemo(() => [...categoryBreakdown].filter((c) => c.value > 0).sort((a, b) => b.value - a.value), [categoryBreakdown]);
+  const palette = chartPalette(theme);
+  const segments = categorySegments(sorted, palette);
+  const top = sorted[0];
 
   const sheets = useMemo(
     () => [
       {
-        name: "Category Breakdown",
-        headers: ["Category", "Amount (INR)", "Share (%)"],
-        rows: sortedCategories.map((c) => ({
-          Category: c.name,
-          "Amount (INR)": c.value,
-          "Share (%)": expense > 0 ? `${((c.value / expense) * 100).toFixed(1)}%` : "0%",
-        })),
+        name: "Category breakdown",
+        headers: ["Category", "Amount (INR)", "Share"],
+        rows: sorted.map((c) => ({ Category: c.name, "Amount (INR)": c.value, Share: formatPct(expense > 0 ? (c.value / expense) * 100 : 0) })),
       },
     ],
-    [sortedCategories, expense]
+    [sorted, expense]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Category breakdown"
+      scope={`Expense by category for ${monthName}.`}
+      exportTitle={`Category breakdown ${monthName}`}
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      isEmpty={sorted.length === 0}
+      emptyTitle={`No expenses in ${monthName}`}
+      emptyDescription="Categorised expenses for this month show up here."
+      emptyAction={{ label: "Add expense", onPress: () => router.push("/transactions") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Category Breakdown"
-          description={`Where your money went in ${currentMonth}`}
-        />
-
-        <ReportExportBar
-          title={`Category Breakdown - ${currentMonth}`}
-          description={`Categorized expense breakdown for ${currentMonth}`}
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        <Card variant="elevated" className="p-4 flex-row items-center justify-between">
-          <View className="flex-row items-center gap-2">
-            <PieChart size={20} color={theme.primary} />
-            <AppText className="text-sm font-semibold text-foreground">Total Expenses</AppText>
-          </View>
-          <AmountText value={expense} sign="negative" className="text-lg font-bold" />
-        </Card>
-
-        <View className="gap-2.5">
-          {sortedCategories.map((c) => {
-            const pct = expense > 0 ? (c.value / expense) * 100 : 0;
-            return (
-              <Card key={c.name} variant="outlined" className="p-4 gap-2">
-                <View className="flex-row items-center justify-between">
-                  <AppText className="text-sm font-semibold text-foreground">{c.name}</AppText>
-                  <AmountText value={c.value} sign="negative" className="text-sm font-bold" />
-                </View>
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1 mr-3 h-2 rounded-full bg-surface-container-highest overflow-hidden">
-                    <View
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
-                    />
-                  </View>
-                  <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                    {pct.toFixed(1)}%
-                  </AppText>
-                </View>
-              </Card>
-            );
-          })}
-
-          {!isLoading && sortedCategories.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">No expenses recorded this month.</AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow={monthName}
+        value={money(expense)}
+        caption={top ? `Total spent · ${top.name} is the largest at ${formatPct((top.value / expense) * 100, 0)}` : "Total spent"}
+        stats={[
+          { label: "Categories", value: String(sorted.length) },
+          { label: "Largest", value: top ? money(top.value, true) : "—" },
+          { label: "Average", value: money(expense / Math.max(1, sorted.length), true) },
+        ]}
+      />
+      <ReportCard title="Share of spend">
+        <RingBreakdown segments={segments} center={<AppText variant="monoSm">{money(expense, true)}</AppText>} />
+      </ReportCard>
+      <ReportSectionTitle>{`All categories (${sorted.length})`}</ReportSectionTitle>
+      <ReportList
+        rows={sorted.map((c, i) => ({
+          key: c.name,
+          label: c.name,
+          value: money(c.value),
+          valueDetail: formatPct((c.value / expense) * 100),
+          progress: c.value / (top?.value ?? 1),
+          progressColor: i < 4 ? palette[i] : theme.outline,
+        }))}
+      />
+    </ReportScaffold>
   );
 }

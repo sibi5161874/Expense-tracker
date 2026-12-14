@@ -308,9 +308,9 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="Accounts & budgets">
-          <SettingsRow label={`Linked accounts (${accounts?.length ?? 0})`} showChevron onPress={() => router.push("/config")} />
-          <SettingsRow label={`Expense & income categories (${categories?.length ?? 0})`} showChevron onPress={() => router.push("/config")} />
-          <SettingsRow label={`Monthly budget limits (${budgets?.length ?? 0})`} showChevron onPress={() => router.push("/config")} />
+          <SettingsRow label={`Linked accounts (${accounts?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "accounts" } })} />
+          <SettingsRow label={`Expense & income categories (${categories?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "categories" } })} />
+          <SettingsRow label={`Monthly budget limits (${budgets?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "budgets" } })} />
         </SettingsSection>
 
         <SettingsSection title="Quick add">

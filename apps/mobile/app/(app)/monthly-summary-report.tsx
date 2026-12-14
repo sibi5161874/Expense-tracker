@@ -1,106 +1,69 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowDownRight, ArrowUpRight, PiggyBank, Percent } from "lucide-react-native";
+import { router } from "expo-router";
+import { formatMonth } from "@repo/shared/utils";
 import { useMonthlyOverview } from "@/hooks/useTransactions";
-import { formatMonth, formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
+import { ReportCard, ReportHero, ReportScaffold, signTone } from "@/components/reports/ReportKit";
+import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { formatPct, monthLabel, savingsRate } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Monthly Summary Report Screen
- */
 export default function MonthlySummaryReportScreen() {
   const { theme } = useTheme();
-  const currentMonth = formatMonth(new Date());
-  const { income, expense, netSavings, savingsRate, isLoading, error } = useMonthlyOverview(currentMonth);
+  const money = useMoneyFormatter();
+  const month = formatMonth(new Date());
+  const monthName = monthLabel(month, true);
+  const { income, expense, netSavings, categoryBreakdown, isLoading, error } = useMonthlyOverview(month);
+  const rate = savingsRate(income, expense);
+  const segments = categorySegments(categoryBreakdown, chartPalette(theme));
 
   const sheets = useMemo(
     () => [
       {
-        name: "Monthly Summary",
-        headers: ["Metric", "Amount / Value"],
+        name: "Monthly summary",
+        headers: ["Metric", "Value"],
         rows: [
-          { Metric: "Month", "Amount / Value": currentMonth },
-          { Metric: "Total Income", "Amount / Value": income },
-          { Metric: "Total Expenses", "Amount / Value": expense },
-          { Metric: "Net Savings", "Amount / Value": netSavings },
-          { Metric: "Savings Rate (%)", "Amount / Value": `${savingsRate.toFixed(1)}%` },
+          { Metric: "Month", Value: monthName },
+          { Metric: "Income (INR)", Value: income },
+          { Metric: "Expense (INR)", Value: expense },
+          { Metric: "Net savings (INR)", Value: netSavings },
+          { Metric: "Savings rate", Value: formatPct(rate) },
         ],
       },
     ],
-    [currentMonth, income, expense, netSavings, savingsRate]
+    [monthName, income, expense, netSavings, rate]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Monthly summary"
+      scope={`Operational income and expense for ${monthName}. Investment and cashbook mirrors are left out.`}
+      exportTitle={`Monthly summary ${monthName}`}
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      isEmpty={income === 0 && expense === 0}
+      emptyTitle={`Nothing logged in ${monthName}`}
+      emptyDescription="Add income or an expense for this month and the summary fills in."
+      emptyAction={{ label: "Add transaction", onPress: () => router.push("/transactions") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Monthly Summary"
-          description={`Income, expense, and savings for ${currentMonth}`}
-        />
-
-        <ReportExportBar
-          title={`Monthly Summary - ${currentMonth}`}
-          description={`Financial cash flow breakdown for ${currentMonth}`}
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        <Card variant="elevated" className="p-5 gap-4">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <ArrowUpRight size={18} color={theme.success} />
-              <AppText className="text-sm text-muted-foreground">Total Income</AppText>
-            </View>
-            <AmountText value={income} sign="positive" className="text-lg font-bold" />
-          </View>
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <ArrowDownRight size={18} color={theme.destructive} />
-              <AppText className="text-sm text-muted-foreground">Total Expenses</AppText>
-            </View>
-            <AmountText value={expense} sign="negative" className="text-lg font-bold" />
-          </View>
-
-          <View className="pt-3 border-t border-border/60 flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <PiggyBank size={18} color={theme.primary} />
-              <AppText className="text-base font-bold text-foreground">Net Savings</AppText>
-            </View>
-            <AmountText value={netSavings} className="text-xl font-bold" />
-          </View>
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <Percent size={18} color={theme.primary} />
-              <AppText className="text-sm text-muted-foreground">Savings Rate</AppText>
-            </View>
-            <AppText className="text-base font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-              {savingsRate.toFixed(1)}%
-            </AppText>
-          </View>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow={monthName}
+        value={money(netSavings)}
+        caption={income > 0 ? `Net savings · ${formatPct(rate)} of income kept` : "Net savings · no income logged yet"}
+        stats={[
+          { label: "Income", value: money(income, true), tone: "positive" },
+          { label: "Expense", value: money(expense, true), tone: "negative" },
+          { label: "Savings rate", value: formatPct(rate), tone: signTone(rate) },
+        ]}
+      />
+      {segments.length > 0 ? (
+        <ReportCard title="Where it went">
+          <RingBreakdown segments={segments} center={<AppText variant="monoSm">{money(expense, true)}</AppText>} />
+        </ReportCard>
+      ) : null}
+    </ReportScaffold>
   );
 }
