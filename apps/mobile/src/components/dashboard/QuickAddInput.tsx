@@ -208,7 +208,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
         visible={activeModal === "investment"}
         onClose={handleClose}
         accounts={accounts ?? []}
-        editing={investmentPrefill ? (investmentPrefill as InvestmentLogInput) : undefined}
+        initialValues={investmentPrefill ? (investmentPrefill as Partial<InvestmentLogInput>) : undefined}
         onSubmit={async (data) => {
           await createInvestmentLog(data);
           handleSuccess();

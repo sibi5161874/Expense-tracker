@@ -1,199 +1,114 @@
-import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Calendar, ShieldCheck, AlertCircle } from "lucide-react-native";
-import { useFixedDeposits, useLoanLiabilities } from "@/hooks/useAssets";
+import { Fragment, useMemo } from "react";
+import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFixedDeposits, useLoanLiabilities, useNscCertificates, useRecurringDeposits } from "@/hooks/useAssets";
 import { useInsurancePolicies } from "@/hooks/useInsurancePolicies";
-import {
-  calculateDaysLeft,
-  calculateDaysUntilDue,
-  calculateFixedDepositStatus,
-  calculatePremiumStatus,
-} from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { StatusBadge } from "@/components/common/Badge";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle, type Tone } from "@/components/reports/ReportKit";
+import { formatShortDate, monthLabel } from "@/lib/cashflowReports";
+import { buildMaturityEvents, daysBetween, dueSoon, groupMaturityEvents, type MaturityEvent } from "@/lib/maturityTimeline";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
-/**
- * Material 3 Asset Maturity Calendar Report Screen
- */
+const KIND_LABEL: Record<MaturityEvent["kind"], string> = { FD: "Fixed deposit matures", RD: "Recurring deposit matures", NSC: "NSC matures", Premium: "Premium due" };
+
+function whenLabel(days: number, kind: MaturityEvent["kind"]): string {
+  if (days < 0) return kind === "Premium" ? `${Math.abs(days)} days overdue` : `Matured ${Math.abs(days)} days ago`;
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `In ${days} days`;
+}
+
+function eventTone(days: number, kind: MaturityEvent["kind"]): Tone {
+  if (days < 0 && kind === "Premium") return "negative";
+  if (days <= 30) return "warning";
+  return kind === "Premium" ? "default" : "positive";
+}
+
 export default function AssetMaturityCalendarReportScreen() {
-  const { theme } = useTheme();
-  const { data: fds, isLoading: fdsLoading, error: fdsError } = useFixedDeposits();
-  const { data: liabilities, isLoading: liabilitiesLoading, error: liabilitiesError } = useLoanLiabilities();
-  const { data: policies, isLoading: policiesLoading, error: policiesError } = useInsurancePolicies();
+  const money = useMoneyFormatter();
+  const queryClient = useQueryClient();
+  const today = isoDaysAgo(0);
+  const fds = useFixedDeposits();
+  const rds = useRecurringDeposits();
+  const nscs = useNscCertificates();
+  const policies = useInsurancePolicies();
+  const loans = useLoanLiabilities();
 
-  const sortedFds = useMemo(
-    () => (fds ? [...fds].filter((fd) => !fd.withdrawn).sort((a, b) => a.maturity_date.localeCompare(b.maturity_date)) : []),
-    [fds]
+  const events = useMemo(
+    () => buildMaturityEvents({ fds: fds.data ?? [], rds: rds.data ?? [], nscs: nscs.data ?? [], policies: policies.data ?? [] }),
+    [fds.data, rds.data, nscs.data, policies.data]
   );
-  const sortedPolicies = useMemo(
-    () => (policies ? [...policies].sort((a, b) => a.premium_due_date.localeCompare(b.premium_due_date)) : []),
-    [policies]
-  );
+  const groups = groupMaturityEvents(events, today, (key) => monthLabel(key, true));
+  const soon = dueSoon(events, today);
+  const next = events.find((e) => e.date >= today);
+  const maturing12m = events.filter((e) => e.kind !== "Premium" && e.date >= today && daysBetween(today, e.date) <= 365).reduce((sum, e) => sum + e.amount, 0);
+  const premiums12m = events.filter((e) => e.kind === "Premium" && e.date >= today && daysBetween(today, e.date) <= 365).reduce((sum, e) => sum + e.amount, 0);
+  const openLoans = (loans.data ?? []).filter((l) => Number(l.outstanding) > 0);
 
   const sheets = useMemo(
     () => [
-      {
-        name: "Fixed Deposit Maturities",
-        headers: ["Bank", "Maturity Date", "Maturity Value (INR)", "Status"],
-        rows: sortedFds.map((fd) => ({
-          Bank: fd.bank,
-          "Maturity Date": fd.maturity_date,
-          "Maturity Value (INR)": fd.maturity_value,
-          Status: calculateFixedDepositStatus(fd.maturity_date, fd.withdrawn),
-        })),
-      },
-      {
-        name: "Insurance Premiums",
-        headers: ["Insurer", "Due Date", "Premium Amount (INR)", "Status"],
-        rows: sortedPolicies.map((p) => ({
-          Insurer: p.insurer,
-          "Due Date": p.premium_due_date,
-          "Premium Amount (INR)": p.premium_amount,
-          Status: calculatePremiumStatus(p.premium_due_date),
-        })),
-      },
+      { name: "Calendar", headers: ["Date", "Type", "Item", "Amount (INR)"], rows: events.map((e) => ({ Date: e.date, Type: KIND_LABEL[e.kind], Item: e.title, "Amount (INR)": e.amount })) },
+      { name: "Open loans", headers: ["Lender", "Outstanding (INR)", "Months left"], rows: openLoans.map((l) => ({ Lender: l.lender, "Outstanding (INR)": Number(l.outstanding), "Months left": l.months_left ?? "" })) },
     ],
-    [sortedFds, sortedPolicies]
+    [events, openLoans]
   );
 
-  const isLoading = fdsLoading || liabilitiesLoading || policiesLoading;
-  const error = fdsError || liabilitiesError || policiesError;
-
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Maturity calendar"
+      scope="Deposit maturities and insurance premiums by date."
+      exportTitle="Asset maturity calendar"
+      sheets={sheets}
+      isLoading={fds.isLoading || rds.isLoading || nscs.isLoading || policies.isLoading || loans.isLoading}
+      error={fds.error ?? rds.error ?? nscs.error ?? policies.error ?? loans.error}
+      onRefresh={() => void queryClient.invalidateQueries()}
+      isEmpty={events.length === 0 && openLoans.length === 0}
+      emptyTitle="Nothing dated yet"
+      emptyDescription="Add a fixed deposit, recurring deposit, NSC or insurance policy to see its dates here."
+      emptyAction={{ label: "Add an asset", onPress: () => router.push("/assets") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Maturity Calendar"
-          description="Fixed deposit maturities and insurance premium due dates"
-        />
-
-        <ReportExportBar
-          title="Asset Maturity Calendar"
-          description="Timeline of upcoming liquidity events and policy premiums"
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        {/* FDs */}
-        <Card variant="elevated" className="p-5 gap-3.5">
-          <View className="flex-row items-center gap-2">
-            <Calendar size={20} color={theme.primary} />
-            <AppText className="text-base font-bold text-foreground">Fixed Deposit Maturities</AppText>
-          </View>
-
-          <View className="gap-2.5">
-            {sortedFds.map((fd) => {
-              const status = calculateFixedDepositStatus(fd.maturity_date, fd.withdrawn);
-              return (
-                <View key={fd.id} className="p-3.5 rounded-xl border border-border/60 bg-surface-container-highest/40 gap-1.5">
-                  <View className="flex-row items-center justify-between">
-                    <AppText className="text-sm font-semibold text-foreground">{fd.bank}</AppText>
-                    <StatusBadge tone={status === "Matured" ? "warning" : "info"}>
-                      {status.toUpperCase()}
-                    </StatusBadge>
-                  </View>
-                  <View className="flex-row items-center justify-between">
-                    <AppText className="text-xs text-muted-foreground">
-                      Matures {fd.maturity_date} • {calculateDaysLeft(fd.maturity_date)}d left
-                    </AppText>
-                    <AppText className="text-sm font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {formatINR(Number(fd.maturity_value))}
-                    </AppText>
-                  </View>
-                </View>
-              );
+      <ReportHero
+        eyebrow={soon.length > 0 ? `${soon.length} due in 30 days` : "Next 12 months"}
+        value={next ? `${whenLabel(daysBetween(today, next.date), next.kind)}` : "Nothing upcoming"}
+        caption={next ? `${next.title} · ${KIND_LABEL[next.kind].toLowerCase()} · ${money(next.amount)}` : "No future maturities or premiums"}
+        stats={[
+          { label: "Maturing (12m)", value: money(maturing12m, true), tone: "positive" },
+          { label: "Premiums (12m)", value: money(premiums12m, true), tone: premiums12m > 0 ? "negative" : "default" },
+          { label: "Open loans", value: String(openLoans.length) },
+        ]}
+      />
+      {groups.map((group) => (
+        <Fragment key={group.key}>
+          <ReportSectionTitle>{group.label}</ReportSectionTitle>
+          <ReportList
+            rows={group.events.map((e) => {
+              const days = daysBetween(today, e.date);
+              return {
+                key: e.id,
+                label: e.title,
+                detail: `${KIND_LABEL[e.kind]} · ${formatShortDate(e.date)}`,
+                value: money(e.amount),
+                valueTone: eventTone(days, e.kind),
+                valueDetail: whenLabel(days, e.kind),
+              };
             })}
-
-            {!isLoading && sortedFds.length === 0 && (
-              <AppText className="text-sm text-muted-foreground">No active fixed deposits found.</AppText>
-            )}
-          </View>
-        </Card>
-
-        {/* Insurance Premiums */}
-        <Card variant="outlined" className="p-5 gap-3.5">
-          <View className="flex-row items-center gap-2">
-            <ShieldCheck size={20} color={theme.primary} />
-            <AppText className="text-base font-bold text-foreground">Insurance Premiums Due</AppText>
-          </View>
-
-          <View className="gap-2.5">
-            {sortedPolicies.map((p) => {
-              const status = calculatePremiumStatus(p.premium_due_date);
-              return (
-                <View key={p.id} className="p-3.5 rounded-xl border border-border/60 bg-surface-container-highest/40 gap-1.5">
-                  <View className="flex-row items-center justify-between">
-                    <AppText className="text-sm font-semibold text-foreground">{p.insurer}</AppText>
-                    <StatusBadge tone={status === "Overdue" ? "destructive" : "info"}>
-                      {status.toUpperCase()}
-                    </StatusBadge>
-                  </View>
-                  <View className="flex-row items-center justify-between">
-                    <AppText className="text-xs text-muted-foreground">
-                      Due {p.premium_due_date} • {calculateDaysUntilDue(p.premium_due_date)}d
-                    </AppText>
-                    <AppText className="text-sm font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {formatINR(Number(p.premium_amount))}
-                    </AppText>
-                  </View>
-                </View>
-              );
-            })}
-
-            {!isLoading && sortedPolicies.length === 0 && (
-              <AppText className="text-sm text-muted-foreground">No insurance policies found.</AppText>
-            )}
-          </View>
-        </Card>
-
-        {/* Liabilities */}
-        <Card variant="outlined" className="p-5 gap-3.5">
-          <View className="flex-row items-center gap-2">
-            <AlertCircle size={20} color={theme.destructive} />
-            <AppText className="text-base font-bold text-foreground">Open Loan Liabilities</AppText>
-          </View>
-
-          <View className="gap-2.5">
-            {(liabilities ?? []).map((l) => (
-              <View key={l.id} className="p-3.5 rounded-xl border border-border/60 bg-surface-container-highest/40 flex-row items-center justify-between">
-                <View>
-                  <AppText className="text-sm font-semibold text-foreground">{l.lender}</AppText>
-                  <AppText className="text-xs text-muted-foreground">
-                    {l.months_left != null ? `${l.months_left} months remaining` : "Active Loan"}
-                  </AppText>
-                </View>
-                <AppText className="text-sm font-bold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
-                  {formatINR(Number(l.outstanding))}
-                </AppText>
-              </View>
-            ))}
-
-            {!isLoading && (!liabilities || liabilities.length === 0) && (
-              <AppText className="text-sm text-muted-foreground">No active loan liabilities.</AppText>
-            )}
-          </View>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+          />
+        </Fragment>
+      ))}
+      {openLoans.length > 0 ? (
+        <>
+          <ReportSectionTitle>Open loans</ReportSectionTitle>
+          <ReportList
+            rows={openLoans.map((l) => ({
+              key: l.id,
+              label: l.lender,
+              detail: l.months_left != null ? `${l.months_left} months left` : "No end date recorded",
+              value: money(Number(l.outstanding)),
+              valueTone: "negative" as const,
+            }))}
+          />
+        </>
+      ) : null}
+    </ReportScaffold>
   );
 }

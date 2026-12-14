@@ -1,170 +1,112 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { TrendingUp, BarChart2 } from "lucide-react-native";
-import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
-import { useHoldings } from "@/hooks/useHoldings";
-import { computePortfolioXirr, groupInvestmentsBySymbol } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { View } from "react-native";
+import { router } from "expo-router";
+import { computePortfolioXirr } from "@repo/shared/logic";
+import { usePortfolioHoldings } from "@/hooks/usePortfolioHoldings";
+import { useBenchmarkHistory } from "@/hooks/useBenchmarkHistory";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle, heroColors, signTone } from "@/components/reports/ReportKit";
+import { formatSignedPct } from "@/lib/portfolioView";
+import { formatShortDate } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 XIRR Report Screen
- */
+const NIFTY_TICKER = "^NSEI";
+
+function formatXirr(pct: number | null): string {
+  return pct === null ? "—" : formatSignedPct(pct);
+}
+
 export default function XirrReportScreen() {
   const { theme } = useTheme();
-  const { data: investments, isLoading: isLogsLoading, error: logsError } = useAllInvestmentLog();
-  const { data: holdingRows, isLoading: isHoldingsLoading, error: holdingsError } = useHoldings();
+  const money = useMoneyFormatter();
+  const { holdings, investments, isLoading, error, refetch } = usePortfolioHoldings();
+  const nifty = useBenchmarkHistory(NIFTY_TICKER, "1y");
 
-  const report = useMemo(() => {
-    const livePriceOverrides = Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price]));
-    const computedHoldings = investments ? groupInvestmentsBySymbol(investments, livePriceOverrides) : [];
-    const holdingsData = computedHoldings.map((h) => ({
-      symbol: h.symbol,
-      shares: h.unitsHeld,
-      current_price: h.currentPrice,
-      current_value: h.currentValue,
-    }));
+  const report = useMemo(
+    () =>
+      computePortfolioXirr(
+        investments,
+        holdings.map((h) => ({ symbol: h.symbol, shares: h.unitsHeld, current_price: h.currentPrice, current_value: h.currentValue }))
+      ),
+    [investments, holdings]
+  );
+  const ranked = useMemo(
+    () => [...report.holdings].filter((h) => h.totalInvested > 0).sort((a, b) => (b.xirrPct ?? -Infinity) - (a.xirrPct ?? -Infinity)),
+    [report.holdings]
+  );
 
-    return computePortfolioXirr(investments ?? [], holdingsData);
-  }, [investments, holdingRows]);
+  const niftyOneYear = useMemo(() => {
+    const points = nifty.data ?? [];
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (!first || !last || first.close <= 0 || points.length < 2) return null;
+    return ((last.close - first.close) / first.close) * 100;
+  }, [nifty.data]);
 
   const sheets = useMemo(
     () => [
       {
-        name: "Portfolio XIRR",
-        headers: ["Symbol", "Total Invested", "Current Value", "XIRR (%)"],
+        name: "XIRR",
+        headers: ["Holding", "Invested (INR)", "Realised + dividends (INR)", "Current value (INR)", "XIRR"],
         rows: [
-          {
-            Symbol: "Portfolio Overall",
-            "Total Invested": report.totalInvested,
-            "Current Value": report.currentPortfolioValue,
-            "XIRR (%)": report.portfolioXirrPct !== null ? `${report.portfolioXirrPct.toFixed(2)}%` : "N/A",
-          },
-          ...report.holdings.map((h) => ({
-            Symbol: h.symbol,
-            "Total Invested": h.totalInvested,
-            "Current Value": h.currentValue,
-            "XIRR (%)": h.xirrPct !== null ? `${h.xirrPct.toFixed(2)}%` : "N/A",
-          })),
+          { Holding: "Portfolio", "Invested (INR)": report.totalInvested, "Realised + dividends (INR)": report.totalRealizedAndDividends, "Current value (INR)": report.currentPortfolioValue, XIRR: formatXirr(report.portfolioXirrPct) },
+          ...ranked.map((h) => ({ Holding: h.symbol, "Invested (INR)": h.totalInvested, "Realised + dividends (INR)": h.totalRealized + h.totalDividends, "Current value (INR)": h.currentValue, XIRR: formatXirr(h.xirrPct) })),
         ],
       },
     ],
-    [report]
+    [report, ranked]
   );
 
-  const isLoading = isLogsLoading || isHoldingsLoading;
-  const error = logsError || holdingsError;
+  const hero = heroColors(theme);
+  const xirr = report.portfolioXirrPct;
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="XIRR returns"
+      scope="Annualised return that accounts for when each rupee went in and came out."
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      onRefresh={refetch}
+      isEmpty={ranked.length === 0}
+      emptyTitle="No investments to measure"
+      emptyDescription="XIRR needs at least one buy in your investment log."
+      emptyAction={{ label: "Open investment log", onPress: () => router.push("/investments") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="XIRR Return Analysis"
-          description="Annualized internal rate of return across all cash flows"
-        />
-
-        <ReportExportBar
-          title="Portfolio XIRR Analysis"
-          description="True annualized returns calculated with exact transaction dates"
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        {/* Portfolio XIRR Banner */}
-        <Card variant="elevated" className="p-5 gap-3">
-          <View className="flex-row items-center gap-2">
-            <TrendingUp size={22} color={theme.primary} />
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              Overall portfolio XIRR
-            </AppText>
-          </View>
-
-          <AppText
-            className={`text-3xl font-bold ${
-              report.portfolioXirrPct !== null && report.portfolioXirrPct >= 0
-                ? "text-success"
-                : "text-destructive"
-            }`}
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {report.portfolioXirrPct !== null
-              ? `${report.portfolioXirrPct >= 0 ? "+" : ""}${report.portfolioXirrPct.toFixed(2)}% p.a.`
-              : "N/A"}
-          </AppText>
-
-          <View className="pt-3 border-t border-border/60 flex-row justify-between">
-            <View>
-              <AppText className="text-xs text-muted-foreground">Total Invested</AppText>
-              <AppText className="text-base font-semibold text-foreground mt-0.5" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(report.totalInvested)}
+      <ReportHero
+        eyebrow="Portfolio XIRR"
+        value={formatXirr(xirr)}
+        caption={xirr === null ? "Not enough history to annualise yet" : `${money(report.totalInvested)} invested, worth ${money(report.currentPortfolioValue)} now`}
+        stats={[
+          { label: "Invested", value: money(report.totalInvested, true) },
+          { label: "Value now", value: money(report.currentPortfolioValue, true) },
+          { label: "Realised + div.", value: money(report.totalRealizedAndDividends, true), tone: "positive" },
+        ]}
+        footer={
+          niftyOneYear !== null ? (
+            <View className="flex-row items-center justify-between rounded-nested px-4 py-3" style={{ borderWidth: 1, borderColor: hero.divider }}>
+              <AppText variant="bodyMd" style={{ color: hero.muted }}>
+                Nifty 50, last 12 months
+              </AppText>
+              <AppText variant="monoMd" style={{ color: hero.fg }}>
+                {formatSignedPct(niftyOneYear)}
               </AppText>
             </View>
-            <View className="items-end">
-              <AppText className="text-xs text-muted-foreground">Current Value</AppText>
-              <AppText className="text-base font-semibold text-foreground mt-0.5" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(report.currentPortfolioValue)}
-              </AppText>
-            </View>
-          </View>
-        </Card>
-
-        {/* Holdings XIRR Breakdown */}
-        <View className="gap-2.5">
-          <AppText className="text-sm font-bold text-foreground">
-            Holdings XIRR ({report.holdings.length})
-          </AppText>
-
-          {report.holdings.map((h) => (
-            <Card key={h.symbol} variant="outlined" className="p-4 gap-2">
-              <View className="flex-row items-center justify-between">
-                <AppText className="text-sm font-bold text-foreground">{h.symbol}</AppText>
-                <AppText
-                  className={`text-sm font-bold ${
-                    h.xirrPct != null && h.xirrPct >= 0 ? "text-success" : "text-destructive"
-                  }`}
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {h.xirrPct != null ? `${h.xirrPct >= 0 ? "+" : ""}${h.xirrPct.toFixed(2)}% p.a.` : "N/A"}
-                </AppText>
-              </View>
-              <View className="flex-row justify-between text-xs">
-                <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                  Invested: {formatINR(h.totalInvested)}
-                </AppText>
-                <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                  Current: {formatINR(h.currentValue)}
-                </AppText>
-              </View>
-            </Card>
-          ))}
-
-          {!isLoading && report.holdings.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">No active holdings to compute XIRR.</AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          ) : null
+        }
+      />
+      <ReportSectionTitle>Ranked by XIRR</ReportSectionTitle>
+      <ReportList
+        rows={ranked.map((h) => ({
+          key: h.symbol,
+          label: h.symbol,
+          detail: `${money(h.totalInvested, true)} → ${money(h.currentValue + h.totalRealized + h.totalDividends, true)}${h.firstDate ? ` · since ${formatShortDate(h.firstDate)}` : ""}`,
+          value: formatXirr(h.xirrPct),
+          valueTone: signTone(h.xirrPct ?? 0),
+          onPress: () => router.push({ pathname: "/stock-detail", params: { symbol: h.symbol } }),
+        }))}
+      />
+    </ReportScaffold>
   );
 }

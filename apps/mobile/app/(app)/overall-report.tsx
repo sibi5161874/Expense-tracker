@@ -1,98 +1,123 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ChevronRight, FileText, PieChart, TrendingUp } from "lucide-react-native";
+import { getFinancialYear, summarizeHoldings } from "@repo/shared/logic";
+import { formatMonth } from "@repo/shared/utils";
 import { useMonthlyOverview } from "@/hooks/useTransactions";
-import { useBudgetLimits } from "@/hooks/useBudgetLimits";
 import { useNetWorth } from "@/hooks/useNetWorth";
-import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
-import { useHoldings } from "@/hooks/useHoldings";
+import { usePortfolioHoldings } from "@/hooks/usePortfolioHoldings";
+import { useBudgetLimits } from "@/hooks/useBudgetLimits";
+import { useCategories } from "@/hooks/useCategories";
+import { useTransactionsInRange } from "@/hooks/useReportsData";
 import { useGoals } from "@/hooks/useGoals";
-import { formatMonth, formatINR } from "@repo/shared/utils";
-import { groupInvestmentsBySymbol, summarizeHoldings } from "@repo/shared/logic";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useCashbook } from "@/hooks/useCashbook";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { REPORT_SECTIONS, type ReportHref } from "@/components/reports/reportRegistry";
+import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle, signTone } from "@/components/reports/ReportKit";
+import { buildBudgetRows, monthBounds } from "@/lib/configView";
+import { buildCashbookPeople, cashbookTotals } from "@/lib/cashbookPeople";
+import { formatPct, monthLabel, savingsRate } from "@/lib/cashflowReports";
+import { formatSignedPct } from "@/lib/portfolioView";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
-/**
- * Material 3 Overall Report Suite Hub Screen
- */
 export default function OverallReportScreen() {
-  const { theme } = useTheme();
-  const currentMonth = formatMonth(new Date());
-  const { data: budgetLimits, isLoading: budgetsLoading } = useBudgetLimits();
-  const { netSavings, isLoading: overviewLoading } = useMonthlyOverview(currentMonth);
-  const { data: allInvestments, isLoading: investmentsLoading } = useAllInvestmentLog();
-  const { data: holdingRows, isLoading: holdingsLoading } = useHoldings();
-  const { data: netWorth, isLoading: netWorthLoading } = useNetWorth();
-  const { data: goals, isLoading: goalsLoading } = useGoals();
+  const money = useMoneyFormatter();
+  const today = isoDaysAgo(0);
+  const month = formatMonth(new Date());
+  const monthName = monthLabel(month, true);
+  const fy = getFinancialYear(today);
+  const bounds = monthBounds(today);
 
-  const livePriceOverrides = useMemo(
-    () => Object.fromEntries((holdingRows ?? []).map((h) => [h.symbol, h.live_price])),
-    [holdingRows]
+  const overview = useMonthlyOverview(month);
+  const netWorth = useNetWorth();
+  const portfolio = usePortfolioHoldings();
+  const limits = useBudgetLimits();
+  const categories = useCategories();
+  const monthTxns = useTransactionsInRange(bounds.from, bounds.to);
+  const goals = useGoals();
+  const cashbook = useCashbook();
+
+  const holdingsSummary = useMemo(() => summarizeHoldings(portfolio.holdings), [portfolio.holdings]);
+  const budgets = useMemo(() => buildBudgetRows(limits.data ?? [], categories.data ?? [], monthTxns.data ?? []), [limits.data, categories.data, monthTxns.data]);
+  const people = useMemo(() => buildCashbookPeople(cashbook.data ?? [], today), [cashbook.data, today]);
+  const cash = cashbookTotals(people);
+
+  const rate = savingsRate(overview.income, overview.expense);
+  const budgetLimit = budgets.reduce((s, b) => s + b.limit, 0);
+  const budgetSpent = budgets.reduce((s, b) => s + b.spent, 0);
+  const goalTarget = (goals.data ?? []).reduce((s, g) => s + g.target_amount, 0);
+  const goalSaved = (goals.data ?? []).reduce((s, g) => s + Math.min(g.saved_amount, g.target_amount), 0);
+  const nw = netWorth.data;
+
+  const stat: Partial<Record<ReportHref, string>> = {
+    "/net-worth-report": nw ? money(nw.netWorth, true) : undefined,
+    "/category-breakdown-report": money(overview.expense, true),
+    "/monthly-summary-report": `${formatPct(rate, 0)} saved`,
+    "/budget-vs-actual-report": budgetLimit > 0 ? `${formatPct((budgetSpent / budgetLimit) * 100, 0)} used` : "No limits",
+    "/asset-allocation-report": money(holdingsSummary.currentValue, true),
+    "/best-worst-performers-report": holdingsSummary.totalInvested > 0 ? formatSignedPct(holdingsSummary.pnlPercentage) : undefined,
+    "/cashbook-net-position-report": `${cash.net > 0 ? "+" : ""}${money(cash.net, true)}`,
+    "/goal-progress-report": goalTarget > 0 ? `${formatPct((goalSaved / goalTarget) * 100, 0)} funded` : undefined,
+  };
+
+  const sheets = useMemo(
+    () => [
+      {
+        name: "Overall summary",
+        headers: ["Metric", "Value"],
+        rows: [
+          { Metric: "Financial year", Value: fy },
+          { Metric: "Net worth (INR)", Value: nw?.netWorth ?? 0 },
+          { Metric: "Total liabilities (INR)", Value: nw?.liabilitiesTotal ?? 0 },
+          { Metric: "Portfolio value (INR)", Value: holdingsSummary.currentValue },
+          { Metric: "Portfolio invested (INR)", Value: holdingsSummary.totalInvested },
+          { Metric: `Income ${monthName} (INR)`, Value: overview.income },
+          { Metric: `Expense ${monthName} (INR)`, Value: overview.expense },
+          { Metric: "Savings rate", Value: formatPct(rate) },
+          { Metric: "Budget used", Value: budgetLimit > 0 ? formatPct((budgetSpent / budgetLimit) * 100) : "No limits" },
+          { Metric: "Goals funded", Value: goalTarget > 0 ? formatPct((goalSaved / goalTarget) * 100) : "No goals" },
+          { Metric: "Cashbook receivable (INR)", Value: cash.receivable },
+          { Metric: "Cashbook payable (INR)", Value: cash.payable },
+        ],
+      },
+      { name: "Budgets this month", headers: ["Category", "Limit (INR)", "Spent (INR)"], rows: budgets.map((b) => ({ Category: b.categoryName, "Limit (INR)": b.limit, "Spent (INR)": b.spent })) },
+      { name: "Holdings", headers: ["Symbol", "Invested (INR)", "Value (INR)", "Return"], rows: portfolio.holdings.filter((h) => h.unitsHeld > 0).map((h) => ({ Symbol: h.symbol, "Invested (INR)": h.investedCost, "Value (INR)": h.currentValue, Return: formatSignedPct(h.returnPct * 100) })) },
+    ],
+    [fy, nw, holdingsSummary, monthName, overview.income, overview.expense, rate, budgetLimit, budgetSpent, goalTarget, goalSaved, cash, budgets, portfolio.holdings]
   );
-  const holdings = useMemo(
-    () => (allInvestments ? groupInvestmentsBySymbol(allInvestments, livePriceOverrides) : []),
-    [allInvestments, livePriceOverrides]
-  );
-  const portfolioSummary = allInvestments ? summarizeHoldings(holdings) : null;
-
-  const isLoading = budgetsLoading || overviewLoading || investmentsLoading || holdingsLoading || netWorthLoading || goalsLoading;
-
-  const reportsList = [
-    { title: "Monthly Summary", stat: `Net: ${formatINR(netSavings)}`, href: "/monthly-summary-report" },
-    { title: "Net Worth Statement", stat: formatINR(netWorth?.netWorth ?? 0), href: "/net-worth-report" },
-    { title: "Portfolio Holdings", stat: formatINR(portfolioSummary?.currentValue ?? 0), href: "/portfolio" },
-    { title: "XIRR Analysis", stat: "Annualized return", href: "/xirr-report" },
-    { title: "Capital Gains (Tax)", stat: "STCG / LTCG", href: "/capital-gains-report" },
-    { title: "Budget vs Actual", stat: `${budgetLimits?.length ?? 0} categories`, href: "/budget-vs-actual-report" },
-    { title: "Spending Trend", stat: "Last 6 months", href: "/spending-trend-report" },
-    { title: "Account Flow", stat: "Cash movement", href: "/account-flow-report" },
-    { title: "Asset Allocation", stat: "Breakdown by type", href: "/asset-allocation-report" },
-    { title: "Maturity Calendar", stat: "FDs & Insurance", href: "/asset-maturity-calendar-report" },
-    { title: "Goal Progress", stat: `${goals?.length ?? 0} goals`, href: "/goal-progress-report" },
-    { title: "Cashbook Net Position", stat: "Counterparties", href: "/cashbook-net-position-report" },
-    { title: "Dividend Income", stat: "Yields & Payouts", href: "/dividend-income-report" },
-    { title: "Year in Review", stat: "Full year performance", href: "/year-in-review-report" },
-  ];
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Overall report"
+      scope={`${fy} digest: net worth today, cashflow for ${monthName}, and every report below.`}
+      exportTitle={`Overall report ${fy}`}
+      exportDescription={`Net worth, cashflow, budgets, goals and holdings as of ${today}`}
+      sheets={sheets}
+      isLoading={netWorth.isLoading || overview.isLoading || portfolio.isLoading}
+      error={netWorth.error ?? overview.error ?? portfolio.error}
+      onRefresh={portfolio.refetch}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Overall Reports Suite"
-          description="Direct access to all analytical statements and reports"
-        />
+      <ReportHero
+        eyebrow={`${fy} digest`}
+        value={money(nw?.netWorth ?? 0)}
+        caption="Total net worth today"
+        stats={[
+          { label: `Saved in ${monthLabel(month)}`, value: money(overview.netSavings, true), tone: signTone(overview.netSavings) },
+          { label: "Portfolio", value: money(holdingsSummary.currentValue, true) },
+          { label: "Total debt", value: money(nw?.liabilitiesTotal ?? 0, true), tone: (nw?.liabilitiesTotal ?? 0) > 0 ? "negative" : "default" },
+        ]}
+      />
+      {REPORT_SECTIONS.map((section) => (
+        <ReportListSection key={section.title} title={section.title} rows={section.reports.map((r) => ({ key: r.href, label: r.title, detail: r.description, value: stat[r.href], onPress: () => router.push(r.href) }))} />
+      ))}
+    </ReportScaffold>
+  );
+}
 
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-
-        <View className="gap-2.5">
-          {reportsList.map((item) => (
-            <Pressable
-              key={item.title}
-              onPress={() => router.push(item.href as any)}
-            >
-              <Card variant="outlined" className="p-4 flex-row items-center justify-between active:bg-surface-container-highest">
-                <View className="gap-0.5">
-                  <AppText className="text-sm font-semibold text-foreground">{item.title}</AppText>
-                  <AppText className="text-xs text-primary font-medium">{item.stat}</AppText>
-                </View>
-                <ChevronRight size={18} color={theme.mutedForeground} />
-              </Card>
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+function ReportListSection({ title, rows }: { title: string; rows: Parameters<typeof ReportList>[0]["rows"] }) {
+  return (
+    <>
+      <ReportSectionTitle>{title}</ReportSectionTitle>
+      <ReportList rows={rows} />
+    </>
   );
 }

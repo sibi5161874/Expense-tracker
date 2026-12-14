@@ -1,345 +1,146 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { ReceiptText, ArrowDownLeft, ArrowUpRight, Building2 } from "lucide-react-native";
+import { ScrollView, View } from "react-native";
+import { router } from "expo-router";
+import { computeChargesAndFees, type ChargesAndFeesSummary } from "@repo/shared/logic";
 import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
-import { computeChargesAndFees } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { StatusBadge } from "@/components/common/Badge";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { Chip } from "@/components/common/Chip";
+import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
+import { formatPct } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Charges & Fees Report Screen
- */
+function combine(summaries: ChargesAndFeesSummary[]): Omit<ChargesAndFeesSummary, "financialYear" | "feesByMonth"> {
+  const bySymbol = new Map<string, number>();
+  let totalFees = 0;
+  let buyFees = 0;
+  let sellFees = 0;
+  let turnover = 0;
+  for (const s of summaries) {
+    totalFees += s.totalFees;
+    buyFees += s.buyFees;
+    sellFees += s.sellFees;
+    turnover += s.turnover;
+    for (const row of s.feesBySymbol) bySymbol.set(row.symbol, (bySymbol.get(row.symbol) ?? 0) + row.fees);
+  }
+  return {
+    totalFees,
+    buyFees,
+    sellFees,
+    turnover,
+    feesPercentageOfTurnover: turnover > 0 ? (totalFees / turnover) * 100 : 0,
+    trades: summaries.flatMap((s) => s.trades),
+    feesBySymbol: [...bySymbol].map(([symbol, fees]) => ({ symbol, fees })).sort((a, b) => b.fees - a.fees),
+  };
+}
+
 export default function ChargesAndFeesReportScreen() {
   const { theme } = useTheme();
-  const { data: investments, isLoading, error } = useAllInvestmentLog();
-  const [selectedFY, setSelectedFY] = useState<string>("all");
-  const [onlyShowWithFees, setOnlyShowWithFees] = useState<boolean>(true);
+  const money = useMoneyFormatter();
+  const { data, isLoading, error, refetch } = useAllInvestmentLog();
+  const report = useMemo(() => computeChargesAndFees(data ?? []), [data]);
+  const fys = useMemo(() => [...report.availableFYs].sort((a, b) => b.localeCompare(a)), [report.availableFYs]);
+  const [fy, setFy] = useState<string | null>(null);
+  const selectedFy = fy ?? fys[0] ?? "all";
+  const scopeLabel = selectedFy === "all" ? "All years" : selectedFy;
 
-  const report = useMemo(() => {
-    return computeChargesAndFees(investments ?? []);
-  }, [investments]);
+  const summary = useMemo(() => {
+    const summaries = selectedFy === "all" ? Object.values(report.summariesByFY) : [report.summariesByFY[selectedFy]].filter((s): s is ChargesAndFeesSummary => !!s);
+    return combine(summaries);
+  }, [report, selectedFy]);
 
-  const { filteredTrades, activeSummary } = useMemo(() => {
-    if (selectedFY === "all") {
-      let totalFees = 0;
-      let buyFees = 0;
-      let sellFees = 0;
-      let turnover = 0;
-
-      const monthMap = new Map<string, number>();
-      const symbolMap = new Map<string, number>();
-
-      for (const t of report.allTrades) {
-        totalFees += t.fees;
-        if (t.action === "BUY" || t.action === "SIP") {
-          buyFees += t.fees;
-          turnover += t.grossAmount;
-        } else if (t.action === "SELL") {
-          sellFees += t.fees;
-          turnover += t.grossAmount;
-        }
-
-        if (t.fees > 0) {
-          const month = t.date.slice(0, 7);
-          monthMap.set(month, (monthMap.get(month) ?? 0) + t.fees);
-          symbolMap.set(t.symbol, (symbolMap.get(t.symbol) ?? 0) + t.fees);
-        }
-      }
-
-      totalFees = Math.round(totalFees * 100) / 100;
-      buyFees = Math.round(buyFees * 100) / 100;
-      sellFees = Math.round(sellFees * 100) / 100;
-      turnover = Math.round(turnover * 100) / 100;
-      const feesPercentageOfTurnover = turnover > 0 ? (totalFees / turnover) * 100 : 0;
-
-      const feesByMonth = Array.from(monthMap, ([month, fees]) => ({
-        month,
-        label: new Date(`${month}-01T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "2-digit" }),
-        fees: Math.round(fees * 100) / 100,
-      })).sort((a, b) => a.month.localeCompare(b.month));
-
-      const feesBySymbol = Array.from(symbolMap, ([symbol, fees]) => ({
-        symbol,
-        fees: Math.round(fees * 100) / 100,
-      })).sort((a, b) => b.fees - a.fees);
-
-      const trades = onlyShowWithFees ? report.allTradesWithFees : report.allTrades;
-
-      return {
-        filteredTrades: trades,
-        activeSummary: {
-          financialYear: "All Years",
-          totalFees,
-          buyFees,
-          sellFees,
-          turnover,
-          feesPercentageOfTurnover,
-          trades: report.allTradesWithFees,
-          feesByMonth,
-          feesBySymbol,
-        },
-      };
-    }
-
-    const s = report.summariesByFY[selectedFY];
-    const fyTrades = s
-      ? onlyShowWithFees
-        ? s.trades
-        : report.allTrades.filter((t) => t.financialYear === selectedFY)
-      : [];
-
-    return {
-      filteredTrades: fyTrades,
-      activeSummary: s ?? {
-        financialYear: selectedFY,
-        totalFees: 0,
-        buyFees: 0,
-        sellFees: 0,
-        turnover: 0,
-        feesPercentageOfTurnover: 0,
-        trades: [],
-        feesByMonth: [],
-        feesBySymbol: [],
-      },
-    };
-  }, [report, selectedFY, onlyShowWithFees]);
+  const tradesWithFees = summary.trades.filter((t) => t.fees > 0);
+  const buyShare = summary.totalFees > 0 ? summary.buyFees / summary.totalFees : 0;
 
   const sheets = useMemo(
     () => [
       {
-        name: "Charges Summary",
-        headers: ["Metric", "Amount"],
+        name: "Summary",
+        headers: ["Metric", "Value"],
         rows: [
-          { Metric: "Financial Year", Amount: activeSummary.financialYear },
-          { Metric: "Total Charges & Fees", Amount: activeSummary.totalFees },
-          { Metric: "Fees on Buys", Amount: activeSummary.buyFees },
-          { Metric: "Fees on Sells", Amount: activeSummary.sellFees },
-          { Metric: "Turnover", Amount: activeSummary.turnover },
-          { Metric: "Fees % of Turnover", Amount: `${activeSummary.feesPercentageOfTurnover.toFixed(2)}%` },
+          { Metric: "Period", Value: scopeLabel },
+          { Metric: "Total charges (INR)", Value: summary.totalFees },
+          { Metric: "On buys (INR)", Value: summary.buyFees },
+          { Metric: "On sells (INR)", Value: summary.sellFees },
+          { Metric: "Turnover (INR)", Value: summary.turnover },
+          { Metric: "Charges as % of turnover", Value: `${summary.feesPercentageOfTurnover.toFixed(2)}%` },
         ],
       },
       {
-        name: "Trade Charges Breakdown",
-        headers: ["Date", "Symbol", "Action", "Qty", "Price", "Gross", "Fees", "Net"],
-        rows: filteredTrades.map((t) => ({
-          Date: t.date,
-          Symbol: t.symbol,
-          Action: t.action,
-          Qty: t.quantity,
-          Price: t.price,
-          Gross: t.grossAmount,
-          Fees: t.fees,
-          Net: t.netAmount,
-        })),
+        name: "Trades with charges",
+        headers: ["Date", "Symbol", "Action", "Qty", "Price", "Gross (INR)", "Charges (INR)", "Net (INR)"],
+        rows: tradesWithFees.map((t) => ({ Date: t.date, Symbol: t.symbol, Action: t.action, Qty: t.quantity, Price: t.price, "Gross (INR)": t.grossAmount, "Charges (INR)": t.fees, "Net (INR)": t.netAmount })),
       },
     ],
-    [activeSummary, filteredTrades]
+    [summary, tradesWithFees, scopeLabel]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Charges & fees"
+      scope="Brokerage, STT, stamp duty and other charges you entered on each trade."
+      exportTitle={`Charges and fees ${scopeLabel}`}
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      onRefresh={() => void refetch()}
+      isEmpty={report.allTradesWithFees.length === 0}
+      emptyTitle="No charges recorded"
+      emptyDescription="Add the fees column when you log or import trades and they are totalled here."
+      emptyAction={{ label: "Open investment log", onPress: () => router.push("/investments") }}
+      controls={
+        fys.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {[...fys, "all"].map((option) => (
+              <Chip key={option} label={option === "all" ? "All years" : option} selected={selectedFy === option} onPress={() => setFy(option)} />
+            ))}
+          </ScrollView>
+        ) : null
+      }
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Charges & Fees"
-          description="Brokerage, STT, GST, and trade charges breakdown"
-        />
-
-        <ReportExportBar
-          title={`Charges & Fees Report - ${activeSummary.financialYear}`}
-          description="Brokerage and statutory charges reconciliation"
-          sheets={sheets}
-        />
-
-        {/* FY Selector Chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2 py-1">
-            <Pressable
-              onPress={() => setSelectedFY("all")}
-              className={`px-4 py-2 rounded-full border transition-colors ${
-                selectedFY === "all"
-                  ? "bg-primary border-primary"
-                  : "bg-surface-container-highest border-outline-variant/60"
-              }`}
-            >
-              <AppText
-                className={`text-xs font-semibold ${
-                  selectedFY === "all" ? "text-primary-foreground" : "text-foreground"
-                }`}
-              >
-                All Years
-              </AppText>
-            </Pressable>
-            {report.availableFYs.map((fy) => (
-              <Pressable
-                key={fy}
-                onPress={() => setSelectedFY(fy)}
-                className={`px-4 py-2 rounded-full border transition-colors ${
-                  selectedFY === fy
-                    ? "bg-primary border-primary"
-                    : "bg-surface-container-highest border-outline-variant/60"
-                }`}
-              >
-                <AppText
-                  className={`text-xs font-semibold ${
-                    selectedFY === fy ? "text-primary-foreground" : "text-foreground"
-                  }`}
-                >
-                  {fy}
+      <ReportHero
+        eyebrow={scopeLabel}
+        value={money(summary.totalFees)}
+        caption={`Paid across ${tradesWithFees.length} ${tradesWithFees.length === 1 ? "trade" : "trades"}`}
+        stats={[
+          { label: "Turnover", value: money(summary.turnover, true) },
+          { label: "Of turnover", value: `${summary.feesPercentageOfTurnover.toFixed(2)}%` },
+          { label: "Symbols", value: String(summary.feesBySymbol.length) },
+        ]}
+      />
+      {summary.totalFees > 0 ? (
+        <ReportCard title="Buys vs sells">
+          <View className="h-3 flex-row overflow-hidden rounded-full" style={{ backgroundColor: theme.surfaceContainerHigh }} accessibilityLabel={`${formatPct(buyShare * 100, 0)} of charges on buys`}>
+            <View style={{ flex: buyShare, backgroundColor: theme.primary }} />
+            <View style={{ flex: 1 - buyShare, backgroundColor: theme.secondary }} />
+          </View>
+          <View className="flex-row gap-4">
+            {[
+              { label: "On buys", value: summary.buyFees, color: theme.primary },
+              { label: "On sells", value: summary.sellFees, color: theme.secondary },
+            ].map((item) => (
+              <View key={item.label} className="flex-1 flex-row items-center gap-2">
+                <View className="size-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                <AppText variant="bodyMd" className="flex-1">
+                  {item.label}
                 </AppText>
-              </Pressable>
+                <AppText variant="monoSm">{money(item.value)}</AppText>
+              </View>
             ))}
           </View>
-        </ScrollView>
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        {/* Summary KPIs */}
-        <Card variant="elevated" className="p-5 gap-3.5">
-          <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              FY: {activeSummary.financialYear}
-            </AppText>
-            <StatusBadge tone="neutral">
-              {`${activeSummary.feesPercentageOfTurnover.toFixed(2)}% of turnover`}
-            </StatusBadge>
-          </View>
-
-          <View className="flex-row items-center justify-between pt-1">
-            <AppText className="text-sm font-semibold text-foreground">Total Fees Paid</AppText>
-            <AppText className="text-xl font-bold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
-              {formatINR(activeSummary.totalFees)}
-            </AppText>
-          </View>
-
-          <View className="pt-2 border-t border-border/50 gap-2">
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-1.5">
-                <ArrowDownLeft size={14} color={theme.onSurfaceVariant} />
-                <AppText className="text-xs text-muted-foreground">Fees on Purchases (Buys)</AppText>
-              </View>
-              <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(activeSummary.buyFees)}
-              </AppText>
-            </View>
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-1.5">
-                <ArrowUpRight size={14} color={theme.onSurfaceVariant} />
-                <AppText className="text-xs text-muted-foreground">Fees on Sells (Deducted)</AppText>
-              </View>
-              <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(activeSummary.sellFees)}
-              </AppText>
-            </View>
-            <View className="flex-row items-center justify-between">
-              <AppText className="text-xs text-muted-foreground">Total Traded Turnover</AppText>
-              <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(activeSummary.turnover)}
-              </AppText>
-            </View>
-          </View>
-        </Card>
-
-        {/* Filter toggle */}
-        <View className="flex-row items-center justify-between px-1">
-          <AppText className="text-sm font-bold text-foreground">
-            Trades ({filteredTrades.length})
-          </AppText>
-          <Pressable
-            onPress={() => setOnlyShowWithFees((prev) => !prev)}
-            className="flex-row items-center gap-1.5"
-          >
-            <View
-              className={`w-3.5 h-3.5 rounded border items-center justify-center ${
-                onlyShowWithFees ? "bg-primary border-primary" : "border-outline"
-              }`}
-            />
-            <AppText className="text-xs text-muted-foreground">Fees &gt; 0 only</AppText>
-          </Pressable>
-        </View>
-
-        {/* Trades List */}
-        <View className="gap-2.5">
-          {filteredTrades.map((t, idx) => {
-            const isBuy = t.action === "BUY" || t.action === "SIP";
-            return (
-              <Card key={`${t.symbol}-${t.date}-${t.action}-${idx}`} variant="outlined" className="p-4 gap-2">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-2">
-                    <AppText className="text-sm font-bold text-foreground">{t.symbol}</AppText>
-                    <AppText
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                        isBuy
-                          ? "bg-primary/10 text-primary"
-                          : "bg-secondary-container text-on-secondary-container"
-                      }`}
-                    >
-                      {t.action}
-                    </AppText>
-                  </View>
-                  <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                    {t.date}
-                  </AppText>
-                </View>
-
-                <View className="flex-row items-center justify-between pt-1">
-                  <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                    {t.quantity} @ {formatINR(t.price)} = {formatINR(t.grossAmount)}
-                  </AppText>
-                  <View className="flex-row items-center gap-1">
-                    <AppText className="text-xs text-muted-foreground">Charges:</AppText>
-                    <AppText
-                      className={`text-xs font-semibold ${
-                        t.fees > 0 ? "text-destructive" : "text-muted-foreground"
-                      }`}
-                      style={{ fontVariant: ["tabular-nums"] }}
-                    >
-                      {formatINR(t.fees)}
-                    </AppText>
-                  </View>
-                </View>
-
-                <View className="pt-2 border-t border-border/40 flex-row items-center justify-between">
-                  <AppText className="text-xs font-medium text-muted-foreground">Net Cashflow</AppText>
-                  <AppText
-                    className={`text-sm font-bold ${isBuy ? "text-foreground" : "text-success"}`}
-                    style={{ fontVariant: ["tabular-nums"] }}
-                  >
-                    {isBuy ? "-" : "+"}{formatINR(t.netAmount)}
-                  </AppText>
-                </View>
-              </Card>
-            );
-          })}
-
-          {!isLoading && filteredTrades.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">
-                No trades with charges found in this period.
-              </AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ReportCard>
+      ) : null}
+      <ReportSectionTitle>By symbol</ReportSectionTitle>
+      <ReportList
+        emptyText={`No charges in ${scopeLabel}.`}
+        rows={summary.feesBySymbol.map((s) => ({
+          key: s.symbol,
+          label: s.symbol,
+          detail: `${tradesWithFees.filter((t) => t.symbol === s.symbol).length} trades with charges`,
+          value: money(s.fees),
+          valueDetail: formatPct((s.fees / summary.totalFees) * 100),
+        }))}
+      />
+    </ReportScaffold>
   );
 }

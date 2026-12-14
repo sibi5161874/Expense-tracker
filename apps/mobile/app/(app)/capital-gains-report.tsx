@@ -1,253 +1,129 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { FileSpreadsheet, TrendingUp, Receipt } from "lucide-react-native";
+import { ScrollView, View } from "react-native";
+import { router } from "expo-router";
+import { computeCapitalGains, type MatchedTrade } from "@repo/shared/logic";
 import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
-import { computeCapitalGains } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { StatusBadge } from "@/components/common/Badge";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { Chip } from "@/components/common/Chip";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { ReportHero, ReportList, ReportScaffold, signTone } from "@/components/reports/ReportKit";
+import { formatShortDate } from "@/lib/cashflowReports";
 
-/**
- * Material 3 Capital Gains Report Screen
- */
+type TaxFilter = "all" | "STCG" | "LTCG";
+
+const TAX_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "STCG", label: "STCG" },
+  { value: "LTCG", label: "LTCG" },
+];
+
+function net(trades: MatchedTrade[], type: MatchedTrade["taxType"]): number {
+  return trades.filter((t) => t.taxType === type).reduce((sum, t) => sum + t.gain, 0);
+}
+
+function holdingLabel(days: number): string {
+  if (days >= 365) return `${(days / 365).toFixed(1)} yr held`;
+  return `${days} ${days === 1 ? "day" : "days"} held`;
+}
+
 export default function CapitalGainsReportScreen() {
-  const { theme } = useTheme();
-  const { data: investments, isLoading, error } = useAllInvestmentLog();
-  const [selectedFY, setSelectedFY] = useState<string>("all");
+  const money = useMoneyFormatter();
+  const { data, isLoading, error, refetch } = useAllInvestmentLog();
+  const report = useMemo(() => computeCapitalGains(data ?? []), [data]);
+  const fys = useMemo(() => [...report.availableFYs].sort((a, b) => b.localeCompare(a)), [report.availableFYs]);
+  const [fy, setFy] = useState<string | null>(null);
+  const [taxFilter, setTaxFilter] = useState<TaxFilter>("all");
 
-  const report = useMemo(() => {
-    return computeCapitalGains(investments ?? []);
-  }, [investments]);
-
-  const { filteredTrades, activeSummary } = useMemo(() => {
-    if (selectedFY === "all") {
-      const totalProceeds = report.allTrades.reduce((sum, t) => sum + t.sellProceeds, 0);
-      const totalCost = report.allTrades.reduce((sum, t) => sum + t.buyCost, 0);
-      const stcgTrades = report.allTrades.filter((t) => t.taxType === "STCG");
-      const ltcgTrades = report.allTrades.filter((t) => t.taxType === "LTCG");
-
-      const stcgGains = stcgTrades.filter((t) => t.gain >= 0).reduce((sum, t) => sum + t.gain, 0);
-      const stcgLosses = stcgTrades.filter((t) => t.gain < 0).reduce((sum, t) => sum + Math.abs(t.gain), 0);
-      const ltcgGains = ltcgTrades.filter((t) => t.gain >= 0).reduce((sum, t) => sum + t.gain, 0);
-      const ltcgLosses = ltcgTrades.filter((t) => t.gain < 0).reduce((sum, t) => sum + Math.abs(t.gain), 0);
-
-      return {
-        filteredTrades: report.allTrades,
-        activeSummary: {
-          financialYear: "All Years",
-          totalSellProceeds: totalProceeds,
-          totalCostBasis: totalCost,
-          stcgGains,
-          stcgLosses,
-          netStcg: stcgGains - stcgLosses,
-          ltcgGains,
-          ltcgLosses,
-          netLtcg: ltcgGains - ltcgLosses,
-          totalNetGains: stcgGains - stcgLosses + (ltcgGains - ltcgLosses),
-        },
-      };
-    }
-
-    const s = report.summariesByFY[selectedFY];
-    return {
-      filteredTrades: s ? s.trades : [],
-      activeSummary: s ?? {
-        financialYear: selectedFY,
-        totalSellProceeds: 0,
-        totalCostBasis: 0,
-        stcgGains: 0,
-        stcgLosses: 0,
-        netStcg: 0,
-        ltcgGains: 0,
-        ltcgLosses: 0,
-        netLtcg: 0,
-        totalNetGains: 0,
-      },
-    };
-  }, [report, selectedFY]);
+  const selectedFy = fy ?? fys[0] ?? "all";
+  const trades = selectedFy === "all" ? report.allTrades : report.summariesByFY[selectedFy]?.trades ?? [];
+  const stcg = net(trades, "STCG");
+  const ltcg = net(trades, "LTCG");
+  const losses = trades.filter((t) => t.gain < 0).reduce((sum, t) => sum + t.gain, 0);
+  const visible = [...(taxFilter === "all" ? trades : trades.filter((t) => t.taxType === taxFilter))].sort((a, b) => b.sellDate.localeCompare(a.sellDate));
+  const scopeLabel = selectedFy === "all" ? "All years" : selectedFy;
 
   const sheets = useMemo(
     () => [
       {
-        name: "Capital Gains Summary",
+        name: "Summary",
         headers: ["Metric", "Amount (INR)"],
         rows: [
-          { Metric: "Financial Year", "Amount (INR)": activeSummary.financialYear },
-          { Metric: "Total Sell Proceeds", "Amount (INR)": activeSummary.totalSellProceeds },
-          { Metric: "Total Cost Basis", "Amount (INR)": activeSummary.totalCostBasis },
-          { Metric: "Net STCG", "Amount (INR)": activeSummary.netStcg },
-          { Metric: "Net LTCG", "Amount (INR)": activeSummary.netLtcg },
-          { Metric: "Total Net Capital Gains", "Amount (INR)": activeSummary.totalNetGains },
+          { Metric: "Period", "Amount (INR)": scopeLabel },
+          { Metric: "Sell proceeds", "Amount (INR)": trades.reduce((s, t) => s + t.sellProceeds, 0) },
+          { Metric: "Cost basis", "Amount (INR)": trades.reduce((s, t) => s + t.buyCost, 0) },
+          { Metric: "Net STCG", "Amount (INR)": stcg },
+          { Metric: "Net LTCG", "Amount (INR)": ltcg },
+          { Metric: "Total net gains", "Amount (INR)": stcg + ltcg },
         ],
       },
       {
-        name: "Matched Trades",
-        headers: ["Symbol", "Tax Type", "Buy Date", "Sell Date", "Qty", "Cost", "Proceeds", "Gain/Loss"],
-        rows: filteredTrades.map((t) => ({
+        name: "Matched trades",
+        headers: ["Symbol", "Type", "Buy date", "Sell date", "Qty", "Cost (INR)", "Proceeds (INR)", "Gain (INR)", "FY"],
+        rows: trades.map((t) => ({
           Symbol: t.symbol,
-          "Tax Type": t.taxType,
-          "Buy Date": t.buyDate,
-          "Sell Date": t.sellDate,
+          Type: t.taxType,
+          "Buy date": t.buyDate,
+          "Sell date": t.sellDate,
           Qty: t.quantity,
-          Cost: t.buyCost,
-          Proceeds: t.sellProceeds,
-          "Gain/Loss": t.gain,
+          "Cost (INR)": t.buyCost,
+          "Proceeds (INR)": t.sellProceeds,
+          "Gain (INR)": t.gain,
+          FY: t.financialYear,
         })),
       },
     ],
-    [activeSummary, filteredTrades]
+    [trades, stcg, ltcg, scopeLabel]
   );
 
+  const signed = (value: number) => `${value > 0 ? "+" : ""}${value < 0 ? "-" : ""}${money(Math.abs(value))}`;
+
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
-    >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Capital Gains (STCG/LTCG)"
-          description="FIFO realized gains & tax classification"
-        />
-
-        <ReportExportBar
-          title={`Capital Gains Report - ${activeSummary.financialYear}`}
-          description="ITR-ready realized capital gains summary"
-          sheets={sheets}
-        />
-
-        {/* FY Selector Chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2 py-1">
-            <Pressable
-              onPress={() => setSelectedFY("all")}
-              className={`px-4 py-2 rounded-full border transition-colors ${
-                selectedFY === "all"
-                  ? "bg-primary border-primary"
-                  : "bg-surface-container-highest border-outline-variant/60"
-              }`}
-            >
-              <AppText
-                className={`text-xs font-semibold ${
-                  selectedFY === "all" ? "text-primary-foreground" : "text-foreground"
-                }`}
-              >
-                All Years
-              </AppText>
-            </Pressable>
-            {report.availableFYs.map((fy) => (
-              <Pressable
-                key={fy}
-                onPress={() => setSelectedFY(fy)}
-                className={`px-4 py-2 rounded-full border transition-colors ${
-                  selectedFY === fy
-                    ? "bg-primary border-primary"
-                    : "bg-surface-container-highest border-outline-variant/60"
-                }`}
-              >
-                <AppText
-                  className={`text-xs font-semibold ${
-                    selectedFY === fy ? "text-primary-foreground" : "text-foreground"
-                  }`}
-                >
-                  {fy}
-                </AppText>
-              </Pressable>
+    <ReportScaffold
+      title="Capital gains"
+      scope="Realised gains from sells, matched first-in first-out. Check figures with your broker's tax P&L before filing."
+      exportTitle={`Capital gains ${scopeLabel}`}
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      onRefresh={() => void refetch()}
+      isEmpty={report.allTrades.length === 0}
+      emptyTitle="No realised gains yet"
+      emptyDescription="Gains appear here once you log a sell against an earlier buy."
+      emptyAction={{ label: "Open investment log", onPress: () => router.push("/investments") }}
+      controls={
+        report.allTrades.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {[...fys, "all"].map((option) => (
+              <Chip key={option} label={option === "all" ? "All years" : option} selected={selectedFy === option} onPress={() => setFy(option)} />
             ))}
-          </View>
-        </ScrollView>
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        {/* Summary KPIs */}
-        <Card variant="elevated" className="p-5 gap-3.5">
-          <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              FY: {activeSummary.financialYear}
-            </AppText>
-            <StatusBadge tone={activeSummary.totalNetGains >= 0 ? "success" : "destructive"}>
-              {activeSummary.totalNetGains >= 0 ? "GAIN" : "LOSS"}
-            </StatusBadge>
-          </View>
-
-          <View className="flex-row items-center justify-between pt-1">
-            <AppText className="text-sm font-semibold text-foreground">Total Realized P&L</AppText>
-            <AmountText
-              value={activeSummary.totalNetGains}
-              sign={activeSummary.totalNetGains >= 0 ? "positive" : "negative"}
-              className="text-xl font-bold"
-            />
-          </View>
-
-          <View className="pt-2 border-t border-border/50 gap-2">
-            <View className="flex-row items-center justify-between">
-              <AppText className="text-xs text-muted-foreground">Short Term Capital Gains (STCG)</AppText>
-              <AmountText value={activeSummary.netStcg} className="text-sm font-semibold" />
-            </View>
-            <View className="flex-row items-center justify-between">
-              <AppText className="text-xs text-muted-foreground">Long Term Capital Gains (LTCG)</AppText>
-              <AmountText value={activeSummary.netLtcg} className="text-sm font-semibold" />
-            </View>
-            <View className="flex-row items-center justify-between">
-              <AppText className="text-xs text-muted-foreground">Total Cost Basis</AppText>
-              <AppText className="text-sm font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatINR(activeSummary.totalCostBasis)}
-              </AppText>
-            </View>
-          </View>
-        </Card>
-
-        {/* Matched Trades List */}
-        <View className="gap-2.5">
-          <AppText className="text-sm font-bold text-foreground">
-            Matched Trades ({filteredTrades.length})
-          </AppText>
-
-          {filteredTrades.map((t, idx) => (
-            <Card key={`${t.symbol}-${t.sellDate}-${idx}`} variant="outlined" className="p-4 gap-1.5">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <AppText className="text-sm font-bold text-foreground">{t.symbol}</AppText>
-                  <AppText className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">
-                    {t.taxType}
-                  </AppText>
-                </View>
-                <AmountText
-                  value={t.gain}
-                  sign={t.gain >= 0 ? "positive" : "negative"}
-                  className="text-sm font-bold"
-                />
-              </View>
-              <AppText className="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                Buy: {t.buyDate} • Sell: {t.sellDate} • Held: {t.holdingDays}d • Qty: {t.quantity}
-              </AppText>
-            </Card>
-          ))}
-
-          {!isLoading && filteredTrades.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">
-                No realized trades found for this selection.
-              </AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          </ScrollView>
+        ) : null
+      }
+    >
+      <ReportHero
+        eyebrow={scopeLabel}
+        value={signed(stcg + ltcg)}
+        caption={`Net capital gains from ${trades.length} matched ${trades.length === 1 ? "sale" : "sales"}`}
+        stats={[
+          { label: "Short term", value: signed(stcg), tone: signTone(stcg) },
+          { label: "Long term", value: signed(ltcg), tone: signTone(ltcg) },
+          { label: "Losses booked", value: losses < 0 ? signed(losses) : money(0), tone: losses < 0 ? "negative" : "default" },
+        ]}
+      />
+      <View>
+        <SegmentedControl options={TAX_OPTIONS} value={taxFilter} onChange={(v) => setTaxFilter(v as TaxFilter)} />
+      </View>
+      <ReportList
+        emptyText={`No ${taxFilter === "all" ? "" : `${taxFilter} `}sales in ${scopeLabel}.`}
+        rows={visible.map((t, i) => ({
+          key: `${t.symbol}-${t.buyDate}-${t.sellDate}-${i}`,
+          label: `${t.symbol} · ${t.taxType}`,
+          detail: `${formatShortDate(t.buyDate)} → ${formatShortDate(t.sellDate)} · ${holdingLabel(t.holdingDays)}`,
+          value: signed(t.gain),
+          valueTone: signTone(t.gain),
+          valueDetail: `${t.quantity} units`,
+        }))}
+      />
+    </ReportScaffold>
   );
 }

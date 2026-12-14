@@ -1,97 +1,104 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Landmark, ShieldAlert, Wallet } from "lucide-react-native";
+import { router } from "expo-router";
+import type { NetWorthBreakdown } from "@repo/shared/logic";
 import { useNetWorth } from "@/hooks/useNetWorth";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
+import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
+import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { formatPct } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Net Worth Statement Report Screen
- */
+type AssetKey = Exclude<keyof NetWorthBreakdown, "liabilitiesTotal" | "netWorth">;
+
+const ASSET_LINES: Array<{ key: AssetKey; label: string }> = [
+  { key: "cashAndBankTotal", label: "Cash & bank" },
+  { key: "portfolioValue", label: "Investment portfolio" },
+  { key: "fixedDepositsTotal", label: "Fixed deposits" },
+  { key: "recurringDepositsTotal", label: "Recurring deposits" },
+  { key: "epfTotal", label: "EPF" },
+  { key: "ppfTotal", label: "PPF" },
+  { key: "npsTotal", label: "NPS" },
+  { key: "ssyTotal", label: "Sukanya Samriddhi" },
+  { key: "nscTotal", label: "NSC" },
+  { key: "goldTotal", label: "Gold" },
+  { key: "sgbTotal", label: "Sovereign gold bonds" },
+  { key: "ulipTotal", label: "ULIPs" },
+  { key: "realEstateTotal", label: "Real estate" },
+  { key: "vehiclesTotal", label: "Vehicles" },
+  { key: "cryptoTotal", label: "Crypto" },
+];
+
 export default function NetWorthReportScreen() {
   const { theme } = useTheme();
-  const { data: netWorth, isLoading, error } = useNetWorth();
+  const money = useMoneyFormatter();
+  const { data, isLoading, error, unconvertedCurrencies } = useNetWorth();
 
-  const totalAssets = (netWorth?.netWorth ?? 0) + (netWorth?.liabilitiesTotal ?? 0);
-  const totalLiabilities = netWorth?.liabilitiesTotal ?? 0;
-  const currentNetWorth = netWorth?.netWorth ?? 0;
+  const lines = useMemo(
+    () => (data ? ASSET_LINES.map((line) => ({ ...line, value: data[line.key] })).filter((l) => l.value !== 0).sort((a, b) => b.value - a.value) : []),
+    [data]
+  );
+  const gross = lines.reduce((sum, l) => sum + l.value, 0);
+  const liabilities = data?.liabilitiesTotal ?? 0;
+  const netWorth = data?.netWorth ?? 0;
+  const segments = categorySegments(lines.map((l) => ({ name: l.label, value: l.value })), chartPalette(theme));
 
   const sheets = useMemo(
     () => [
       {
-        name: "Net Worth Statement",
-        headers: ["Category", "Amount (INR)"],
+        name: "Net worth statement",
+        headers: ["Line", "Amount (INR)"],
         rows: [
-          { Category: "Total Assets", "Amount (INR)": totalAssets },
-          { Category: "Total Liabilities", "Amount (INR)": totalLiabilities },
-          { Category: "Net Worth (Equity)", "Amount (INR)": currentNetWorth },
+          ...lines.map((l) => ({ Line: l.label, "Amount (INR)": l.value })),
+          { Line: "Total assets", "Amount (INR)": gross },
+          { Line: "Liabilities", "Amount (INR)": -liabilities },
+          { Line: "Net worth", "Amount (INR)": netWorth },
         ],
       },
     ],
-    [totalAssets, totalLiabilities, currentNetWorth]
+    [lines, gross, liabilities, netWorth]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Net worth"
+      scope="Everything you own minus what you owe, valued today."
+      exportTitle="Net worth statement"
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      isEmpty={gross === 0 && liabilities === 0}
+      emptyTitle="Nothing to value yet"
+      emptyDescription="Add an account balance, a holding or an asset and your net worth is worked out here."
+      emptyAction={{ label: "Add an asset", onPress: () => router.push("/assets") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Net Worth Statement"
-          description="Assets, liabilities, and current equity"
-        />
-
-        <ReportExportBar
-          title="Net Worth Statement"
-          description="Comprehensive assets, liabilities, and equity summary"
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        <Card variant="elevated" className="p-5 gap-4">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <Landmark size={20} color={theme.success} />
-              <AppText className="text-sm text-muted-foreground">Total Assets</AppText>
-            </View>
-            <AmountText value={totalAssets} sign="positive" className="text-xl font-bold" />
-          </View>
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <ShieldAlert size={20} color={theme.destructive} />
-              <AppText className="text-sm text-muted-foreground">Total Liabilities</AppText>
-            </View>
-            <AmountText value={totalLiabilities} sign="negative" className="text-xl font-bold" />
-          </View>
-
-          <View className="pt-3 border-t border-border/60 flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              <Wallet size={20} color={theme.primary} />
-              <AppText className="text-base font-bold text-foreground">Net Worth</AppText>
-            </View>
-            <AmountText value={currentNetWorth} className="text-2xl font-bold" />
-          </View>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow="Today"
+        value={money(netWorth)}
+        caption="Net worth"
+        stats={[
+          { label: "Assets", value: money(gross, true), tone: "positive" },
+          { label: "Liabilities", value: money(liabilities, true), tone: liabilities > 0 ? "negative" : "default" },
+          { label: "Debt ratio", value: gross > 0 ? formatPct((liabilities / gross) * 100, 0) : "—" },
+        ]}
+      />
+      {unconvertedCurrencies.length > 0 ? (
+        <InlineAlert tone="warning">{`${unconvertedCurrencies.join(", ")} account balances are not counted until exchange rates load.`}</InlineAlert>
+      ) : null}
+      {segments.length > 0 ? (
+        <ReportCard title="What it's made of">
+          <RingBreakdown segments={segments} center={<AppText variant="monoSm">{money(gross, true)}</AppText>} />
+        </ReportCard>
+      ) : null}
+      <ReportSectionTitle>Statement</ReportSectionTitle>
+      <ReportList
+        rows={[
+          ...lines.map((l) => ({ key: l.key, label: l.label, value: money(l.value), valueDetail: formatPct((l.value / gross) * 100) })),
+          { key: "liabilities", label: "Loans & liabilities", value: liabilities > 0 ? `-${money(liabilities)}` : money(0), valueTone: liabilities > 0 ? ("negative" as const) : ("default" as const), onPress: () => router.push("/assets") },
+        ]}
+      />
+    </ReportScaffold>
   );
 }

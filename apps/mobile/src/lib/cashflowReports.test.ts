@@ -1,5 +1,5 @@
 import { INVESTMENT_EXPENSE_CATEGORY_NAME } from "@repo/shared/logic";
-import { accountFlow, formatPct, lastMonthKeys, monthLabel, nextMonthStart, savingsRate, spendingTrend, yearReview, type ReportTransaction } from "./cashflowReports";
+import { accountFlow, formatPct, formatShortDate, lastMonthKeys, monthLabel, nextMonthStart, savingsRate, spendingTrend, yearReview, type ReportTransaction } from "./cashflowReports";
 
 const txn = (partial: Partial<ReportTransaction> & Pick<ReportTransaction, "type" | "amount" | "date">): ReportTransaction => ({
   from_account_id: "a",
@@ -81,5 +81,13 @@ describe("savingsRate and formatPct", () => {
     expect(savingsRate(1000, 400)).toBe(60);
     expect(formatPct(-0.01)).toBe("0%");
     expect(formatPct(60.94)).toBe("60.9%");
+  });
+});
+
+describe("formatShortDate", () => {
+  it("formats without timezone drift and passes through bad input", () => {
+    expect(formatShortDate("2026-12-28")).toBe("28 Dec 2026");
+    expect(formatShortDate("2027-01-01")).toBe("1 Jan 2027");
+    expect(formatShortDate("soon")).toBe("soon");
   });
 });

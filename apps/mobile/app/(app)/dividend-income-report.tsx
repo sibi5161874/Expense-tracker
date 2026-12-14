@@ -1,107 +1,84 @@
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Coins } from "lucide-react-native";
+import { router } from "expo-router";
+import { getFinancialYear } from "@repo/shared/logic";
 import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
-import { formatINR } from "@repo/shared/utils";
-import { PageHeader } from "@/components/common/PageHeader";
-import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { AppText } from "@/components/common/AppText";
-import { AmountText } from "@/components/common/AmountText";
-import { ReportExportBar } from "@/components/shared/ReportExportBar";
-import { useTheme } from "@/theme/ThemeProvider";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
+import { formatPct, formatShortDate } from "@/lib/cashflowReports";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
-/**
- * Material 3 Dividend Income Report Screen
- */
 export default function DividendIncomeReportScreen() {
-  const { theme } = useTheme();
-  const { data: investments, isLoading, error } = useAllInvestmentLog();
+  const money = useMoneyFormatter();
+  const { data, isLoading, error, refetch } = useAllInvestmentLog();
+  const currentFy = getFinancialYear(isoDaysAgo(0));
 
-  const { byHolding, total } = useMemo(() => {
-    const dividends = (investments ?? []).filter((i) => i.action === "DIVIDEND");
-    const holdingTotals = new Map<string, number>();
+  const { bySymbol, byFy, total, thisFy, payouts } = useMemo(() => {
+    // For DIVIDEND rows the log stores the payout amount in `price`, as the web report reads it.
+    const dividends = (data ?? []).filter((i) => i.action === "DIVIDEND");
+    const symbolTotals = new Map<string, { amount: number; count: number; last: string }>();
+    const fyTotals = new Map<string, number>();
     for (const d of dividends) {
-      holdingTotals.set(d.symbol, (holdingTotals.get(d.symbol) ?? 0) + d.price);
+      const entry = symbolTotals.get(d.symbol) ?? { amount: 0, count: 0, last: d.date };
+      entry.amount += d.price;
+      entry.count += 1;
+      if (d.date > entry.last) entry.last = d.date;
+      symbolTotals.set(d.symbol, entry);
+      const fy = getFinancialYear(d.date);
+      fyTotals.set(fy, (fyTotals.get(fy) ?? 0) + d.price);
     }
-    const byHolding = Array.from(holdingTotals, ([symbol, amount]) => ({ symbol, amount })).sort((a, b) => b.amount - a.amount);
-    return { byHolding, total: dividends.reduce((sum, d) => sum + d.price, 0) };
-  }, [investments]);
+    return {
+      bySymbol: [...symbolTotals].map(([symbol, v]) => ({ symbol, ...v })).sort((a, b) => b.amount - a.amount),
+      byFy: [...fyTotals].map(([fy, amount]) => ({ fy, amount })).sort((a, b) => b.fy.localeCompare(a.fy)),
+      total: dividends.reduce((sum, d) => sum + d.price, 0),
+      thisFy: fyTotals.get(currentFy) ?? 0,
+      payouts: dividends.length,
+    };
+  }, [data, currentFy]);
 
   const sheets = useMemo(
     () => [
-      {
-        name: "Dividend Income",
-        headers: ["Symbol", "Total Dividends (INR)"],
-        rows: [
-          { Symbol: "Total Received", "Total Dividends (INR)": total },
-          ...byHolding.map((h) => ({ Symbol: h.symbol, "Total Dividends (INR)": h.amount })),
-        ],
-      },
+      { name: "By holding", headers: ["Symbol", "Payouts", "Total (INR)"], rows: bySymbol.map((s) => ({ Symbol: s.symbol, Payouts: s.count, "Total (INR)": s.amount })) },
+      { name: "By financial year", headers: ["Financial year", "Total (INR)"], rows: byFy.map((f) => ({ "Financial year": f.fy, "Total (INR)": f.amount })) },
     ],
-    [byHolding, total]
+    [bySymbol, byFy]
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
+    <ReportScaffold
+      title="Dividend income"
+      scope="Dividends logged in your investment log, all time."
+      sheets={sheets}
+      isLoading={isLoading}
+      error={error}
+      onRefresh={() => void refetch()}
+      isEmpty={payouts === 0}
+      emptyTitle="No dividends logged"
+      emptyDescription="Record a dividend from the investment log and it is totalled here by holding and financial year."
+      emptyAction={{ label: "Open investment log", onPress: () => router.push("/investments") }}
     >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Dividend Income"
-          description="Passive income from equity and mutual fund payouts"
-        />
-
-        <ReportExportBar
-          title="Dividend Income Statement"
-          description="Record of all dividend cash flows received"
-          sheets={sheets}
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-        {error && (
-          <Card variant="outlined" className="p-4 border-destructive/40 bg-destructive/10">
-            <AppText className="text-sm text-destructive">{error.message}</AppText>
-          </Card>
-        )}
-
-        {/* Hero Total Card */}
-        <Card variant="elevated" className="p-5 gap-2">
-          <View className="flex-row items-center gap-2">
-            <Coins size={22} color={theme.success} />
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              Total dividends received
-            </AppText>
-          </View>
-          <AmountText value={total} sign="positive" className="text-3xl font-bold" />
-        </Card>
-
-        {/* Breakdown by Holding */}
-        <View className="gap-2.5">
-          <AppText className="text-sm font-bold text-foreground">
-            Dividends by Symbol ({byHolding.length})
-          </AppText>
-
-          {byHolding.map((h) => (
-            <Card key={h.symbol} variant="outlined" className="p-4 flex-row items-center justify-between">
-              <AppText className="text-sm font-semibold text-foreground">{h.symbol}</AppText>
-              <AmountText value={h.amount} sign="positive" className="text-base font-bold" />
-            </Card>
-          ))}
-
-          {!isLoading && byHolding.length === 0 && (
-            <Card variant="outlined" className="p-6 items-center justify-center">
-              <AppText className="text-sm text-muted-foreground">No dividend transactions recorded yet.</AppText>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <ReportHero
+        eyebrow={currentFy}
+        value={money(thisFy)}
+        caption="Dividends this financial year"
+        stats={[
+          { label: "All time", value: money(total, true), tone: "positive" },
+          { label: "Payouts", value: String(payouts) },
+          { label: "Holdings", value: String(bySymbol.length) },
+        ]}
+      />
+      <ReportSectionTitle>By holding</ReportSectionTitle>
+      <ReportList
+        rows={bySymbol.map((s) => ({
+          key: s.symbol,
+          label: s.symbol,
+          detail: `${s.count} ${s.count === 1 ? "payout" : "payouts"} · last ${formatShortDate(s.last)}`,
+          value: money(s.amount),
+          valueTone: "positive" as const,
+          valueDetail: formatPct((s.amount / total) * 100),
+        }))}
+      />
+      <ReportSectionTitle>By financial year</ReportSectionTitle>
+      <ReportList rows={byFy.map((f) => ({ key: f.fy, label: f.fy, value: money(f.amount) }))} />
+    </ReportScaffold>
   );
 }

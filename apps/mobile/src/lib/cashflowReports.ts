@@ -136,3 +136,11 @@ export function formatPct(value: number, digits = 1): string {
   const rounded = Number(value.toFixed(digits));
   return `${rounded === 0 ? 0 : rounded}%`;
 }
+
+/** "2026-12-28" → "28 Dec 2026", read from the string so the day never shifts with timezone. */
+export function formatShortDate(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  const short = MONTH_SHORT[Number(month) - 1];
+  if (!year || !short || !day) return iso;
+  return `${Number(day)} ${short} ${year}`;
+}
