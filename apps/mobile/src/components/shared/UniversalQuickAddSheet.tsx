@@ -17,6 +17,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { useTransactions } from "@/hooks/useTransactions";
 import { useInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useCashbook } from "@/hooks/useCashbook";
+import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type QuickAddOptionType = "transaction" | "investment" | "cashbook" | "quick-type";
@@ -102,6 +103,7 @@ export function UniversalQuickAddSheet({
   onCloseForm,
 }: UniversalQuickAddSheetProps) {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
   const { createTransaction } = useTransactions({ page: 0 });
@@ -131,7 +133,10 @@ export function UniversalQuickAddSheet({
   function handleSaveTransaction(data: TransactionInput) {
     setError(null);
     createTransaction(data)
-      .then(() => notifySuccess())
+      .then(async () => {
+        await notifySuccess();
+        showToast("Transaction added");
+      })
       .catch((err: unknown) => {
         setError(`Could not add transaction: ${err instanceof Error ? err.message : String(err)}`);
       });
@@ -141,11 +146,13 @@ export function UniversalQuickAddSheet({
   async function handleSaveInvestment(data: InvestmentLogInput) {
     await createInvestmentLog(data);
     await notifySuccess();
+    showToast("Investment logged");
   }
 
   async function handleSaveCashbook(data: CashbookInput) {
     await createCashbook(data);
     await notifySuccess();
+    showToast("Cashbook entry added");
     onCloseForm();
   }
 

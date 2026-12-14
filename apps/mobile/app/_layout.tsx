@@ -20,6 +20,7 @@ import { OfflineBanner } from "@/components/common/OfflineBanner";
 import { loadThemePreference } from "@/lib/themePreference";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { PrivacyProvider } from "@/lib/privacy";
+import { ToastProvider } from "@/contexts/ToastContext";
 
 /** Root-level catch-all — expo-router wraps the whole app in this when any screen throws. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -44,8 +45,7 @@ function AppContent() {
   const { theme } = useTheme();
 
   return (
-    <>
-      <OfflineBanner />
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -63,8 +63,9 @@ function AppContent() {
           }}
         />
       </Stack>
+      <OfflineBanner />
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
-    </>
+    </View>
   );
 }
 
@@ -94,7 +95,9 @@ export default function RootLayout() {
         <QueryProvider>
           <AuthProvider>
             <PrivacyProvider>
-              <AppContent />
+              <ToastProvider>
+                <AppContent />
+              </ToastProvider>
             </PrivacyProvider>
           </AuthProvider>
         </QueryProvider>

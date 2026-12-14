@@ -26,6 +26,7 @@ import { AddTransactionSheet } from "@/components/transactions/AddTransactionShe
 import { BankStatementImportSheet } from "@/components/shared/BankStatementImportSheet";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type FilterKey = "All" | "Expense" | "Income" | "Transfer";
@@ -44,6 +45,7 @@ type SheetState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; id: 
 
 export default function TransactionsScreen() {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]!);
   const [filter, setFilter] = useState<FilterKey>("All");
@@ -99,8 +101,11 @@ export default function TransactionsScreen() {
 
   const submitSheet = (data: TransactionInput) => {
     setMutationError(null);
-    const pending = sheet.mode === "edit" ? updateTransaction({ id: sheet.id, data }) : createTransaction(data);
-    pending.catch(reportFailure(sheet.mode === "edit" ? "save your changes" : "add the transaction"));
+    const isEdit = sheet.mode === "edit";
+    const pending = isEdit ? updateTransaction({ id: sheet.id, data }) : createTransaction(data);
+    pending
+      .then(() => showToast(isEdit ? "Transaction updated" : "Transaction added"))
+      .catch(reportFailure(isEdit ? "save your changes" : "add the transaction"));
     setSheet({ mode: "closed" });
   };
 

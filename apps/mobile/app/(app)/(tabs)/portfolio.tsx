@@ -36,6 +36,7 @@ import { WEB_APP_URL } from "@/lib/webApi";
 import { BrokerImportSheet } from "@/components/shared/BrokerImportSheet";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 type Panel = "none" | "passive" | "tax" | "heatmap";
@@ -135,6 +136,7 @@ function PanelChip({
 
 export default function PortfolioScreen() {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const money = useMoneyFormatter();
   const [filter, setFilter] = useState<AssetFilter>("All");
@@ -319,7 +321,10 @@ export default function PortfolioScreen() {
         visible={showAddSheet}
         onClose={() => setShowAddSheet(false)}
         accounts={accounts ?? []}
-        onSubmit={(data) => createInvestmentLog(data)}
+        onSubmit={async (data) => {
+          await createInvestmentLog(data);
+          showToast("Investment logged");
+        }}
       />
       <BrokerImportSheet visible={showImport} onClose={() => setShowImport(false)} onImported={() => void queryClient.invalidateQueries()} />
     </SafeAreaView>

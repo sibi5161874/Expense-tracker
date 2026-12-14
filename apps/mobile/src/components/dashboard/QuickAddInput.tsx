@@ -9,6 +9,7 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useTransactions } from "@/hooks/useTransactions";
 import { useCashbook } from "@/hooks/useCashbook";
 import { useInvestmentLog } from "@/hooks/useInvestmentLog";
+import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
 import { AddCashbookSheet } from "@/components/cashbook/AddCashbookSheet";
@@ -33,6 +34,7 @@ const QUICK_SUGGESTIONS = [
  */
 export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const { data: categories } = useCategories();
   const { data: accounts } = useAccounts(true);
   const { createTransaction } = useTransactions();
@@ -189,6 +191,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
         editing={transactionPrefill ? (transactionPrefill as TransactionInput) : undefined}
         onSubmit={async (data) => {
           await createTransaction(data);
+          showToast("Transaction added");
           handleSuccess();
         }}
       />
@@ -200,6 +203,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
         initialValues={cashbookPrefill ? (cashbookPrefill as Partial<CashbookInput>) : undefined}
         onSubmit={async (data) => {
           await createCashbook(data);
+          showToast("Cashbook entry added");
           handleSuccess();
         }}
       />
@@ -211,6 +215,7 @@ export function QuickAddInput({ onSuccess }: QuickAddInputProps) {
         initialValues={investmentPrefill ? (investmentPrefill as Partial<InvestmentLogInput>) : undefined}
         onSubmit={async (data) => {
           await createInvestmentLog(data);
+          showToast("Investment logged");
           handleSuccess();
         }}
       />

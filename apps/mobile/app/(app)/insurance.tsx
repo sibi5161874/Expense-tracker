@@ -6,6 +6,7 @@ import type { InsurancePolicyInput } from "@repo/shared/schemas";
 import type { InsurancePolicy } from "@repo/shared/types";
 import { useInsurancePolicies } from "@/hooks/useInsurancePolicies";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -87,6 +88,7 @@ function PolicyRow({ policy, today, onPress }: { policy: InsurancePolicy; today:
 export default function InsuranceScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const money = useMoneyFormatter();
   const today = isoDaysAgo(0);
   const { data, isLoading, error, refetch, createInsurancePolicy, updateInsurancePolicy, deleteInsurancePolicy } = useInsurancePolicies();
@@ -204,7 +206,15 @@ export default function InsuranceScreen() {
           visible
           editing={sheet.policy ? toInput(sheet.policy) : undefined}
           onClose={() => setSheet({ open: false })}
-          onSubmit={(input) => (sheet.policy ? updateInsurancePolicy({ id: sheet.policy.id, data: input }) : createInsurancePolicy(input))}
+          onSubmit={async (input) => {
+            if (sheet.policy) {
+              await updateInsurancePolicy({ id: sheet.policy.id, data: input });
+              showToast("Policy updated");
+            } else {
+              await createInsurancePolicy(input);
+              showToast("Policy added");
+            }
+          }}
           onDelete={sheet.policy ? () => setPendingDelete(sheet.policy ?? null) : undefined}
         />
       ) : null}

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { render, screen, act } from "@testing-library/react-native";
+import { render, screen, act, fireEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useIsMutating } from "@tanstack/react-query";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -142,5 +142,20 @@ describe("OfflineBanner", () => {
     });
 
     expect(await screen.findByText("Connected • Synced")).toBeOnTheScreen();
+  });
+
+  it("allows dismissing the persistent offline banner without shifting layout", async () => {
+    jest.spyOn(networkHooks, "useNetworkStatus").mockReturnValue(false);
+
+    await renderWithTheme(<OfflineBanner />);
+
+    expect(
+      screen.getByText("Offline • Changes will sync automatically")
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByLabelText("Dismiss notice"));
+    expect(
+      screen.queryByText("Offline • Changes will sync automatically")
+    ).toBeNull();
   });
 });

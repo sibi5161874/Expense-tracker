@@ -9,6 +9,7 @@ import { canAddGoal } from "@repo/shared/logic";
 import { useGoals } from "@/hooks/useGoals";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -37,6 +38,7 @@ function GoalsSkeleton() {
 
 export default function GoalsScreen() {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const { tier } = useEntitlements();
   const { data: goals, isLoading, error, createGoal, updateGoal, deleteGoal } = useGoals();
@@ -117,7 +119,15 @@ export default function GoalsScreen() {
               }
             : undefined
         }
-        onSubmit={(data) => (editingGoal ? updateGoal({ id: editingGoal.id, data }) : createGoal(data))}
+        onSubmit={async (data) => {
+          if (editingGoal) {
+            await updateGoal({ id: editingGoal.id, data });
+            showToast("Goal updated");
+          } else {
+            await createGoal(data);
+            showToast("Goal created");
+          }
+        }}
         onDelete={editingGoal ? () => setConfirmDeleteId(editingGoal.id) : undefined}
       />
 

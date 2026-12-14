@@ -8,6 +8,7 @@ import type { InvestmentLogEntry } from "@repo/shared/types";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useAllInvestmentLog, useInvestmentLog, useInvestmentLogEntry } from "@/hooks/useInvestmentLog";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -93,6 +94,7 @@ function LogRow({ entry, onPress }: { entry: ListEntry; onPress: () => void }) {
 export default function InvestmentsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const { data: accounts } = useAccounts(true);
   const all = useAllInvestmentLog();
   const { refreshing, onRefresh } = usePullToRefresh(all.refetch);
@@ -240,7 +242,15 @@ export default function InvestmentsScreen() {
       </ScrollView>
 
       {sheet.kind === "new" ? (
-        <AddInvestmentSheet visible accounts={accounts ?? []} onClose={() => setSheet({ kind: "closed" })} onSubmit={(input) => createInvestmentLog(input)} />
+        <AddInvestmentSheet
+          visible
+          accounts={accounts ?? []}
+          onClose={() => setSheet({ kind: "closed" })}
+          onSubmit={async (input) => {
+            await createInvestmentLog(input);
+            showToast("Investment logged");
+          }}
+        />
       ) : null}
 
       {sheet.kind === "edit" && editing.data ? (
@@ -250,7 +260,10 @@ export default function InvestmentsScreen() {
           accounts={accounts ?? []}
           editing={toInput(editing.data)}
           onClose={() => setSheet({ kind: "closed" })}
-          onSubmit={(input) => updateInvestmentLog({ id: sheet.id, data: input })}
+          onSubmit={async (input) => {
+            await updateInvestmentLog({ id: sheet.id, data: input });
+            showToast("Investment updated");
+          }}
           onDelete={() => setPendingDelete({ id: sheet.id, symbol: sheet.symbol })}
         />
       ) : null}

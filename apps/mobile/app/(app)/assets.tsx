@@ -32,6 +32,7 @@ import { AssetForm } from "@/components/assets/AssetForm";
 import { useAssetClasses, type AssetClassState } from "@/hooks/useAssetClasses";
 import { useNetWorth } from "@/hooks/useNetWorth";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_COUNT,
@@ -200,6 +201,7 @@ function ClassSection({
 export default function AssetsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const classes = useAssetClasses();
   const { data: netWorth } = useNetWorth();
@@ -289,7 +291,10 @@ export default function AssetsScreen() {
         fields={state.fields}
         defaultValues={state.defaultsFor(editingId)}
         onClose={() => setSheet({ mode: "closed" })}
-        onSubmit={(data) => state.save(editingId, data)}
+        onSubmit={async (data) => {
+          await state.save(editingId, data);
+          showToast(editingId ? "Changes saved" : "Asset added");
+        }}
         onDelete={editingId ? () => setConfirmDeleteId(editingId) : undefined}
       />
 

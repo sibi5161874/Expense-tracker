@@ -31,6 +31,7 @@ import { Button } from "@/components/common/Button";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
 import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
 import { AddCashbookSheet } from "@/components/cashbook/AddCashbookSheet";
+import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const EXPENSE_PRESETS = [
@@ -50,6 +51,7 @@ type ActiveSheet = "transaction" | "investment" | "cashbook" | null;
 
 export default function QuickAddScreen() {
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { type: presetType } = useLocalSearchParams<{ type?: string }>();
@@ -112,6 +114,7 @@ export default function QuickAddScreen() {
       from_account_id: data.from_account_id || defaultAccount?.id || "",
     });
     await notifySuccess();
+    showToast("Transaction added");
     handleClose();
   }
 
@@ -121,12 +124,14 @@ export default function QuickAddScreen() {
       linked_account_id: data.linked_account_id ?? defaultAccount?.id ?? null,
     });
     await notifySuccess();
+    showToast("Investment logged");
     handleClose();
   }
 
   async function handleSaveCashbook(data: CashbookInput) {
     await createCashbook(data);
     await notifySuccess();
+    showToast("Cashbook entry added");
     handleClose();
   }
 

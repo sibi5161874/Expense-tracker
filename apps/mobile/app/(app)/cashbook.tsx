@@ -7,6 +7,7 @@ import type { CashbookEntry } from "@repo/shared/types";
 import type { CashbookInput } from "@repo/shared/schemas";
 import { useCashbook } from "@/hooks/useCashbook";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useToast } from "@/contexts/ToastContext";
 import { useAccounts } from "@/hooks/useAccounts";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
@@ -105,6 +106,7 @@ function netHeadline(net: number, money: (n: number) => string): string {
 export default function CashbookScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const money = useMoneyFormatter();
   const { data: accounts } = useAccounts(true);
@@ -231,8 +233,10 @@ export default function CashbookScreen() {
         onSubmit={async (data) => {
           if (editingEntry) {
             await updateCashbook({ id: editingEntry.id, data });
+            showToast("Entry updated");
           } else {
             await createCashbook(data);
+            showToast("Entry added");
           }
           setSheet({ mode: "person", name: data.counterparty });
         }}
