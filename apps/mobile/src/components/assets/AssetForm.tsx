@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useForm, Controller, type DefaultValues, type FieldValues, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -78,25 +78,26 @@ export function AssetForm<S extends z.ZodType<FieldValues>>({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={title}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
-          <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
-          <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
-            {capitalise(title)}
-          </AppText>
-          {editing && onDelete ? (
-            <IconButton onPress={onDelete} accessibilityLabel={`Delete this ${noun}`} icon={<Trash2 size={20} color={theme.destructive} />} />
-          ) : (
-            <View className="size-11" />
-          )}
-        </View>
+      <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
+        <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
+        <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
+          {capitalise(title)}
+        </AppText>
+        {editing && onDelete ? (
+          <IconButton onPress={onDelete} accessibilityLabel={`Delete this ${noun}`} icon={<Trash2 size={20} color={theme.destructive} />} />
+        ) : (
+          <View className="size-11" />
+        )}
+      </View>
 
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ padding: 20, gap: 16 }}
-          style={{ maxHeight: 560 }}
-        >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 20, gap: 16 }}
+        style={{ flexShrink: 1 }}
+      >
           {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
           {fields.map((fieldConfig) => (
             <Controller
@@ -145,20 +146,19 @@ export function AssetForm<S extends z.ZodType<FieldValues>>({
               }}
             />
           ))}
-        </ScrollView>
+      </ScrollView>
 
-        <View className="border-t border-outline-variant px-5 pb-2 pt-4">
-          <Button
-            size="lg"
-            className="w-full"
-            onPress={form.handleSubmit(handleSubmit)}
-            loading={form.formState.isSubmitting}
-            disabled={form.formState.isSubmitting}
-          >
-            {editing ? "Save changes" : capitalise(`Save ${noun}`)}
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
+      <View className="border-t border-outline-variant px-5 pb-1 pt-4">
+        <Button
+          size="lg"
+          className="w-full"
+          onPress={form.handleSubmit(handleSubmit)}
+          loading={form.formState.isSubmitting}
+          disabled={form.formState.isSubmitting}
+        >
+          {editing ? "Save changes" : capitalise(`Save ${noun}`)}
+        </Button>
+      </View>
     </BottomSheet>
   );
 }

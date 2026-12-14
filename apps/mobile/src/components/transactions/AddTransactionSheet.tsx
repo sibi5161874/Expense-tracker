@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Repeat, Sparkles, X } from "lucide-react-native";
@@ -129,23 +129,24 @@ export function AddTransactionSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={editing ? "Edit transaction" : "Add transaction"}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
-          <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
-          <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
-            {editing ? "Edit transaction" : "Add transaction"}
-          </AppText>
-          <View className="size-11" />
-        </View>
+      <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
+        <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
+        <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
+          {editing ? "Edit transaction" : "Add transaction"}
+        </AppText>
+        <View className="size-11" />
+      </View>
 
-        {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
+      {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
 
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ padding: 20, gap: 20 }}
-          style={{ maxHeight: 560 }}
-        >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 20, gap: 20 }}
+        style={{ flexShrink: 1 }}
+      >
           <SegmentedControl
             options={TYPE_OPTIONS}
             value={type}
@@ -377,14 +378,13 @@ export function AddTransactionSheet({
           ) : null}
 
           {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
-        </ScrollView>
+      </ScrollView>
 
-        <View className="border-t border-outline-variant px-5 pb-2 pt-4">
-          <Button size="lg" className="w-full" onPress={form.handleSubmit(handleSubmit)} loading={saving} disabled={saving}>
-            {editing ? "Save changes" : "Save transaction"}
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
+      <View className="border-t border-outline-variant px-5 pb-1 pt-4">
+        <Button size="lg" className="w-full" onPress={form.handleSubmit(handleSubmit)} loading={saving} disabled={saving}>
+          {editing ? "Save changes" : "Save transaction"}
+        </Button>
+      </View>
     </BottomSheet>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2, X } from "lucide-react-native";
@@ -105,21 +105,27 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={title}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
-          <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
-          <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
-            {title}
-          </AppText>
-          {editing && onDelete ? (
-            <IconButton onPress={onDelete} accessibilityLabel="Delete this entry" icon={<Trash2 size={20} color={theme.destructive} />} />
-          ) : (
-            <View className="size-11" />
-          )}
-        </View>
-        {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
+      <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
+        <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
+        <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
+          {title}
+        </AppText>
+        {editing && onDelete ? (
+          <IconButton onPress={onDelete} accessibilityLabel="Delete this entry" icon={<Trash2 size={20} color={theme.destructive} />} />
+        ) : (
+          <View className="size-11" />
+        )}
+      </View>
+      {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
 
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 18 }} style={{ maxHeight: 560 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 20, gap: 18 }}
+        style={{ flexShrink: 1 }}
+      >
           {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
 
           <View className="gap-2">
@@ -250,14 +256,13 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
             name="notes"
             render={({ field }) => <TextField label="Notes (optional)" value={field.value ?? ""} onChangeText={field.onChange} placeholder="Broker, folio, reason" />}
           />
-        </ScrollView>
+      </ScrollView>
 
-        <View className="border-t border-outline-variant" style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>
-          <Button size="lg" className="w-full" onPress={form.handleSubmit(save)} loading={form.formState.isSubmitting} disabled={form.formState.isSubmitting}>
-            {editing ? "Save changes" : "Save entry"}
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
+      <View className="border-t border-outline-variant" style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 }}>
+        <Button size="lg" className="w-full" onPress={form.handleSubmit(save)} loading={form.formState.isSubmitting} disabled={form.formState.isSubmitting}>
+          {editing ? "Save changes" : "Save entry"}
+        </Button>
+      </View>
     </BottomSheet>
   );
 }

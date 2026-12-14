@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bike,
@@ -198,6 +198,7 @@ function ClassSection({
 
 export default function AssetsScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const classes = useAssetClasses();
   const { data: netWorth } = useNetWorth();
@@ -235,7 +236,7 @@ export default function AssetsScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 140, gap: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 96, gap: 20 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
       >
@@ -280,7 +281,7 @@ export default function AssetsScreen() {
       </ScrollView>
 
       {state.rows.length > 0 ? (
-        <View style={{ position: "absolute", right: 16, bottom: 20 }}>
+        <View style={{ position: "absolute", right: 16, bottom: Math.max(insets.bottom, 16) + 8 }}>
           <Button size="lg" leadingIcon={<Plus size={18} color={theme.onPrimary} />} onPress={() => setSheet({ mode: "create" })}>
             {`Add ${meta.noun}`}
           </Button>

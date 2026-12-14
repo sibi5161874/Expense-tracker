@@ -5,7 +5,10 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Sparkles, X, Wallet } from "lucide-react-native";
@@ -47,6 +50,8 @@ type ActiveSheet = "transaction" | "investment" | "cashbook" | null;
 
 export default function QuickAddScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { type: presetType } = useLocalSearchParams<{ type?: string }>();
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
@@ -136,16 +141,26 @@ export default function QuickAddScreen() {
 
   return (
     <>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+      >
         <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Close quick add" />
 
         <View
-          className="gap-4 border-t border-outline-variant bg-surface-container-lowest"
-          style={{ borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Platform.OS === "ios" ? 36 : 24 }}
+          className="border-t border-outline-variant bg-surface-container-lowest"
+          style={{
+            maxHeight: windowHeight - insets.top - 16,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 16),
+          }}
         >
-          <View className="self-center rounded-full" style={{ width: 36, height: 4, backgroundColor: theme.outlineVariant }} />
+          <View className="mb-3 self-center rounded-full" style={{ width: 36, height: 4, backgroundColor: theme.outlineVariant }} />
 
-          <View className="flex-row items-center gap-3">
+          <View className="mb-3 flex-row items-center gap-3">
             <View className="size-9 items-center justify-center rounded-icon-badge" style={{ backgroundColor: theme.primary }}>
               <AppText variant="titleMd" style={{ color: theme.onPrimary }}>
                 K
@@ -157,66 +172,77 @@ export default function QuickAddScreen() {
             <IconButton onPress={() => router.back()} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
           </View>
 
-          <View className="gap-2">
-            <View className="flex-row items-center gap-3 rounded-nested border bg-surface-container-low px-4" style={{ borderColor: theme.primary, minHeight: 56 }}>
-              <Sparkles size={18} color={theme.primary} />
-              <TextInput
-                placeholder="Spent 450 on Swiggy"
-                placeholderTextColor={theme.onSurfaceVariant}
-                value={input}
-                onChangeText={setInput}
-                onSubmitEditing={handleParse}
-                returnKeyType="go"
-                autoFocus
-                accessibilityLabel="Describe the entry"
-                style={{ flex: 1, fontSize: 16, color: theme.foreground, paddingVertical: 12 }}
-              />
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            overScrollMode="never"
+            showsVerticalScrollIndicator={false}
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+          >
+            <View className="gap-2">
+              <View className="flex-row items-center gap-3 rounded-nested border bg-surface-container-low px-4" style={{ borderColor: theme.primary, minHeight: 56 }}>
+                <Sparkles size={18} color={theme.primary} />
+                <TextInput
+                  placeholder="Spent 450 on Swiggy"
+                  placeholderTextColor={theme.onSurfaceVariant}
+                  value={input}
+                  onChangeText={setInput}
+                  onSubmitEditing={handleParse}
+                  returnKeyType="go"
+                  autoFocus
+                  accessibilityLabel="Describe the entry"
+                  style={{ flex: 1, fontSize: 16, color: theme.foreground, paddingVertical: 12 }}
+                />
+              </View>
+              <View className="min-h-6 flex-row items-center gap-2 px-1" accessibilityLiveRegion="polite">
+                {preview.label ? (
+                  <>
+                    <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: theme.mintTint }}>
+                      <AppText variant="labelMd" style={{ color: "#102A12" }}>
+                        {`Detected: ${preview.label}`}
+                      </AppText>
+                    </View>
+                    {preview.summary ? (
+                      <AppText variant="bodyMd" className="flex-1 text-on-surface-variant" numberOfLines={1}>
+                        {preview.summary}
+                      </AppText>
+                    ) : null}
+                  </>
+                ) : (
+                  <AppText variant="bodyMd" className="text-on-surface-variant">
+                    {isOnline && apiKey ? "Parsed on this phone, then refined by your Groq key." : "Parsed on this phone. Works offline."}
+                  </AppText>
+                )}
+              </View>
             </View>
-            <View className="min-h-6 flex-row items-center gap-2 px-1" accessibilityLiveRegion="polite">
-              {preview.label ? (
-                <>
-                  <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: theme.mintTint }}>
-                    <AppText variant="labelMd" style={{ color: "#102A12" }}>
-                      {`Detected: ${preview.label}`}
-                    </AppText>
-                  </View>
-                  {preview.summary ? (
-                    <AppText variant="bodyMd" className="flex-1 text-on-surface-variant" numberOfLines={1}>
-                      {preview.summary}
-                    </AppText>
-                  ) : null}
-                </>
-              ) : (
-                <AppText variant="bodyMd" className="text-on-surface-variant">
-                  {isOnline && apiKey ? "Parsed on this phone, then refined by your Groq key." : "Parsed on this phone. Works offline."}
-                </AppText>
-              )}
-            </View>
-          </View>
 
-          <View className="gap-2">
-            <AppText variant="labelLg" className="text-on-surface-variant">
-              Try
-            </AppText>
-            <View className="flex-row flex-wrap gap-2">
-              {quickPresets.map((p) => (
-                <Chip key={p.label} label={p.label} selected={input === p.text} onPress={() => setInput(p.text)} />
-              ))}
-            </View>
-          </View>
-
-          {defaultAccount ? (
-            <View className="flex-row items-center gap-2 px-1">
-              <Wallet size={16} color={theme.onSurfaceVariant} />
-              <AppText variant="bodyMd" className="text-on-surface-variant">
-                {`From ${defaultAccount.name} unless you change it on the next step`}
+            <View className="gap-2">
+              <AppText variant="labelLg" className="text-on-surface-variant">
+                Try
               </AppText>
+              <View className="flex-row flex-wrap gap-2">
+                {quickPresets.map((p) => (
+                  <Chip key={p.label} label={p.label} selected={input === p.text} onPress={() => setInput(p.text)} />
+                ))}
+              </View>
             </View>
-          ) : null}
 
-          <Button size="lg" className="w-full" disabled={!input.trim()} onPress={handleParse}>
-            Review and save
-          </Button>
+            {defaultAccount ? (
+              <View className="flex-row items-center gap-2 px-1">
+                <Wallet size={16} color={theme.onSurfaceVariant} />
+                <AppText variant="bodyMd" className="text-on-surface-variant">
+                  {`From ${defaultAccount.name} unless you change it on the next step`}
+                </AppText>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <View style={{ paddingTop: 8 }}>
+            <Button size="lg" className="w-full" disabled={!input.trim()} onPress={handleParse}>
+              Review and save
+            </Button>
+          </View>
         </View>
       </KeyboardAvoidingView>
 

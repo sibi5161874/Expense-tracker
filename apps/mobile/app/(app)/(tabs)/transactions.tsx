@@ -190,7 +190,7 @@ export default function TransactionsScreen() {
       </View>
 
       {viewMode === "calendar" ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 96 }}>
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
           <TransactionsCalendarView />
         </ScrollView>
       ) : (
@@ -308,7 +308,8 @@ function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRef
       keyExtractor={(group) => group.date}
       onRefresh={onRefresh}
       refreshing={refreshing}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 20 }}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 20 }}
       renderItem={({ item: group }) => (
         <View className="gap-2">
           <View className="flex-row items-center justify-between px-1">

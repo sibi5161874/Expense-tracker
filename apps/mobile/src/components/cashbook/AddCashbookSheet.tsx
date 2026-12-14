@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2, X } from "lucide-react-native";
@@ -99,22 +99,28 @@ export function AddCashbookSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={title}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
-          <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
-          <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
-            {title}
-          </AppText>
-          {editing && onDelete ? (
-            <IconButton onPress={onDelete} accessibilityLabel="Delete this entry" icon={<Trash2 size={20} color={theme.destructive} />} />
-          ) : (
-            <View className="size-11" />
-          )}
-        </View>
+      <View className="flex-row items-center border-b border-outline-variant px-2 pb-3">
+        <IconButton onPress={onClose} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
+        <AppText variant="titleLg" className="flex-1 text-center" accessibilityRole="header">
+          {title}
+        </AppText>
+        {editing && onDelete ? (
+          <IconButton onPress={onDelete} accessibilityLabel="Delete this entry" icon={<Trash2 size={20} color={theme.destructive} />} />
+        ) : (
+          <View className="size-11" />
+        )}
+      </View>
 
-        {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
+      {parseHints ? <QuickAddParseHints {...parseHints} /> : null}
 
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, gap: 18 }} style={{ maxHeight: 580 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 20, gap: 18 }}
+        style={{ flexShrink: 1 }}
+      >
           {saveError ? <InlineAlert tone="error">{saveError}</InlineAlert> : null}
 
           <SegmentedControl options={FLOW_OPTIONS} value={flow} onChange={(v) => form.setValue("flow", v as CashbookInput["flow"])} />
@@ -208,14 +214,13 @@ export function AddCashbookSheet({
               <TextField label="Notes (optional)" value={field.value ?? ""} onChangeText={field.onChange} placeholder="What it was for" multiline />
             )}
           />
-        </ScrollView>
+      </ScrollView>
 
-        <View className="border-t border-outline-variant px-5 pb-2 pt-4">
-          <Button size="lg" className="w-full" onPress={form.handleSubmit(handleSubmit)} loading={form.formState.isSubmitting} disabled={form.formState.isSubmitting}>
-            {editing ? "Save changes" : "Save entry"}
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
+      <View className="border-t border-outline-variant px-5 pb-1 pt-4">
+        <Button size="lg" className="w-full" onPress={form.handleSubmit(handleSubmit)} loading={form.formState.isSubmitting} disabled={form.formState.isSubmitting}>
+          {editing ? "Save changes" : "Save entry"}
+        </Button>
+      </View>
     </BottomSheet>
   );
 }

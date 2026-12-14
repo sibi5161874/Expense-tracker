@@ -1,10 +1,20 @@
 import type { ReactElement } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { PaginationControl, PaginationHeader } from "./PaginationControl";
 
+const mockInitialMetrics = {
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+  frame: { x: 0, y: 0, width: 375, height: 812 },
+};
+
 function renderWithTheme(ui: ReactElement) {
-  return render(<ThemeProvider>{ui}</ThemeProvider>);
+  return render(
+    <SafeAreaProvider initialMetrics={mockInitialMetrics}>
+      <ThemeProvider>{ui}</ThemeProvider>
+    </SafeAreaProvider>
+  );
 }
 
 describe("PaginationControl", () => {

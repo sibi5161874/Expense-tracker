@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { View, FlatList, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Calendar, ArrowDownRight, ArrowUpRight } from "lucide-react-native";
 import { useTransactionsForDate } from "@/hooks/useTransactions";
@@ -18,6 +18,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 export default function TransactionsByDateScreen() {
   const money = useMoneyFormatter();
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { date: dateParam } = useLocalSearchParams<{ date: string }>();
   const date = dateParam ?? "";
   const { data: transactions, isLoading, error } = useTransactionsForDate(date);
@@ -73,7 +74,7 @@ export default function TransactionsByDateScreen() {
       <FlatList
         data={transactions ?? []}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 80 }}
+        contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: Math.max(insets.bottom, 16) + 24 }}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           !isLoading ? (

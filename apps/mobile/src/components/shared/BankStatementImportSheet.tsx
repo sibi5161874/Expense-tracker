@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, View, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, Alert } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { X, Upload } from "lucide-react-native";
@@ -60,6 +60,7 @@ function validateManualMapping(mapping: Record<string, string> | undefined, head
  */
 export function BankStatementImportSheet({ visible, onClose, onImported }: BankStatementImportSheetProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const supabase = useSupabaseClient();
   const { data: accounts } = useAccounts(true);
@@ -203,31 +204,32 @@ export function BankStatementImportSheet({ visible, onClose, onImported }: BankS
         onClose();
       }}
     >
-      <SafeAreaView
+      <View
         className="flex-1"
-        style={{ backgroundColor: theme.background }}
+        style={{ backgroundColor: theme.background, paddingTop: insets.top }}
       >
-        <View
-          className="flex-row items-center justify-between border-b px-4 py-3.5"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
-          <AppText className="text-base font-semibold text-foreground">Import bank statement</AppText>
-          <Pressable
-            onPress={() => {
-              reset();
-              onClose();
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+          <View
+            className="flex-row items-center justify-between border-b px-4 py-3.5"
+            style={{
+              backgroundColor: theme.surfaceContainer || theme.card,
+              borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
             }}
-            hitSlop={14}
-            className="rounded-full bg-muted/60 p-1.5 active:bg-muted"
           >
-            <X size={18} color={theme.foreground} />
-          </Pressable>
-        </View>
+            <AppText className="text-base font-semibold text-foreground">Import bank statement</AppText>
+            <Pressable
+              onPress={() => {
+                reset();
+                onClose();
+              }}
+              hitSlop={14}
+              className="rounded-full bg-muted/60 p-1.5 active:bg-muted"
+            >
+              <X size={18} color={theme.foreground} />
+            </Pressable>
+          </View>
 
-        <ScrollView contentContainerClassName="gap-4 p-4">
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" contentContainerClassName="gap-4 p-4 pb-8">
           <AppText className="text-sm text-muted-foreground">
             Upload your bank&apos;s own CSV export as-is — no template needed. Columns are detected
             automatically; if anything is unclear you&apos;ll be asked to map them.
@@ -277,68 +279,70 @@ export function BankStatementImportSheet({ visible, onClose, onImported }: BankS
           )}
         </ScrollView>
 
-        <View
-          className="flex-row items-center gap-3 border-t p-4"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
-          {(step === "options" || step === "mapping" || step === "preview") && (
-            <Button
-              variant="outline"
-              size="lg"
-              className="flex-1 h-12 rounded-2xl"
-              onPress={() => {
-                reset();
-                onClose();
-              }}
-            >
-              Cancel
-            </Button>
-          )}
-          {step === "mapping" && (
-            <Button
-              variant="default"
-              size="lg"
-              className="flex-1 h-12 rounded-2xl"
-              onPress={handleApplyMapping}
-              disabled={!mappingComplete}
-            >
-              Preview with these columns
-            </Button>
-          )}
-          {step === "preview" && (
-            <Button
-              variant="default"
-              size="lg"
-              className="flex-1 h-12 rounded-2xl"
-              onPress={handleConfirm}
-              disabled={!canConfirm}
-            >
-              Confirm Import ({result?.validCount ?? 0})
-            </Button>
-          )}
-          {step === "committing" && (
-            <Button size="lg" className="flex-1 h-12 rounded-2xl" disabled>
-              Importing…
-            </Button>
-          )}
-          {step === "done" && (
-            <Button
-              variant="default"
-              size="lg"
-              className="flex-1 h-12 rounded-2xl"
-              onPress={() => {
-                reset();
-                onClose();
-              }}
-            >
-              Close
-            </Button>
-          )}
-        </View>
-      </SafeAreaView>
+          <View
+            className="flex-row items-center gap-3 border-t px-4 pt-4"
+            style={{
+              backgroundColor: theme.surfaceContainer || theme.card,
+              borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
+              paddingBottom: Math.max(insets.bottom, 16),
+            }}
+          >
+            {(step === "options" || step === "mapping" || step === "preview") && (
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-1 h-12 rounded-2xl"
+                onPress={() => {
+                  reset();
+                  onClose();
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+            {step === "mapping" && (
+              <Button
+                variant="default"
+                size="lg"
+                className="flex-1 h-12 rounded-2xl"
+                onPress={handleApplyMapping}
+                disabled={!mappingComplete}
+              >
+                Preview with these columns
+              </Button>
+            )}
+            {step === "preview" && (
+              <Button
+                variant="default"
+                size="lg"
+                className="flex-1 h-12 rounded-2xl"
+                onPress={handleConfirm}
+                disabled={!canConfirm}
+              >
+                Confirm Import ({result?.validCount ?? 0})
+              </Button>
+            )}
+            {step === "committing" && (
+              <Button size="lg" className="flex-1 h-12 rounded-2xl" disabled>
+                Importing…
+              </Button>
+            )}
+            {step === "done" && (
+              <Button
+                variant="default"
+                size="lg"
+                className="flex-1 h-12 rounded-2xl"
+                onPress={() => {
+                  reset();
+                  onClose();
+                }}
+              >
+                Close
+              </Button>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

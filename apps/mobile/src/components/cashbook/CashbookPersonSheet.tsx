@@ -68,7 +68,7 @@ export function CashbookPersonSheet({ person, entries, onClose, onSettle, onAddE
             </View>
           ) : null}
 
-          <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+          <ScrollView style={{ flexShrink: 1 }} bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12 }}>
             {entries.map((entry, index) => {
               const gave = entry.flow === "Gave";
               const Icon = gave ? ArrowUpRight : ArrowDownLeft;
@@ -96,7 +96,7 @@ export function CashbookPersonSheet({ person, entries, onClose, onSettle, onAddE
             })}
           </ScrollView>
 
-          <View className="flex-row gap-3 border-t border-outline-variant px-5 pb-2 pt-4">
+          <View className="flex-row gap-3 border-t border-outline-variant px-5 pb-1 pt-4">
             <Button variant="outline" size="lg" className="flex-1" onPress={() => onAddEntry(person)}>
               Add entry
             </Button>

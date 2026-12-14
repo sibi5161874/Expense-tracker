@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { FlatList, Modal, Pressable, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FlatList, Modal, Pressable, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronDown, X } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { InstitutionLogo } from "@/components/shared/InstitutionLogo";
@@ -41,6 +41,8 @@ export function PickerField({
   error,
 }: PickerFieldProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
 
@@ -74,80 +76,83 @@ export function PickerField({
         </AppText>
       ) : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <Pressable
           className="flex-1 justify-end bg-black/60"
           onPress={() => setOpen(false)}
         >
           <Pressable
-            className="max-h-[80%] rounded-t-[32px] border-t p-4 pb-2"
+            className="rounded-t-[32px] border-t px-4 pt-4"
             style={{
+              maxHeight: windowHeight - insets.top - 16,
+              paddingBottom: Math.max(insets.bottom, 16),
               backgroundColor: theme.surfaceContainerHigh || theme.card,
               borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}44` : theme.border,
             }}
             onPress={(e) => e.stopPropagation()}
           >
-            <SafeAreaView edges={["bottom"]}>
-              {/* Grab handle */}
-              <View
-                className="mb-3 h-1.5 w-12 self-center rounded-full"
-                style={{ backgroundColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border }}
-              />
+            {/* Grab handle */}
+            <View
+              className="mb-3 h-1.5 w-12 self-center rounded-full"
+              style={{ backgroundColor: theme.outlineVariant ? `${theme.outlineVariant}66` : theme.border }}
+            />
 
-              {/* Sheet header */}
-              <View className="mb-3 flex-row items-center justify-between px-2 pb-2">
-                <AppText className="text-base font-semibold text-foreground">{label}</AppText>
-                <Pressable
-                  onPress={() => setOpen(false)}
-                  hitSlop={12}
-                  className="rounded-full bg-muted/60 p-1.5 active:bg-muted"
-                >
-                  <X size={16} color={theme.foreground} />
-                </Pressable>
-              </View>
+            {/* Sheet header */}
+            <View className="mb-3 flex-row items-center justify-between px-2 pb-2">
+              <AppText className="text-base font-semibold text-foreground">{label}</AppText>
+              <Pressable
+                onPress={() => setOpen(false)}
+                hitSlop={12}
+                className="rounded-full bg-muted/60 p-1.5 active:bg-muted"
+              >
+                <X size={16} color={theme.foreground} />
+              </Pressable>
+            </View>
 
-              <FlatList
-                data={options}
-                keyExtractor={(item) => item.value}
-                contentContainerStyle={{ paddingBottom: 16 }}
-                showsVerticalScrollIndicator={false}
-                renderItem={({ item }) => {
-                  const isSelected = item.value === value;
-                  return (
-                    <Pressable
-                      onPress={() => {
-                        onChange(item.value);
-                        setOpen(false);
-                      }}
-                      className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3.5"
-                      style={{
-                        backgroundColor: isSelected
-                          ? `${theme.primary}1A`
-                          : "transparent",
-                        borderWidth: isSelected ? 1 : 0,
-                        borderColor: isSelected ? `${theme.primary}4D` : "transparent",
-                      }}
-                    >
-                      <View className="flex-1 flex-row items-center gap-3">
-                        {item.domain && <InstitutionLogo domain={item.domain} size={20} />}
-                        <AppText
-                          className={cn(
-                            "text-sm",
-                            isSelected ? "font-semibold" : ""
-                          )}
-                          style={{
-                            color: isSelected ? theme.primary : theme.foreground,
-                          }}
-                        >
-                          {item.label}
-                        </AppText>
-                      </View>
-                      {isSelected && <Check size={18} color={theme.primary} />}
-                    </Pressable>
-                  );
-                }}
-              />
-            </SafeAreaView>
+            <FlatList
+              data={options}
+              keyExtractor={(item) => item.value}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              overScrollMode="never"
+              contentContainerStyle={{ paddingBottom: 8 }}
+              showsVerticalScrollIndicator={false}
+              renderItem={({ item }) => {
+                const isSelected = item.value === value;
+                return (
+                  <Pressable
+                    onPress={() => {
+                      onChange(item.value);
+                      setOpen(false);
+                    }}
+                    className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3.5"
+                    style={{
+                      backgroundColor: isSelected
+                        ? `${theme.primary}1A`
+                        : "transparent",
+                      borderWidth: isSelected ? 1 : 0,
+                      borderColor: isSelected ? `${theme.primary}4D` : "transparent",
+                    }}
+                  >
+                    <View className="flex-1 flex-row items-center gap-3">
+                      {item.domain && <InstitutionLogo domain={item.domain} size={20} />}
+                      <AppText
+                        className={cn(
+                          "text-sm",
+                          isSelected ? "font-semibold" : ""
+                        )}
+                        style={{
+                          color: isSelected ? theme.primary : theme.foreground,
+                        }}
+                      >
+                        {item.label}
+                      </AppText>
+                    </View>
+                    {isSelected && <Check size={18} color={theme.primary} />}
+                  </Pressable>
+                );
+              }}
+            />
           </Pressable>
         </Pressable>
       </Modal>

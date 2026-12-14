@@ -6,7 +6,11 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ChevronLeft,
   ChevronRight,
@@ -117,6 +121,8 @@ export function PaginationControl({
   onSheetVisibilityChange,
 }: PaginationControlProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [internalSheetVisible, setInternalSheetVisible] = useState(false);
   const isSheetOpen =
     controlledSheetVisible !== undefined
@@ -290,194 +296,208 @@ export function PaginationControl({
         onRequestClose={handleCloseSheet}
         statusBarTranslucent
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={{ flex: 1 }}
-        >
+        <View style={{ flex: 1, justifyContent: "flex-end" }}>
           {/* Backdrop overlay */}
           <Pressable
-            style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }}
+            style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.6)" }]}
             onPress={handleCloseSheet}
             accessibilityLabel="Close page sheet overlay"
           />
 
-          {/* Bottom Sheet Surface (28dp top corners) */}
-          <View
-            style={{
-              backgroundColor: theme.surfaceContainerLow || theme.card,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
-              borderTopWidth: 1,
-              borderLeftWidth: 1,
-              borderRightWidth: 1,
-              ...borderStyle,
-            }}
-            className="p-5 pb-8"
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            pointerEvents="box-none"
+            style={{ flex: 1, justifyContent: "flex-end" }}
           >
-            {/* Drag Handle */}
+            {/* Bottom Sheet Surface (28dp top corners) */}
             <View
-              className="w-9 h-1 rounded-full self-center mb-4"
               style={{
-                backgroundColor: theme.outlineVariant
-                  ? `${theme.outlineVariant}66`
-                  : theme.border,
+                maxHeight: windowHeight - insets.top - 16,
+                backgroundColor: theme.surfaceContainerLow || theme.card,
+                borderTopLeftRadius: 28,
+                borderTopRightRadius: 28,
+                borderTopWidth: 1,
+                borderLeftWidth: 1,
+                borderRightWidth: 1,
+                paddingHorizontal: 20,
+                paddingTop: 16,
+                paddingBottom: Math.max(insets.bottom, 16),
+                ...borderStyle,
               }}
-            />
-
-            {/* Header: Title, Description & Close Button */}
-            <View className="flex-row items-start justify-between gap-3 mb-5">
-              <View className="flex-1">
-                <AppText className="text-base font-bold text-foreground">
-                  Page & Density
-                </AppText>
-                <AppText className="text-xs text-muted-foreground mt-0.5">
-                  Jump directly to a page or change rows per page.
-                </AppText>
-              </View>
-
-              <Pressable
-                onPress={handleCloseSheet}
-                accessibilityRole="button"
-                accessibilityLabel="Close sheet"
-                className="w-8 h-8 rounded-full items-center justify-center active:opacity-70"
+            >
+              {/* Drag Handle */}
+              <View
+                className="w-9 h-1 rounded-full self-center mb-4"
                 style={{
-                  backgroundColor:
-                    theme.surfaceContainerHigh || theme.surfaceContainer || theme.border,
+                  backgroundColor: theme.outlineVariant
+                    ? `${theme.outlineVariant}66`
+                    : theme.border,
                 }}
-              >
-                <X size={16} color={theme.foreground} />
-              </Pressable>
-            </View>
+              />
 
-            {/* Section 1: Quick Jump Input & Chips */}
-            <View className="gap-2 mb-6">
-              <AppText className="text-xs font-semibold text-muted-foreground">
-                Jump to page (1–
-                <AppText
-                  className="text-xs font-semibold text-muted-foreground"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {totalPages}
-                </AppText>
-                )
-              </AppText>
+              {/* Header: Title, Description & Close Button */}
+              <View className="flex-row items-start justify-between gap-3 mb-5">
+                <View className="flex-1">
+                  <AppText className="text-base font-bold text-foreground">
+                    Page & Density
+                  </AppText>
+                  <AppText className="text-xs text-muted-foreground mt-0.5">
+                    Jump directly to a page or change rows per page.
+                  </AppText>
+                </View>
 
-              <View className="flex-row items-center gap-2">
-                <TextInput
-                  value={jumpPageInput}
-                  onChangeText={setJumpPageInput}
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  onSubmitEditing={handleJumpSubmit}
-                  className="flex-1 min-h-[44px] px-3.5 rounded-xl border text-sm font-semibold"
+                <Pressable
+                  onPress={handleCloseSheet}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close sheet"
+                  className="w-8 h-8 rounded-full items-center justify-center active:opacity-70"
                   style={{
                     backgroundColor:
-                      theme.surfaceContainerLowest || theme.background,
-                    color: theme.foreground,
-                    fontVariant: ["tabular-nums"],
-                    ...borderStyle,
-                    borderWidth: 1,
+                      theme.surfaceContainerHigh || theme.surfaceContainer || theme.border,
                   }}
-                  placeholder="1"
-                  placeholderTextColor={theme.mutedForeground}
-                />
-                <Pressable
-                  onPress={handleJumpSubmit}
-                  accessibilityRole="button"
-                  accessibilityLabel="Jump to entered page"
-                  className="min-h-[44px] px-5 rounded-xl items-center justify-center active:scale-[0.97]"
-                  style={{ backgroundColor: theme.primary }}
                 >
-                  <AppText
-                    className="text-sm font-bold"
-                    style={{ color: theme.onPrimary || "#ffffff" }}
-                  >
-                    Go
-                  </AppText>
+                  <X size={16} color={theme.foreground} />
                 </Pressable>
               </View>
 
-              {/* Quick Jump Page Chips */}
-              <View className="flex-row flex-wrap items-center gap-1.5 pt-1">
-                {quickJumpCandidates.map((p) => {
-                  const isActive = p === currentPage1Based;
-                  return (
-                    <Pressable
-                      key={p}
-                      onPress={() => handleQuickJump(p)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Jump to page ${p}`}
-                      className="min-h-[36px] min-w-[42px] px-3 items-center justify-center rounded-lg border active:scale-[0.95]"
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                overScrollMode="never"
+                showsVerticalScrollIndicator={false}
+                style={{ flexShrink: 1 }}
+              >
+                {/* Section 1: Quick Jump Input & Chips */}
+                <View className="gap-2 mb-6">
+                  <AppText className="text-xs font-semibold text-muted-foreground">
+                    Jump to page (1–
+                    <AppText
+                      className="text-xs font-semibold text-muted-foreground"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {totalPages}
+                    </AppText>
+                    )
+                  </AppText>
+
+                  <View className="flex-row items-center gap-2">
+                    <TextInput
+                      value={jumpPageInput}
+                      onChangeText={setJumpPageInput}
+                      keyboardType="number-pad"
+                      returnKeyType="done"
+                      onSubmitEditing={handleJumpSubmit}
+                      className="flex-1 min-h-[44px] px-3.5 rounded-xl border text-sm font-semibold"
                       style={{
-                        backgroundColor: isActive
-                          ? (theme.primaryContainer || theme.primary)
-                          : (theme.surfaceContainerLowest || theme.background),
-                        borderColor: isActive
-                          ? (theme.primaryContainer || theme.primary)
-                          : (theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border),
+                        backgroundColor:
+                          theme.surfaceContainerLowest || theme.background,
+                        color: theme.foreground,
+                        fontVariant: ["tabular-nums"],
+                        ...borderStyle,
+                        borderWidth: 1,
                       }}
+                      placeholder="1"
+                      placeholderTextColor={theme.mutedForeground}
+                    />
+                    <Pressable
+                      onPress={handleJumpSubmit}
+                      accessibilityRole="button"
+                      accessibilityLabel="Jump to entered page"
+                      className="min-h-[44px] px-5 rounded-xl items-center justify-center active:scale-[0.97]"
+                      style={{ backgroundColor: theme.primary }}
                     >
                       <AppText
-                        className="text-xs font-bold"
-                        style={{
-                          color: isActive
-                            ? (theme.onPrimaryContainer || theme.onPrimary || "#ffffff")
-                            : theme.foreground,
-                          fontVariant: ["tabular-nums"],
-                        }}
+                        className="text-sm font-bold"
+                        style={{ color: theme.onPrimary || "#ffffff" }}
                       >
-                        {p}
+                        Go
                       </AppText>
                     </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+                  </View>
 
-            {/* Section 2: Rows Per Page Segmented Grid */}
-            {onPageSizeChange && (
-              <View className="gap-2">
-                <AppText className="text-xs font-semibold text-muted-foreground">
-                  Rows per page
-                </AppText>
-                <View className="flex-row items-center gap-2">
-                  {pageSizeOptions.map((size) => {
-                    const isActive = size === pageSize;
-                    return (
-                      <Pressable
-                        key={size}
-                        onPress={() => handleSelectRowsPerPage(size)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Set rows per page to ${size}`}
-                        className="flex-1 min-h-[44px] items-center justify-center rounded-xl border active:scale-[0.95]"
-                        style={{
-                          backgroundColor: isActive
-                            ? (theme.primaryContainer || theme.primary)
-                            : (theme.surfaceContainerLowest || theme.background),
-                          borderColor: isActive
-                            ? (theme.primaryContainer || theme.primary)
-                            : (theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border),
-                        }}
-                      >
-                        <AppText
-                          className="text-sm font-bold"
+                  {/* Quick Jump Page Chips */}
+                  <View className="flex-row flex-wrap items-center gap-1.5 pt-1">
+                    {quickJumpCandidates.map((p) => {
+                      const isActive = p === currentPage1Based;
+                      return (
+                        <Pressable
+                          key={p}
+                          onPress={() => handleQuickJump(p)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Jump to page ${p}`}
+                          className="min-h-[36px] min-w-[42px] px-3 items-center justify-center rounded-lg border active:scale-[0.95]"
                           style={{
-                            color: isActive
-                              ? (theme.onPrimaryContainer || theme.onPrimary || "#ffffff")
-                              : theme.foreground,
-                            fontVariant: ["tabular-nums"],
+                            backgroundColor: isActive
+                              ? (theme.primaryContainer || theme.primary)
+                              : (theme.surfaceContainerLowest || theme.background),
+                            borderColor: isActive
+                              ? (theme.primaryContainer || theme.primary)
+                              : (theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border),
                           }}
                         >
-                          {size}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
+                          <AppText
+                            className="text-xs font-bold"
+                            style={{
+                              color: isActive
+                                ? (theme.onPrimaryContainer || theme.onPrimary || "#ffffff")
+                                : theme.foreground,
+                              fontVariant: ["tabular-nums"],
+                            }}
+                          >
+                            {p}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              </View>
-            )}
-          </View>
-        </KeyboardAvoidingView>
+
+                {/* Section 2: Rows Per Page Segmented Grid */}
+                {onPageSizeChange && (
+                  <View className="gap-2 pb-2">
+                    <AppText className="text-xs font-semibold text-muted-foreground">
+                      Rows per page
+                    </AppText>
+                    <View className="flex-row items-center gap-2">
+                      {pageSizeOptions.map((size) => {
+                        const isActive = size === pageSize;
+                        return (
+                          <Pressable
+                            key={size}
+                            onPress={() => handleSelectRowsPerPage(size)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Set rows per page to ${size}`}
+                            className="flex-1 min-h-[44px] items-center justify-center rounded-xl border active:scale-[0.95]"
+                            style={{
+                              backgroundColor: isActive
+                                ? (theme.primaryContainer || theme.primary)
+                                : (theme.surfaceContainerLowest || theme.background),
+                              borderColor: isActive
+                                ? (theme.primaryContainer || theme.primary)
+                                : (theme.outlineVariant ? `${theme.outlineVariant}55` : theme.border),
+                            }}
+                          >
+                            <AppText
+                              className="text-sm font-bold"
+                              style={{
+                                color: isActive
+                                  ? (theme.onPrimaryContainer || theme.onPrimary || "#ffffff")
+                                  : theme.foreground,
+                                fontVariant: ["tabular-nums"],
+                              }}
+                            >
+                              {size}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

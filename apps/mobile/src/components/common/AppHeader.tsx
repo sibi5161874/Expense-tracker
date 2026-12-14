@@ -197,7 +197,7 @@ function AccountMenu({ visible, onClose }: { visible: boolean; onClose: () => vo
             {user?.is_anonymous ? "Data stays on this guest account until you sign up" : "Personal account"}
           </AppText>
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 8 }}>
+        <ScrollView bounces={false} overScrollMode="never" style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 8 }}>
           {MENU_ENTRIES.map((entry) => (
             <MenuRow key={entry.title} entry={entry} onPress={() => navigate(entry.href)} />
           ))}

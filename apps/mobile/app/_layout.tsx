@@ -53,7 +53,16 @@ function AppContent() {
           animationDuration: 150,
           contentStyle: { backgroundColor: theme.background },
         }}
-      />
+      >
+        <Stack.Screen
+          name="quick-add"
+          options={{
+            presentation: "transparentModal",
+            animation: "fade",
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
+      </Stack>
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
     </>
   );
