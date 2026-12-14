@@ -3,12 +3,11 @@ import { View } from "react-native";
 import { TrendingDown } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { calculateUnrealizedLosses, type SymbolHolding } from "@repo/shared/logic";
-import { formatINR } from "@repo/shared/utils/currency";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { ProBlurredPreview } from "@/components/shared/ProGate";
 import { useThemeColor } from "@/lib/colors";
 
-const LTCG_OFFSET_LIMIT = 100_000;
 
 // Static, no real holdings — shown blurred to free-tier users.
 const PLACEHOLDER_LOSERS: SymbolHolding[] = [
@@ -17,13 +16,14 @@ const PLACEHOLDER_LOSERS: SymbolHolding[] = [
 ];
 
 function LosersList({ losers }: { losers: SymbolHolding[] }) {
+  const money = useMoneyFormatter();
   return (
     <View className="mt-4 gap-2">
       {losers.map((h) => (
         <View key={`${h.symbol}-${h.exchange}`} className="flex-row items-center justify-between">
           <AppText className="text-sm font-medium">{h.symbol}</AppText>
           <AppText className="text-sm text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
-            {formatINR(h.unrealisedPnl)}
+            {money(h.unrealisedPnl)}
           </AppText>
         </View>
       ))}
@@ -32,6 +32,7 @@ function LosersList({ losers }: { losers: SymbolHolding[] }) {
 }
 
 function TaxLossBody({ holdings }: { holdings: SymbolHolding[] }) {
+  const money = useMoneyFormatter();
   const destructive = useThemeColor("destructive");
   const mutedForeground = useThemeColor("mutedForeground");
   const { totalLoss, topLosers } = calculateUnrealizedLosses(holdings);
@@ -41,7 +42,7 @@ function TaxLossBody({ holdings }: { holdings: SymbolHolding[] }) {
       <View className="gap-2 rounded-2xl bg-card p-5">
         <View className="flex-row items-center gap-2">
           <TrendingDown size={18} color={mutedForeground} />
-          <AppText className="text-sm font-semibold">Tax-Loss Harvesting</AppText>
+          <AppText className="text-sm font-semibold">Tax-loss harvesting</AppText>
         </View>
         <AppText className="text-sm text-muted-foreground">No unrealized losses right now — nothing to harvest.</AppText>
       </View>
@@ -52,11 +53,12 @@ function TaxLossBody({ holdings }: { holdings: SymbolHolding[] }) {
     <View className="gap-2 rounded-2xl bg-card p-5">
       <View className="flex-row items-center gap-2">
         <TrendingDown size={18} color={destructive} />
-        <AppText className="text-sm font-semibold">Tax-Loss Harvesting</AppText>
+        <AppText className="text-sm font-semibold">Tax-loss harvesting</AppText>
       </View>
       <AppText className="text-sm text-muted-foreground">
-        You have <AppText className="font-semibold text-destructive">{formatINR(totalLoss)}</AppText> in unrealized
-        losses. You can offset up to {formatINR(LTCG_OFFSET_LIMIT)} of your Capital Gains tax this year!
+        You have <AppText className="font-semibold text-destructive">{money(totalLoss)}</AppText> in unrealised
+        losses. Booking a loss before 31 March can be set off against capital gains in the same year. Check the
+        rules for your case before you sell.
       </AppText>
       <LosersList losers={topLosers} />
     </View>

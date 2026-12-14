@@ -1,219 +1,172 @@
-import { Modal, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useForm, Controller } from "react-hook-form";
+import { useState } from "react";
+import { View } from "react-native";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react-native";
 import { recurringTransactionSchema, type RecurringTransactionInput } from "@repo/shared/schemas";
 import type { Account, Category } from "@repo/shared/types";
 import { AppText } from "@/components/common/AppText";
+import { Chip } from "@/components/common/Chip";
+import { NumberField } from "@/components/common/NumberField";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { SettingsRow } from "@/components/common/SettingsRow";
+import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
-import { PickerField } from "@/components/common/PickerField";
-import { Button } from "@/components/common/Button";
-import { useTheme } from "@/theme/ThemeProvider";
+import { ConfigSheetFrame, saveErrorText } from "@/components/config/ConfigSheetFrame";
+import { addMonthsIso, isoDaysAgo } from "@/lib/transactionSheet";
 
 interface RecurringTransactionSheetProps {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (data: RecurringTransactionInput) => void;
+  onSubmit: (data: RecurringTransactionInput) => Promise<unknown>;
   accounts: Account[];
   categories: Category[];
   editing?: RecurringTransactionInput;
+  onDelete?: () => void;
 }
 
 const TYPE_OPTIONS = [
-  { label: "Income", value: "Income" },
-  { label: "Expense", value: "Expense" },
-  { label: "Transfer", value: "Transfer" },
+  { value: "Expense", label: "Expense" },
+  { value: "Income", label: "Income" },
+  { value: "Transfer", label: "Transfer" },
 ];
 
-const FREQUENCY_OPTIONS = [
-  { label: "Weekly", value: "Weekly" },
-  { label: "Monthly", value: "Monthly" },
-  { label: "Quarterly", value: "Quarterly" },
-  { label: "Yearly", value: "Yearly" },
-];
+const FREQUENCIES: Array<RecurringTransactionInput["frequency"]> = ["Weekly", "Monthly", "Quarterly", "Yearly"];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Mobile equivalent of RecurringTransactionForm.tsx — same field set (type, frequency,
- * start date, amount, category/accounts, notes) as AddTransactionSheet.tsx plus the two
- * recurrence-specific fields. */
-export function RecurringTransactionSheet({
-  visible,
-  onClose,
-  onSubmit,
-  accounts,
-  categories,
-  editing,
-}: RecurringTransactionSheetProps) {
-  const { theme } = useTheme();
+export function RecurringTransactionSheet({ visible, onClose, onSubmit, accounts, categories, editing, onDelete }: RecurringTransactionSheetProps) {
+  const [error, setError] = useState<string | null>(null);
+  const today = isoDaysAgo(0);
   const form = useForm<RecurringTransactionInput>({
     resolver: zodResolver(recurringTransactionSchema),
-    defaultValues: editing ?? { type: "Expense", frequency: "Monthly", next_run_date: new Date().toISOString().split("T")[0] },
+    defaultValues: editing ?? { type: "Expense", frequency: "Monthly", next_run_date: addMonthsIso(today, 1), from_account_id: accounts[0]?.id, is_active: true, category_id: null, to_account_id: null },
   });
-
   const type = form.watch("type");
-  const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
-  const categoryOptions = categories.filter((c) => c.type === type).map((c) => ({ label: c.name, value: c.id }));
+  const frequency = form.watch("frequency");
+  const from = form.watch("from_account_id");
+  const to = form.watch("to_account_id");
+  const categoryId = form.watch("category_id");
+  const categoryOptions = categories.filter((c) => c.type === type);
 
-  function handleSubmit(data: RecurringTransactionInput) {
-    onSubmit(data);
-    form.reset();
+  async function save(data: RecurringTransactionInput) {
+    setError(null);
+    if (!ISO_DATE.test(data.next_run_date)) {
+      form.setError("next_run_date", { message: "Use the format YYYY-MM-DD." });
+      return;
+    }
+    if (data.type === "Transfer" && (!data.to_account_id || data.to_account_id === data.from_account_id)) {
+      setError("Pick a different account to transfer into.");
+      return;
+    }
+    try {
+      await onSubmit({
+        ...data,
+        category_id: data.type === "Transfer" ? null : (data.category_id ?? null),
+        to_account_id: data.type === "Transfer" ? data.to_account_id : null,
+        notes: data.notes?.trim() || undefined,
+      });
+      onClose();
+    } catch (err) {
+      setError(saveErrorText("recurring entry", err));
+    }
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView
-        className="flex-1"
-        style={{ backgroundColor: theme.background }}
-      >
-        <View
-          className="flex-row items-center justify-between border-b px-4 py-3.5"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
-          <AppText className="text-base font-semibold text-foreground">
-            {editing ? "Edit Recurring Transaction" : "Add Recurring Transaction"}
+    <ConfigSheetFrame
+      visible={visible}
+      title={editing ? "Edit recurring" : "New recurring"}
+      saveLabel={editing ? "Save changes" : "Add recurring"}
+      saving={form.formState.isSubmitting}
+      error={error}
+      onClose={onClose}
+      onSave={form.handleSubmit(save)}
+      onDelete={onDelete}
+      deleteLabel="Delete this recurring entry"
+    >
+      <SegmentedControl
+        options={TYPE_OPTIONS}
+        value={type}
+        onChange={(v) => {
+          form.setValue("type", v as RecurringTransactionInput["type"]);
+          form.setValue("category_id", null);
+        }}
+      />
+      <Controller
+        control={form.control}
+        name="notes"
+        render={({ field }) => <TextField label="Name" value={field.value ?? ""} onChangeText={field.onChange} placeholder="Rent, Netflix, salary" />}
+      />
+      <Controller
+        control={form.control}
+        name="amount"
+        render={({ field, fieldState }) => <NumberField label="Amount (₹)" value={field.value} onChange={field.onChange} error={fieldState.error ? "Enter an amount above 0." : undefined} />}
+      />
+      <View className="gap-2">
+        <AppText variant="labelLg">Repeats</AppText>
+        <View className="flex-row flex-wrap gap-2">
+          {FREQUENCIES.map((f) => (
+            <Chip key={f} label={f} selected={frequency === f} onPress={() => form.setValue("frequency", f)} />
+          ))}
+        </View>
+      </View>
+      <Controller
+        control={form.control}
+        name="next_run_date"
+        render={({ field, fieldState }) => (
+          <TextField
+            label="Next on"
+            value={field.value}
+            onChangeText={field.onChange}
+            placeholder="YYYY-MM-DD"
+            keyboardType="numbers-and-punctuation"
+            error={fieldState.error?.message}
+            helperText="Logged automatically on this date, then every period after it."
+          />
+        )}
+      />
+      <View className="gap-2">
+        <AppText variant="labelLg">{type === "Transfer" ? "From account" : "Account"}</AppText>
+        <View className="flex-row flex-wrap gap-2">
+          {accounts.map((a) => (
+            <Chip key={a.id} label={a.name} selected={from === a.id} onPress={() => form.setValue("from_account_id", a.id, { shouldValidate: true })} />
+          ))}
+        </View>
+        {form.formState.errors.from_account_id ? (
+          <AppText variant="bodyMd" className="text-destructive">
+            Pick an account.
           </AppText>
-          <Pressable onPress={onClose} hitSlop={14} className="rounded-full bg-muted/60 p-1.5 active:bg-muted">
-            <X size={18} color={theme.foreground} />
-          </Pressable>
-        </View>
-
-        <ScrollView
-          contentContainerClassName="gap-4 p-4"
-          style={{ backgroundColor: theme.background }}
-        >
-          <PickerField
-            label="Type"
-            value={type}
-            options={TYPE_OPTIONS}
-            onChange={(v) => form.setValue("type", v as RecurringTransactionInput["type"])}
-          />
-
-          <View className="flex-row gap-4">
-            <View className="flex-1">
-              <Controller
-                control={form.control}
-                name="frequency"
-                render={({ field }) => (
-                  <PickerField label="Frequency" value={field.value} options={FREQUENCY_OPTIONS} onChange={field.onChange} />
-                )}
-              />
-            </View>
-            <View className="flex-1">
-              <Controller
-                control={form.control}
-                name="next_run_date"
-                render={({ field, fieldState }) => (
-                  <TextField
-                    label="Starts On"
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    placeholder="YYYY-MM-DD"
-                    error={fieldState.error?.message}
-                  />
-                )}
-              />
-            </View>
+        ) : null}
+      </View>
+      {type === "Transfer" ? (
+        <View className="gap-2">
+          <AppText variant="labelLg">To account</AppText>
+          <View className="flex-row flex-wrap gap-2">
+            {accounts
+              .filter((a) => a.id !== from)
+              .map((a) => (
+                <Chip key={a.id} label={a.name} selected={to === a.id} onPress={() => form.setValue("to_account_id", a.id)} />
+              ))}
           </View>
-
-          <Controller
-            control={form.control}
-            name="amount"
-            render={({ field, fieldState }) => (
-              <TextField
-                label="Amount"
-                keyboardType="decimal-pad"
-                value={field.value ? String(field.value) : ""}
-                onChangeText={(t) => field.onChange(t ? Number(t) : undefined)}
-                placeholder="0.00"
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-
-          {type !== "Transfer" && (
-            <Controller
-              control={form.control}
-              name="category_id"
-              render={({ field, fieldState }) => (
-                <PickerField
-                  label="Category"
-                  value={field.value ?? undefined}
-                  options={categoryOptions}
-                  onChange={field.onChange}
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-          )}
-
-          <Controller
-            control={form.control}
-            name="from_account_id"
-            render={({ field, fieldState }) => (
-              <PickerField
-                label="From Account"
-                value={field.value}
-                options={accountOptions}
-                onChange={field.onChange}
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-
-          {type === "Transfer" && (
-            <Controller
-              control={form.control}
-              name="to_account_id"
-              render={({ field, fieldState }) => (
-                <PickerField
-                  label="To Account"
-                  value={field.value ?? undefined}
-                  options={accountOptions}
-                  onChange={field.onChange}
-                  error={fieldState.error?.message}
-                />
-              )}
-            />
-          )}
-
-          <Controller
-            control={form.control}
-            name="notes"
-            render={({ field }) => (
-              <TextField label="Description" value={field.value} onChangeText={field.onChange} placeholder="Optional notes" multiline />
-            )}
-          />
-        </ScrollView>
-
-        <View
-          className="flex-row items-center gap-3 border-t p-4"
-          style={{
-            backgroundColor: theme.surfaceContainer || theme.card,
-            borderTopColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
-          }}
-        >
-          <Button
-            variant="outline"
-            size="lg"
-            className="flex-1 h-12 rounded-2xl"
-            onPress={onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            size="lg"
-            className="flex-1 h-12 rounded-2xl"
-            onPress={form.handleSubmit(handleSubmit)}
-            disabled={form.formState.isSubmitting}
-          >
-            {editing ? "Save Changes" : "Save Recurring Transaction"}
-          </Button>
         </View>
-      </SafeAreaView>
-    </Modal>
+      ) : (
+        <View className="gap-2">
+          <AppText variant="labelLg">Category</AppText>
+          <View className="flex-row flex-wrap gap-2">
+            <Chip label="None" selected={!categoryId} onPress={() => form.setValue("category_id", null)} />
+            {categoryOptions.map((c) => (
+              <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => form.setValue("category_id", c.id)} />
+            ))}
+          </View>
+        </View>
+      )}
+      <Controller
+        control={form.control}
+        name="is_active"
+        render={({ field }) => (
+          <View className="overflow-hidden rounded-nested border border-outline-variant">
+            <SettingsRow label="Active" description="Paused entries are kept but not logged" trailing={<Switch value={field.value ?? true} onValueChange={field.onChange} />} />
+          </View>
+        )}
+      />
+    </ConfigSheetFrame>
   );
 }

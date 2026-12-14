@@ -27,9 +27,13 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     <SafeAreaProvider>
       <ThemeProvider>
         <View className="flex-1 items-center justify-center gap-4 bg-background p-8">
-          <AppText className="text-lg font-semibold">Something went wrong</AppText>
-          <AppText className="text-center text-sm text-muted-foreground">{error.message}</AppText>
-          <Button onPress={retry}>Try again</Button>
+          <AppText variant="titleLg" className="text-center" accessibilityRole="header">
+            This screen stopped working
+          </AppText>
+          <AppText variant="bodyMd" className="text-center text-on-surface-variant">
+            {`Your data is safe. Error: ${error.message}`}
+          </AppText>
+          <Button onPress={retry}>Reload screen</Button>
         </View>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -33,6 +33,8 @@ import {
   type HoldingSort,
 } from "@/lib/portfolioView";
 import { WEB_APP_URL } from "@/lib/webApi";
+import { BrokerImportSheet } from "@/components/shared/BrokerImportSheet";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 type Panel = "none" | "passive" | "tax" | "heatmap";
@@ -138,6 +140,9 @@ export default function PortfolioScreen() {
   const [sort, setSort] = useState<HoldingSort>("value");
   const [panel, setPanel] = useState<Panel>("none");
   const [showAddSheet, setShowAddSheet] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const { hasFeature } = useEntitlements();
+  const openImport = () => (hasFeature("brokerImport") ? setShowImport(true) : router.push("/billing"));
   const [refreshing, setRefreshing] = useState(false);
 
   const { data: accounts } = useAccounts(true);
@@ -217,7 +222,7 @@ export default function PortfolioScreen() {
           <EmptyState
             illustration="portfolio"
             primaryAction={{ onPress: () => setShowAddSheet(true) }}
-            secondaryAction={{ label: "Import on web", onPress: () => Linking.openURL(`${WEB_APP_URL}/import`) }}
+            secondaryAction={{ label: "Import tradebook", onPress: openImport }}
           />
         ) : null}
 
@@ -324,6 +329,7 @@ export default function PortfolioScreen() {
         accounts={accounts ?? []}
         onSubmit={(data) => createInvestmentLog(data)}
       />
+      <BrokerImportSheet visible={showImport} onClose={() => setShowImport(false)} onImported={() => void queryClient.invalidateQueries()} />
     </SafeAreaView>
   );
 }

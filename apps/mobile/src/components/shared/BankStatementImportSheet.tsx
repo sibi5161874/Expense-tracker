@@ -214,7 +214,7 @@ export function BankStatementImportSheet({ visible, onClose, onImported }: BankS
             borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
           }}
         >
-          <AppText className="text-base font-semibold text-foreground">Import Bank Statement</AppText>
+          <AppText className="text-base font-semibold text-foreground">Import bank statement</AppText>
           <Pressable
             onPress={() => {
               reset();

@@ -207,7 +207,7 @@ export function BrokerImportSheet({ visible, onClose, onImported }: BrokerImport
             borderBottomColor: theme.outlineVariant ? `${theme.outlineVariant}33` : theme.border,
           }}
         >
-          <AppText className="text-base font-semibold text-foreground">Import from Broker</AppText>
+          <AppText className="text-base font-semibold text-foreground">Import from your broker</AppText>
           <Pressable
             onPress={() => {
               reset();

@@ -3,13 +3,14 @@ import { router } from "expo-router";
 import { PiggyBank } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
 import { usePassiveIncome } from "@/hooks/usePassiveIncome";
-import { formatINR } from "@repo/shared/utils/currency";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { ProBlurredPreview } from "@/components/shared/ProGate";
 import { useThemeColor } from "@/lib/colors";
 import type { SymbolHolding } from "@repo/shared/logic";
 
 function LivePassiveIncome({ holdings }: { holdings: SymbolHolding[] }) {
+  const money = useMoneyFormatter();
   const { annualIncome, monthlyIncome, isLoading } = usePassiveIncome(holdings);
   const success = useThemeColor("success");
 
@@ -17,17 +18,17 @@ function LivePassiveIncome({ holdings }: { holdings: SymbolHolding[] }) {
     <View className="gap-1 rounded-2xl bg-card p-4">
       <View className="flex-row items-center gap-2">
         <PiggyBank size={16} color={success} />
-        <AppText className="text-sm font-semibold">Passive Income</AppText>
+        <AppText className="text-sm font-semibold">Passive income</AppText>
       </View>
       {isLoading ? (
         <AppText className="py-2 text-sm text-muted-foreground">Calculating from your holdings&apos; dividend yield…</AppText>
       ) : (
         <>
           <AppText className="text-2xl font-semibold" style={{ fontVariant: ["tabular-nums"] }}>
-            {formatINR(annualIncome)} <AppText className="text-sm font-normal text-muted-foreground">/ year</AppText>
+            {money(annualIncome)} <AppText className="text-sm font-normal text-muted-foreground">/ year</AppText>
           </AppText>
           <AppText className="mt-1 text-sm text-muted-foreground">
-            You earn {formatINR(annualIncome)} per year in passive income — about {formatINR(monthlyIncome)} per month.
+            You earn {money(annualIncome)} per year in passive income — about {money(monthlyIncome)} per month.
           </AppText>
         </>
       )}
@@ -42,13 +43,10 @@ function PassiveIncomePlaceholder() {
     <View className="gap-1 rounded-2xl bg-card p-4">
       <View className="flex-row items-center gap-2">
         <PiggyBank size={16} color={success} />
-        <AppText className="text-sm font-semibold">Passive Income</AppText>
+        <AppText className="text-sm font-semibold">Passive income</AppText>
       </View>
-      <AppText className="text-2xl font-semibold" style={{ fontVariant: ["tabular-nums"] }}>
-        {formatINR(42_000)} <AppText className="text-sm font-normal text-muted-foreground">/ year</AppText>
-      </AppText>
       <AppText className="mt-1 text-sm text-muted-foreground">
-        You earn {formatINR(42_000)} per year in passive income — about {formatINR(3_500)} per month.
+        Projects yearly dividend income from each holding's trailing yield. Needs live prices, part of Pro.
       </AppText>
     </View>
   );

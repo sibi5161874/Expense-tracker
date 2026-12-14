@@ -3,10 +3,13 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Pencil, Plus } from "lucide-react-native";
-import type { AccountInput, BudgetLimitInput, CategoryInput } from "@repo/shared/schemas";
+import type { AccountInput, BudgetLimitInput, CategoryInput, RecurringTransactionInput } from "@repo/shared/schemas";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
 import { useBudgetLimits } from "@/hooks/useBudgetLimits";
+import { useRecurringTransactions } from "@/hooks/useRecurringTransactions";
+import { RecurringTransactionSheet } from "@/components/transactions/RecurringTransactionSheet";
+import { formatShortDate } from "@/lib/cashflowReports";
 import { useFxRates } from "@/hooks/useFxRates";
 import { useAllTimeTransactions, useTransactionsInRange } from "@/hooks/useReportsData";
 import { AppHeader } from "@/components/common/AppHeader";
@@ -27,12 +30,13 @@ import { buildBudgetRows, formatInCurrency, monthBounds, summarizeAccounts, type
 import { isoDaysAgo } from "@/lib/transactionSheet";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
-type Tab = "accounts" | "categories" | "budgets";
+type Tab = "accounts" | "categories" | "budgets" | "recurring";
 
 const TABS: Array<{ value: Tab; label: string; title: string; addLabel: string }> = [
   { value: "accounts", label: "Accounts", title: "Linked accounts", addLabel: "Add account" },
   { value: "categories", label: "Categories", title: "Categories", addLabel: "Add category" },
   { value: "budgets", label: "Budgets", title: "Budget limits", addLabel: "Set limit" },
+  { value: "recurring", label: "Recurring", title: "Recurring", addLabel: "Add" },
 ];
 
 const CATEGORY_GROUPS: Array<CategoryInput["type"]> = ["Expense", "Income", "Transfer"];
@@ -41,12 +45,13 @@ type SheetState =
   | { kind: "closed" }
   | { kind: "account"; id?: string; editing?: AccountInput }
   | { kind: "category"; id?: string; editing?: CategoryInput }
-  | { kind: "budget"; id?: string; editing?: BudgetLimitInput };
+  | { kind: "budget"; id?: string; editing?: BudgetLimitInput }
+  | { kind: "recurring"; id?: string; editing?: RecurringTransactionInput };
 
-type PendingDelete = { kind: "account" | "category" | "budget"; id: string; name: string } | null;
+type PendingDelete = { kind: "account" | "category" | "budget" | "recurring"; id: string; name: string } | null;
 
 function isTab(value: unknown): value is Tab {
-  return value === "accounts" || value === "categories" || value === "budgets";
+  return value === "accounts" || value === "categories" || value === "budgets" || value === "recurring";
 }
 
 function budgetColor(status: BudgetRow["status"], theme: ResolvedTheme): string {
@@ -59,6 +64,7 @@ function deleteCopy(kind: NonNullable<PendingDelete>["kind"]): string {
     account: "This account has no transactions, so nothing else changes.",
     category: "Transactions keep their amounts but lose this label, and any budget limit on it is removed.",
     budget: "Spending in this category is no longer checked against a limit.",
+    recurring: "Entries it already logged stay. Nothing new is logged from it.",
   };
   return copy[kind];
 }
@@ -146,6 +152,7 @@ function ListCard({ children }: { children: React.ReactNode[] }) {
 
 export default function ConfigScreen() {
   const { theme } = useTheme();
+  const money = useMoneyFormatter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(isTab(params.tab) ? params.tab : "accounts");
   const [sheet, setSheet] = useState<SheetState>({ kind: "closed" });
@@ -155,6 +162,7 @@ export default function ConfigScreen() {
   const accountsQuery = useAccounts();
   const categoriesQuery = useCategories();
   const budgetsQuery = useBudgetLimits();
+  const recurringQuery = useRecurringTransactions();
   const allTransactions = useAllTimeTransactions();
   const { rates } = useFxRates();
   const month = monthBounds(isoDaysAgo(0));
@@ -176,11 +184,11 @@ export default function ConfigScreen() {
   }, [allTransactions.data]);
   const active = TABS.find((t) => t.value === tab) ?? TABS[0]!;
 
-  const loading = { accounts: accountsQuery.isLoading, categories: categoriesQuery.isLoading, budgets: budgetsQuery.isLoading || categoriesQuery.isLoading }[tab];
-  const loadError = { accounts: accountsQuery.error, categories: categoriesQuery.error, budgets: budgetsQuery.error }[tab];
+  const loading = { accounts: accountsQuery.isLoading, categories: categoriesQuery.isLoading, budgets: budgetsQuery.isLoading || categoriesQuery.isLoading, recurring: recurringQuery.isLoading }[tab];
+  const loadError = { accounts: accountsQuery.error, categories: categoriesQuery.error, budgets: budgetsQuery.error, recurring: recurringQuery.error }[tab];
 
   function openNew() {
-    const next: Record<Tab, SheetState> = { accounts: { kind: "account" }, categories: { kind: "category" }, budgets: { kind: "budget" } };
+    const next: Record<Tab, SheetState> = { accounts: { kind: "account" }, categories: { kind: "category" }, budgets: { kind: "budget" }, recurring: { kind: "recurring" } };
     setSheet(next[tab]);
   }
 
@@ -188,6 +196,7 @@ export default function ConfigScreen() {
     void accountsQuery.refetch();
     void categoriesQuery.refetch();
     void budgetsQuery.refetch();
+    void recurringQuery.refetch();
     void allTransactions.refetch();
     void monthTransactions.refetch();
   }
@@ -201,6 +210,7 @@ export default function ConfigScreen() {
     if (kind === "account") accountsQuery.deleteAccount(id, { onError });
     if (kind === "category") categoriesQuery.deleteCategory(id, { onError });
     if (kind === "budget") budgetsQuery.deleteBudgetLimit(id, { onError });
+    if (kind === "recurring") recurringQuery.deleteRecurringTransaction(id, { onError });
   }
 
   function renderAccounts() {
@@ -301,7 +311,64 @@ export default function ConfigScreen() {
     );
   }
 
-  const content: Record<Tab, () => React.ReactNode> = { accounts: renderAccounts, categories: renderCategories, budgets: renderBudgets };
+  function renderRecurring() {
+    const items = [...(recurringQuery.data ?? [])].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.next_run_date.localeCompare(b.next_run_date));
+    if (items.length === 0) {
+      return <EmptyState illustration="recurring" primaryAction={{ onPress: openNew }} />;
+    }
+    const monthlyOut = items
+      .filter((r) => r.is_active && r.type === "Expense")
+      .reduce((sum, r) => sum + r.amount * ({ Weekly: 52 / 12, Monthly: 1, Quarterly: 1 / 3, Yearly: 1 / 12 } as Record<string, number>)[r.frequency]!, 0);
+    return (
+      <>
+        <AppText variant="bodyMd" className="px-1 text-on-surface-variant">
+          {`About ${money(monthlyOut)} a month goes out on autopilot. Entries are logged on their date when the app is opened.`}
+        </AppText>
+        <View className="overflow-hidden rounded-card border border-outline-variant bg-surface-container-lowest">
+          {items.map((r, i) => (
+            <Pressable
+              key={r.id}
+              onPress={() =>
+                setSheet({
+                  kind: "recurring",
+                  id: r.id,
+                  editing: {
+                    type: r.type as RecurringTransactionInput["type"],
+                    category_id: r.category_id,
+                    amount: r.amount,
+                    from_account_id: r.from_account_id,
+                    to_account_id: r.to_account_id,
+                    notes: r.notes ?? undefined,
+                    frequency: r.frequency as RecurringTransactionInput["frequency"],
+                    next_run_date: r.next_run_date,
+                    is_active: r.is_active,
+                  },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${r.notes || r.type}, ${money(r.amount)} ${r.frequency.toLowerCase()}, next ${formatShortDate(r.next_run_date)}${r.is_active ? "" : ", paused"}. Edit`}
+              className="min-h-[64px] flex-row items-center gap-3 px-5 py-3.5 active:bg-surface-container-low"
+              style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.outlineVariant, opacity: r.is_active ? 1 : 0.6 }}
+            >
+              <View className="flex-1 gap-0.5">
+                <AppText variant="bodyLg" numberOfLines={1}>
+                  {r.notes || categories.find((c) => c.id === r.category_id)?.name || r.type}
+                </AppText>
+                <AppText variant="bodyMd" className="text-on-surface-variant" numberOfLines={1}>
+                  {`${r.frequency} · ${r.is_active ? `next ${formatShortDate(r.next_run_date)}` : "paused"}`}
+                </AppText>
+              </View>
+              <AppText variant="monoMd" style={{ color: r.type === "Income" ? theme.success : theme.foreground }}>
+                {`${r.type === "Income" ? "+" : ""}${money(r.amount)}`}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      </>
+    );
+  }
+
+  const content: Record<Tab, () => React.ReactNode> = { accounts: renderAccounts, categories: renderCategories, budgets: renderBudgets, recurring: renderRecurring };
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
@@ -387,6 +454,18 @@ export default function ConfigScreen() {
                   })
               : undefined
           }
+        />
+      ) : null}
+
+      {sheet.kind === "recurring" ? (
+        <RecurringTransactionSheet
+          visible
+          editing={sheet.editing}
+          accounts={accounts}
+          categories={categories}
+          onClose={() => setSheet({ kind: "closed" })}
+          onSubmit={(data) => (sheet.id ? recurringQuery.updateRecurringTransaction({ id: sheet.id, data }) : recurringQuery.createRecurringTransaction(data))}
+          onDelete={sheet.id ? () => setPendingDelete({ kind: "recurring", id: sheet.id!, name: sheet.editing?.notes ? `"${sheet.editing.notes}"` : "this recurring entry" }) : undefined}
         />
       ) : null}
 

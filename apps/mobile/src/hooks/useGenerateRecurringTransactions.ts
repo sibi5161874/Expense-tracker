@@ -6,6 +6,7 @@ import { getDueRecurringTransactions, updateRecurringTransaction } from '@repo/s
 import { createTransactionsBulk } from '@repo/shared/queries/transactions';
 import { getDueOccurrences } from '@repo/shared/logic';
 import type { TransactionInput } from '@repo/shared/schemas';
+import { isoDaysAgo } from '@/lib/transactionSheet';
 
 /** Mirrors apps/web/src/hooks/useGenerateRecurringTransactions.ts — the "lazy cron": once per
  * authenticated session, materialize any recurring rules that have come due into real
@@ -23,7 +24,7 @@ export function useGenerateRecurringTransactions() {
     hasRun.current = true;
 
     async function generate() {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = isoDaysAgo(0);
       const dueRules = await getDueRecurringTransactions(supabase, userId!, today);
       if (dueRules.length === 0) return;
 

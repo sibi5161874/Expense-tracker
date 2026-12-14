@@ -3,7 +3,7 @@ import { View, LayoutChangeEvent, PanResponder, GestureResponderEvent } from "re
 import Svg, { Path, Defs, LinearGradient, Stop, Circle, Line } from "react-native-svg";
 import { useTheme } from "@/theme/ThemeProvider";
 import { AppText } from "@/components/common/AppText";
-import { formatINR } from "@repo/shared/utils";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 
 export interface AreaDataPoint {
   label: string;
@@ -23,6 +23,7 @@ export function AreaLineChart({
   strokeColor,
   fillColor,
 }: AreaLineChartProps) {
+  const money = useMoneyFormatter();
   const { theme } = useTheme();
   const [width, setWidth] = useState(300);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -98,7 +99,7 @@ export function AreaLineChart({
       {/* Active Point Display */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", minHeight: 24, paddingHorizontal: 4 }}>
         <AppText style={{ fontSize: 13, fontWeight: "700", color: theme.foreground }}>
-          {activePoint ? formatINR(activePoint.value) : formatINR(points[points.length - 1]!.value)}
+          {activePoint ? money(activePoint.value) : money(points[points.length - 1]!.value)}
         </AppText>
         <AppText style={{ fontSize: 11, color: theme.mutedForeground }}>
           {activePoint ? activePoint.label : points[points.length - 1]!.label}

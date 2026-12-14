@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { AppText } from "@/components/common/AppText";
-import { formatINR } from "@repo/shared/utils/currency";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { useThemeColor } from "@/lib/colors";
 
 interface NetWorthSparklinePoint {
@@ -13,6 +13,7 @@ interface NetWorthSparklinePoint {
  * data on mobile is a simple bar layout rather than a smooth line/area (which would need
  * react-native-svg path drawing this app hasn't used anywhere else). */
 export function NetWorthSparkline({ data }: { data: NetWorthSparklinePoint[] }) {
+  const money = useMoneyFormatter();
   const success = useThemeColor("success");
   const mutedForeground = useThemeColor("mutedForeground");
 
@@ -40,7 +41,7 @@ export function NetWorthSparkline({ data }: { data: NetWorthSparklinePoint[] }) 
         <AppText className="text-xs text-muted-foreground">{data[data.length - 1]!.date}</AppText>
       </View>
       <AppText className="text-xs" style={{ color: mutedForeground }}>
-        Range: {formatINR(min)} – {formatINR(max)}
+        Range: {money(min)} – {money(max)}
       </AppText>
     </View>
   );

@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Calendar, ArrowDownRight, ArrowUpRight } from "lucide-react-native";
 import { useTransactionsForDate } from "@/hooks/useTransactions";
-import { formatINR } from "@repo/shared/utils";
+import { useMoneyFormatter } from "@/components/common/AmountText";
 import { PageHeader } from "@/components/common/PageHeader";
 import { AppHeader } from "@/components/common/AppHeader";
 import { Card } from "@/components/common/Card";
@@ -16,6 +16,7 @@ import { useTheme } from "@/theme/ThemeProvider";
  * Material 3 Transactions By Date Screen
  */
 export default function TransactionsByDateScreen() {
+  const money = useMoneyFormatter();
   const { theme } = useTheme();
   const { date: dateParam } = useLocalSearchParams<{ date: string }>();
   const date = dateParam ?? "";
@@ -45,14 +46,14 @@ export default function TransactionsByDateScreen() {
             <ArrowUpRight size={16} color={theme.success} />
             <AppText className="text-xs text-muted-foreground">In:</AppText>
             <AppText className="text-xs font-semibold text-success" style={{ fontVariant: ["tabular-nums"] }}>
-              {formatINR(summary.totalIn)}
+              {money(summary.totalIn)}
             </AppText>
           </View>
           <View className="flex-row items-center gap-1.5">
             <ArrowDownRight size={16} color={theme.destructive} />
             <AppText className="text-xs text-muted-foreground">Out:</AppText>
             <AppText className="text-xs font-semibold text-destructive" style={{ fontVariant: ["tabular-nums"] }}>
-              {formatINR(summary.totalOut)}
+              {money(summary.totalOut)}
             </AppText>
           </View>
           <View className="flex-row items-center gap-1.5">

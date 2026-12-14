@@ -15,6 +15,7 @@ import {
 } from '@repo/shared/queries/transactions';
 import type { TransactionInput } from '@repo/shared/schemas';
 import { invalidateBalanceSensitiveQueries } from '@/lib/invalidateBalanceSensitiveQueries';
+import { isoDaysAgo } from '@/lib/transactionSheet';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -231,7 +232,7 @@ export function useRecentExpensesForInsight() {
   // Same tradeoff as web's version — this only needs to be right as of whenever the hook
   // next runs for an unrelated reason, not to tick live.
   // eslint-disable-next-line react-hooks/purity -- see comment above
-  const sinceDate = new Date(Date.now() - THIRTY_DAYS_MS).toISOString().slice(0, 10);
+  const sinceDate = isoDaysAgo(Math.round(THIRTY_DAYS_MS / 86_400_000));
 
   return useQuery({
     queryKey: ['recentExpensesForInsight', userId, sinceDate],

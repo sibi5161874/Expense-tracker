@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { FlatList, Linking, ScrollView, TextInput, View } from "react-native";
+import { FlatList, ScrollView, TextInput, View } from "react-native";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CalendarDays, FileUp, Plus, Search, X } from "lucide-react-native";
 import type { TransactionInput } from "@repo/shared/schemas";
@@ -22,7 +23,8 @@ import { TransactionListItem } from "@/components/transactions/TransactionListIt
 import { TransactionListSkeleton } from "@/components/transactions/TransactionListSkeleton";
 import { TransactionsCalendarView } from "@/components/transactions/TransactionsCalendarView";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
-import { WEB_APP_URL } from "@/lib/webApi";
+import { BankStatementImportSheet } from "@/components/shared/BankStatementImportSheet";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type FilterKey = "All" | "Expense" | "Income" | "Transfer";
@@ -50,6 +52,9 @@ export default function TransactionsScreen() {
   const [pagerSheetVisible, setPagerSheetVisible] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const { hasFeature } = useEntitlements();
+  const openImport = () => (hasFeature("bankStatementImport") ? setShowImport(true) : router.push("/billing"));
 
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
@@ -106,8 +111,8 @@ export default function TransactionsScreen() {
           <View className="flex-row items-center gap-1">
             <IncognitoToggle />
             <IconButton
-              onPress={() => Linking.openURL(`${WEB_APP_URL}/import`)}
-              accessibilityLabel="Import a statement on the web app"
+              onPress={openImport}
+              accessibilityLabel="Import a bank statement"
               icon={<FileUp size={20} color={theme.onSurfaceVariant} />}
             />
             <Button size="sm" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setSheet({ mode: "create" })}>
@@ -199,6 +204,7 @@ export default function TransactionsScreen() {
           onEdit={openEdit}
           onDelete={setDeleteTargetId}
           onAdd={() => setSheet({ mode: "create" })}
+          onImport={openImport}
           onClear={() => {
             setSearch("");
             selectFilter("All");
@@ -251,6 +257,7 @@ export default function TransactionsScreen() {
         }}
         onCancel={() => setDeleteTargetId(null)}
       />
+      <BankStatementImportSheet visible={showImport} onClose={() => setShowImport(false)} onImported={() => void list.refetch()} />
     </SafeAreaView>
   );
 }
@@ -267,10 +274,11 @@ interface TransactionListProps {
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
+  onImport: () => void;
   onClear: () => void;
 }
 
-function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRefresh, onEdit, onDelete, onAdd, onClear }: TransactionListProps) {
+function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRefresh, onEdit, onDelete, onAdd, onImport, onClear }: TransactionListProps) {
   if (isLoading) return <TransactionListSkeleton />;
   if (error) {
     return (
@@ -288,7 +296,7 @@ function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRef
           <EmptyState
             illustration="transactions"
             primaryAction={{ onPress: onAdd }}
-            secondaryAction={{ label: "Import on the web app", onPress: () => Linking.openURL(`${WEB_APP_URL}/import`) }}
+            secondaryAction={{ label: "Import a statement", onPress: onImport }}
           />
         )}
       </ScrollView>

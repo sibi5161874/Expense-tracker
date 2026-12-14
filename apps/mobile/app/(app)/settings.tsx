@@ -311,6 +311,7 @@ export default function SettingsScreen() {
           <SettingsRow label={`Linked accounts (${accounts?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "accounts" } })} />
           <SettingsRow label={`Expense & income categories (${categories?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "categories" } })} />
           <SettingsRow label={`Monthly budget limits (${budgets?.length ?? 0})`} showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "budgets" } })} />
+          <SettingsRow label="Recurring transactions" description="Rent, salary, SIPs and subscriptions" showChevron onPress={() => router.push({ pathname: "/config", params: { tab: "recurring" } })} />
         </SettingsSection>
 
         <SettingsSection title="Quick add">

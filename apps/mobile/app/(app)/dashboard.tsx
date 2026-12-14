@@ -34,6 +34,7 @@ import { HistoricalNetWorthChart } from "@/components/dashboard/HistoricalNetWor
 import { allocationFromBreakdown, netWorthChangeThisMonth } from "@/lib/dashboardAllocation";
 import { WEB_APP_URL } from "@/lib/webApi";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
 const HERO_ROUTES: Record<SummaryKey, "/assets" | "/portfolio"> = {
   assets: "/assets",
@@ -86,7 +87,7 @@ export default function DashboardScreen() {
   const { data: goals } = useGoals();
 
   const palette = chartPalette(theme);
-  const currentFY = useMemo(() => getFinancialYear(new Date().toISOString().slice(0, 10)), []);
+  const currentFY = useMemo(() => getFinancialYear(isoDaysAgo(0)), []);
   const feesThisFY = useMemo(
     () =>
       (allInvestments ?? [])
