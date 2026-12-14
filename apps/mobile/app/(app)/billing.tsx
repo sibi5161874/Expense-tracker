@@ -1,151 +1,115 @@
-import { View, ScrollView, ActivityIndicator, Linking } from "react-native";
+import { useEffect } from "react";
+import { AppState, Linking, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Sparkles, CheckCircle2, ShieldCheck, Zap } from "lucide-react-native";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { Check } from "lucide-react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { PAID_TIER_ENABLED, PRICING } from "@repo/shared/config";
 import { useEntitlements } from "@/hooks/useEntitlements";
-import { PRICING } from "@repo/shared/config";
-import { PageHeader } from "@/components/common/PageHeader";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { Button } from "@/components/common/Button";
 import { AppText } from "@/components/common/AppText";
-import { StatusBadge } from "@/components/common/Badge";
+import { Button } from "@/components/common/Button";
+import { SkeletonCard } from "@/components/common/Skeleton";
+import { heroColors } from "@/components/reports/ReportKit";
+import { WEB_APP_URL } from "@/lib/webApi";
 import { useTheme } from "@/theme/ThemeProvider";
 
-const WEB_APP_URL = process.env.EXPO_PUBLIC_WEB_APP_URL || "https://web-six-beta-34.vercel.app";
-
-const PRO_PERKS = [
-  "Bank Statement PDF/Excel Automatic Import",
-  "Broker CAS & Tradebook Parser (Zerodha, Groww, Angel)",
-  "Capital Gains STCG / LTCG Tax Reports (FIFO)",
-  "Real-Time Nifty 50 & Stock Price Refresh",
-  "Export all 16 Financial Reports to Excel & PDF",
-  "Priority AI Financial Assistant Chat",
+const PRO_FEATURES = [
+  "Bank statement import (PDF, CSV, Excel)",
+  "Broker tradebook and CAS import",
+  "Live price refresh for stocks and funds",
+  "PDF and CSV export for every report",
+  "Capital gains and tax-loss harvesting",
+  "Financial calculators and historical charts",
+  "No limits on assets, goals and liabilities",
 ];
 
-function getPlanTone(isPro: boolean, isTrialing: boolean): "success" | "info" | "neutral" {
-  if (isPro) return "success";
-  if (isTrialing) return "info";
-  return "neutral";
+interface PlanCopy {
+  eyebrow: string;
+  title: string;
+  body: string;
 }
 
-/**
- * Material 3 Billing Screen
- * Subscription tier, trial status, and lifetime checkout link.
- */
+function planCopy(tier: string, trialDaysRemaining: number | null): PlanCopy {
+  if (!PAID_TIER_ENABLED) {
+    return { eyebrow: "Free for everyone", title: "Every feature is unlocked", body: "Paid plans are switched off for now, so nothing on this account is limited." };
+  }
+  if (tier === "pro") return { eyebrow: "Lifetime", title: "KashMap Pro", body: "Paid once. Every feature, with no limits, for as long as KashMap runs." };
+  if (tier === "trial") {
+    const days = trialDaysRemaining ?? 0;
+    return { eyebrow: "Trial", title: `${days} ${days === 1 ? "day" : "days"} of Pro left`, body: "Everything is unlocked until the trial ends. Your data stays either way." };
+  }
+  return { eyebrow: "Free plan", title: "KashMap Free", body: "Tracking, budgets, goals and reports are free. Pro adds imports, live prices and exports." };
+}
+
 export default function BillingScreen() {
   const { theme } = useTheme();
-  const { data: profile, isLoading } = useUserProfile();
-  const { tier, isPro, isTrialing, trialDaysRemaining } = useEntitlements();
-  const planTone = getPlanTone(isPro, isTrialing);
+  const queryClient = useQueryClient();
+  const { tier, isPro, isLoading, trialDaysRemaining } = useEntitlements();
+  const copy = planCopy(tier, trialDaysRemaining);
+  const hero = heroColors(theme);
+  const showUpgrade = PAID_TIER_ENABLED && !isPro;
 
-  function openCheckout() {
-    Linking.openURL(`${WEB_APP_URL}/pricing`);
-  }
+  // Checkout happens in the browser; refetch the profile when the user comes back so a new tier shows at once.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    });
+    return () => sub.remove();
+  }, [queryClient]);
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
-    >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Billing & Pro"
-          description="Manage your subscription and lifetime access"
-        />
-
-        {isLoading && <ActivityIndicator color={theme.primary} />}
-
-        {/* Current Plan Status Card */}
-        <Card variant="outlined" className="p-5 gap-3">
-          <View className="flex-row items-center justify-between">
-            <AppText className="text-xs font-semibold text-muted-foreground">
-              Current membership
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
+      <AppHeader showBack title="Plan & billing" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} showsVerticalScrollIndicator={false}>
+        {isLoading ? (
+          <SkeletonCard lines={2} />
+        ) : (
+          <View className="gap-2 rounded-card p-5" style={{ backgroundColor: hero.bg, borderWidth: theme.mode === "dark" ? 1 : 0, borderColor: theme.outlineVariant }}>
+            <View className="self-start rounded-full px-3 py-1" style={{ backgroundColor: theme.mintTint }}>
+              <AppText variant="labelMd" style={{ color: "#102A12" }}>
+                {copy.eyebrow}
+              </AppText>
+            </View>
+            <AppText variant="headlineMd" style={{ color: hero.fg }} accessibilityRole="header">
+              {copy.title}
             </AppText>
-            <StatusBadge tone={planTone}>
-              {tier.toUpperCase()}
-            </StatusBadge>
-          </View>
-
-          <View className="flex-row items-center gap-2.5">
-            <ShieldCheck size={26} color={isPro ? theme.success : theme.primary} />
-            <AppText className="text-2xl font-bold text-foreground capitalize">
-              {tier} Plan
+            <AppText variant="bodyLg" style={{ color: hero.muted }}>
+              {copy.body}
             </AppText>
           </View>
-
-          {isTrialing && (
-            <View className="rounded-xl bg-primary/10 p-3 flex-row items-center gap-2">
-              <Zap size={16} color={theme.primary} />
-              <AppText className="text-sm font-medium text-primary">
-                Free Trial Active: {trialDaysRemaining} days remaining
-              </AppText>
-            </View>
-          )}
-
-          {isPro && (
-            <View className="rounded-xl bg-success/10 p-3 flex-row items-center gap-2">
-              <CheckCircle2 size={16} color={theme.success} />
-              <AppText className="text-sm font-medium text-success">
-                Lifetime License Active — All Features Unlocked Forever
-              </AppText>
-            </View>
-          )}
-        </Card>
-
-        {/* Upgrade Card */}
-        {!isPro && (
-          <Card variant="elevated" className="p-5 gap-5 border border-primary/30">
-            <View className="flex-row items-center gap-2">
-              <Sparkles size={22} color={theme.primary} />
-              <AppText className="text-lg font-bold text-foreground">
-                KashMap Pro — Lifetime Deal
-              </AppText>
-            </View>
-
-            <AppText className="text-sm text-muted-foreground leading-5">
-              Access comprehensive Indian portfolio analytics, automated bank imports, and tax computation.
-            </AppText>
-
-            {/* Perks List */}
-            <View className="gap-2.5">
-              {PRO_PERKS.map((perk, i) => (
-                <View key={i} className="flex-row items-center gap-2.5">
-                  <CheckCircle2 size={16} color={theme.success} />
-                  <AppText className="text-sm text-foreground flex-1">
-                    {perk}
-                  </AppText>
-                </View>
-              ))}
-            </View>
-
-            {/* Pricing Section */}
-            <View className="pt-3 border-t border-border/60 flex-row items-baseline gap-2">
-              <AppText className="text-3xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                ₹{PRICING.lifetime.priceRupees}
-              </AppText>
-              <AppText className="text-sm text-muted-foreground">
-                one-time payment, lifetime updates
-              </AppText>
-            </View>
-
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full flex-row items-center justify-center gap-2"
-              onPress={openCheckout}
-            >
-              <Zap size={18} color={theme.onPrimary} />
-              <AppText className="font-semibold text-primary-foreground">
-                Upgrade to Lifetime Pro
-              </AppText>
-            </Button>
-          </Card>
         )}
+
+        <View className="gap-4 rounded-card border border-outline-variant bg-surface-container-lowest p-5">
+          <AppText variant="titleLg">{PAID_TIER_ENABLED ? "What Pro includes" : "Included at no cost"}</AppText>
+          <View className="gap-3">
+            {PRO_FEATURES.map((f) => (
+              <View key={f} className="flex-row items-start gap-3">
+                <View className="size-5 items-center justify-center rounded-full" style={{ backgroundColor: theme.successSubtle, marginTop: 2 }}>
+                  <Check size={12} color={theme.success} />
+                </View>
+                <AppText variant="bodyLg" className="flex-1">
+                  {f}
+                </AppText>
+              </View>
+            ))}
+          </View>
+          {showUpgrade ? (
+            <View className="gap-3 border-t border-outline-variant" style={{ paddingTop: 16 }}>
+              <View className="flex-row items-baseline gap-2">
+                <AppText variant="displayMd">{`₹${PRICING.lifetime.priceRupees}`}</AppText>
+                <AppText variant="bodyMd" className="text-on-surface-variant">
+                  once, lifetime access
+                </AppText>
+              </View>
+              <Button size="lg" className="w-full" onPress={() => Linking.openURL(`${WEB_APP_URL}/pricing`)}>
+                Upgrade on the web
+              </Button>
+              <AppText variant="bodyMd" className="text-on-surface-variant">
+                Payment opens in your browser. Come back to the app afterwards and your plan updates here.
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

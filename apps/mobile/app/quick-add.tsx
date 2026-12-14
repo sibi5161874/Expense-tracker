@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   View,
   TextInput,
@@ -10,6 +10,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Sparkles, X, Wallet } from "lucide-react-native";
 import { useQuickAdd } from "@repo/shared/hooks";
+import { parseQuickAdd } from "@repo/shared/logic";
+import { previewQuickAdd } from "@/lib/quickAddPreview";
 import type { TransactionInput, InvestmentLogInput, CashbookInput } from "@repo/shared/schemas";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
@@ -20,6 +22,8 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { getGroqKey } from "@/lib/quickAddKey";
 import { toTransactionDefaults, toInvestmentDefaults, toCashbookDefaults } from "@/lib/quickAddDefaults";
 import { AppText } from "@/components/common/AppText";
+import { Chip } from "@/components/common/Chip";
+import { IconButton } from "@/components/common/IconButton";
 import { Button } from "@/components/common/Button";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
 import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
@@ -27,16 +31,16 @@ import { AddCashbookSheet } from "@/components/cashbook/AddCashbookSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const EXPENSE_PRESETS = [
-  { label: "₹100 Coffee", text: "Spent 100 on coffee" },
+  { label: "₹100 coffee", text: "Spent 100 on coffee" },
   { label: "₹250 Uber", text: "Paid 250 for uber" },
-  { label: "₹500 Groceries", text: "500 groceries" },
-  { label: "₹1,200 Fuel", text: "Spent 1200 petrol" },
+  { label: "₹500 groceries", text: "500 groceries" },
+  { label: "₹1,200 fuel", text: "Spent 1200 petrol" },
 ];
 
 const INCOME_PRESETS = [
-  { label: "₹500 Cashback", text: "500 cashback" },
-  { label: "₹2,000 Freelance", text: "2000 freelance payment" },
-  { label: "₹5,000 Refund", text: "5000 refund" },
+  { label: "₹500 cashback", text: "500 cashback" },
+  { label: "₹2,000 freelance", text: "2000 freelance payment" },
+  { label: "₹5,000 refund", text: "5000 refund" },
 ];
 
 type ActiveSheet = "transaction" | "investment" | "cashbook" | null;
@@ -67,6 +71,7 @@ export default function QuickAddScreen() {
   const isIncomePreset = presetType === "income";
   const quickPresets = isIncomePreset ? INCOME_PRESETS : EXPENSE_PRESETS;
   const defaultAccount = accounts?.[0];
+  const preview = useMemo(() => previewQuickAdd(parseQuickAdd(input)), [input]);
 
   useEffect(() => {
     if (!result) return;
@@ -131,140 +136,87 @@ export default function QuickAddScreen() {
 
   return (
     <>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.6)",
-          justifyContent: "flex-end",
-        }}
-      >
-        <Pressable style={{ flex: 1 }} onPress={() => router.back()} />
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+        <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Close quick add" />
 
         <View
-          style={{
-            backgroundColor: theme.surfaceContainerHigh || theme.card,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            borderTopWidth: 1,
-            borderColor: theme.outlineVariant ? `${theme.outlineVariant}30` : theme.border,
-            padding: 24,
-            gap: 16,
-            paddingBottom: Platform.OS === "ios" ? 36 : 24,
-          }}
+          className="gap-4 border-t border-outline-variant bg-surface-container-lowest"
+          style={{ borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Platform.OS === "ios" ? 36 : 24 }}
         >
-          <View
-            style={{
-              width: 36,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: theme.outlineVariant || "#88888840",
-              alignSelf: "center",
-            }}
-          />
+          <View className="self-center rounded-full" style={{ width: 36, height: 4, backgroundColor: theme.outlineVariant }} />
 
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 10,
-                  backgroundColor: theme.primaryContainer,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Sparkles size={18} color={theme.primary} />
-              </View>
-              <AppText style={{ fontSize: 18, fontWeight: "700", color: theme.foreground }}>
-                {isIncomePreset ? "Quick-Add Income" : "Quick-Add Transaction"}
+          <View className="flex-row items-center gap-3">
+            <View className="size-9 items-center justify-center rounded-icon-badge" style={{ backgroundColor: theme.primary }}>
+              <AppText variant="titleMd" style={{ color: theme.onPrimary }}>
+                K
               </AppText>
             </View>
-
-            <Pressable
-              onPress={() => router.back()}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: theme.surfaceContainerHighest || "#88888815",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <X size={18} color={theme.foreground} />
-            </Pressable>
+            <AppText variant="titleLg" className="flex-1" accessibilityRole="header">
+              {isIncomePreset ? "Quick add income" : "Quick add"}
+            </AppText>
+            <IconButton onPress={() => router.back()} accessibilityLabel="Close" icon={<X size={22} color={theme.foreground} />} />
           </View>
 
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              borderRadius: 16,
-              borderWidth: 1.5,
-              borderColor: theme.primary,
-              backgroundColor: theme.background,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              gap: 10,
-            }}
-          >
-            <TextInput
-              placeholder="e.g. Spent 450 on Swiggy"
-              placeholderTextColor={theme.mutedForeground}
-              value={input}
-              onChangeText={setInput}
-              onSubmitEditing={handleParse}
-              autoFocus
-              style={{
-                flex: 1,
-                fontSize: 16,
-                color: theme.foreground,
-                padding: 0,
-              }}
-            />
-          </View>
-
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {quickPresets.map((p) => (
-              <Pressable
-                key={p.label}
-                onPress={() => setInput(p.text)}
-                style={({ pressed }) => [
-                  {
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 20,
-                    backgroundColor: pressed
-                      ? (theme.surfaceContainerHighest || "#88888825")
-                      : (theme.surfaceContainer || "#88888812"),
-                    borderWidth: 1,
-                    borderColor: theme.outlineVariant ? `${theme.outlineVariant}30` : "#88888820",
-                  },
-                ]}
-              >
-                <AppText style={{ fontSize: 12, color: theme.foreground, fontWeight: "500" }}>
-                  {p.label}
+          <View className="gap-2">
+            <View className="flex-row items-center gap-3 rounded-nested border bg-surface-container-low px-4" style={{ borderColor: theme.primary, minHeight: 56 }}>
+              <Sparkles size={18} color={theme.primary} />
+              <TextInput
+                placeholder="Spent 450 on Swiggy"
+                placeholderTextColor={theme.onSurfaceVariant}
+                value={input}
+                onChangeText={setInput}
+                onSubmitEditing={handleParse}
+                returnKeyType="go"
+                autoFocus
+                accessibilityLabel="Describe the entry"
+                style={{ flex: 1, fontSize: 16, color: theme.foreground, paddingVertical: 12 }}
+              />
+            </View>
+            <View className="min-h-6 flex-row items-center gap-2 px-1" accessibilityLiveRegion="polite">
+              {preview.label ? (
+                <>
+                  <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: theme.mintTint }}>
+                    <AppText variant="labelMd" style={{ color: "#102A12" }}>
+                      {`Detected: ${preview.label}`}
+                    </AppText>
+                  </View>
+                  {preview.summary ? (
+                    <AppText variant="bodyMd" className="flex-1 text-on-surface-variant" numberOfLines={1}>
+                      {preview.summary}
+                    </AppText>
+                  ) : null}
+                </>
+              ) : (
+                <AppText variant="bodyMd" className="text-on-surface-variant">
+                  {isOnline && apiKey ? "Parsed on this phone, then refined by your Groq key." : "Parsed on this phone. Works offline."}
                 </AppText>
-              </Pressable>
-            ))}
+              )}
+            </View>
           </View>
 
-          <View style={{ gap: 10, marginTop: 4 }}>
-            {defaultAccount && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 }}>
-                <Wallet size={14} color={theme.mutedForeground} />
-                <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
-                  Debiting: <AppText style={{ fontWeight: "600", color: theme.foreground }}>{defaultAccount.name}</AppText>
-                </AppText>
-              </View>
-            )}
-
-            <Button variant="primary" size="lg" className="w-full" disabled={!input.trim()} onPress={handleParse}>
-              Continue
-            </Button>
+          <View className="gap-2">
+            <AppText variant="labelLg" className="text-on-surface-variant">
+              Try
+            </AppText>
+            <View className="flex-row flex-wrap gap-2">
+              {quickPresets.map((p) => (
+                <Chip key={p.label} label={p.label} selected={input === p.text} onPress={() => setInput(p.text)} />
+              ))}
+            </View>
           </View>
+
+          {defaultAccount ? (
+            <View className="flex-row items-center gap-2 px-1">
+              <Wallet size={16} color={theme.onSurfaceVariant} />
+              <AppText variant="bodyMd" className="text-on-surface-variant">
+                {`From ${defaultAccount.name} unless you change it on the next step`}
+              </AppText>
+            </View>
+          ) : null}
+
+          <Button size="lg" className="w-full" disabled={!input.trim()} onPress={handleParse}>
+            Review and save
+          </Button>
         </View>
       </KeyboardAvoidingView>
 

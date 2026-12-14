@@ -1,126 +1,118 @@
 import { useState } from "react";
-import { View, ActivityIndicator, Alert, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Send, CheckCircle2, MessageSquare } from "lucide-react-native";
+import { CheckCircle2 } from "lucide-react-native";
+import { feedbackSchema } from "@repo/shared/schemas";
 import { useAuth } from "@/contexts/AuthContext";
 import { postWebApi } from "@/lib/webApi";
-import { PageHeader } from "@/components/common/PageHeader";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { TextField } from "@/components/common/TextField";
-import { Button } from "@/components/common/Button";
 import { AppText } from "@/components/common/AppText";
+import { Button } from "@/components/common/Button";
+import { Chip } from "@/components/common/Chip";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { TextField } from "@/components/common/TextField";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Feedback Screen
- */
+const KINDS = ["Bug", "Feature idea", "Question", "Other"] as const;
+type Kind = (typeof KINDS)[number];
+
+const MESSAGE_LIMIT = 5000;
+
 export default function FeedbackScreen() {
   const { theme } = useTheme();
-  const { user, session } = useAuth();
-  const [name, setName] = useState(user?.email?.split("@")[0] || "");
-  const [email, setEmail] = useState(user?.email || "");
+  const { user, session, isAnonymous } = useAuth();
+  const [kind, setKind] = useState<Kind>("Bug");
+  const fullName: unknown = user?.user_metadata?.full_name;
+  const [name, setName] = useState(typeof fullName === "string" ? fullName : "");
+  const [email, setEmail] = useState(isAnonymous ? "" : (user?.email ?? ""));
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit() {
-    if (!message.trim()) {
-      Alert.alert("Missing Message", "Please enter your feedback message.");
+  async function submit() {
+    setError(null);
+    const payload = { name: name.trim(), email: email.trim(), message: `[${kind}] ${message.trim()}` };
+    const parsed = feedbackSchema.safeParse(payload);
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      const hints: Record<string, string> = { name: "Add your name.", email: "Add an email we can reply to.", message: "Write a message first." };
+      setError(hints[String(field)] ?? parsed.error.issues[0]?.message ?? "Check the form and try again.");
+      return;
+    }
+    if (!session) {
+      setError("You are signed out. Sign in again to send feedback.");
       return;
     }
     setSubmitting(true);
     try {
-      await postWebApi("/api/feedback", { name, email, message }, session?.access_token || "");
+      await postWebApi("/api/feedback", parsed.data, session.access_token);
       setSent(true);
-    } catch {
-      Alert.alert("Error", "Failed to submit feedback. Please try again.");
+      setMessage("");
+    } catch (err) {
+      setError(`Could not send your feedback: ${err instanceof Error ? err.message : String(err)}. Your message is still here.`);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
-    >
-      <AppHeader showBack />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <PageHeader
-          title="Submit Feedback"
-          description="Report an issue, request a feature, or share your thoughts"
-        />
-
-        {sent ? (
-          <Card variant="outlined" className="p-6 gap-3 border-success/40 bg-success/10">
-            <View className="flex-row items-center gap-2">
-              <CheckCircle2 size={22} color={theme.success} />
-              <AppText className="text-lg font-bold text-success">Thank you!</AppText>
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
+      <AppHeader showBack title="Feedback" />
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {sent ? (
+            <View className="items-center gap-3 rounded-card border border-outline-variant bg-surface-container-lowest p-6">
+              <View className="size-12 items-center justify-center rounded-full" style={{ backgroundColor: theme.successSubtle }}>
+                <CheckCircle2 size={24} color={theme.success} />
+              </View>
+              <AppText variant="titleLg" accessibilityRole="header">
+                Feedback sent
+              </AppText>
+              <AppText variant="bodyLg" className="text-center text-on-surface-variant">
+                {email ? `Thanks. Replies go to ${email}.` : "Thanks for taking the time."}
+              </AppText>
+              <Button variant="outline" onPress={() => setSent(false)}>
+                Send another
+              </Button>
             </View>
-            <AppText className="text-sm text-foreground">
-              Your feedback has been received and routed directly to the engineering team.
-            </AppText>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2 self-start"
-              onPress={() => {
-                setSent(false);
-                setMessage("");
-              }}
-            >
-              <AppText className="text-sm font-medium text-foreground">Submit another response</AppText>
-            </Button>
-          </Card>
-        ) : (
-          <Card variant="outlined" className="p-5 gap-4">
-            <TextField
-              label="Your Name"
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Rahul Sharma"
-            />
-
-            <TextField
-              label="Email Address"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="rahul@example.com"
-            />
-
-            <TextField
-              label="Feedback Message"
-              value={message}
-              onChangeText={setMessage}
-              multiline
-              placeholder="What can we improve? Feature requests, bugs, ideas..."
-            />
-
-            <Button
-              variant="primary"
-              size="lg"
-              disabled={submitting}
-              onPress={handleSubmit}
-              className="mt-2 flex-row items-center justify-center gap-2"
-            >
-              {submitting ? (
-                <ActivityIndicator color={theme.onPrimary} />
-              ) : (
-                <>
-                  <Send size={18} color={theme.onPrimary} />
-                  <AppText className="font-semibold text-primary-foreground">Send Feedback</AppText>
-                </>
-              )}
-            </Button>
-          </Card>
-        )}
-      </ScrollView>
+          ) : (
+            <>
+              <AppText variant="bodyLg" className="px-1 text-on-surface-variant">
+                Report a bug, ask a question or suggest a feature. Messages go straight to the developer.
+              </AppText>
+              {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
+              <View className="gap-5 rounded-card border border-outline-variant bg-surface-container-lowest p-5">
+                <View className="gap-2">
+                  <AppText variant="labelLg">What is it about?</AppText>
+                  <View className="flex-row flex-wrap gap-2">
+                    {KINDS.map((k) => (
+                      <Chip key={k} label={k} selected={kind === k} onPress={() => setKind(k)} />
+                    ))}
+                  </View>
+                </View>
+                <TextField label="Name" value={name} onChangeText={setName} placeholder="Your name" autoComplete="name" />
+                <TextField label="Email for replies" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="you@domain.com" />
+                <View className="gap-1">
+                  <TextField
+                    label="Message"
+                    value={message}
+                    onChangeText={(t) => setMessage(t.slice(0, MESSAGE_LIMIT - 20))}
+                    multiline
+                    placeholder={kind === "Bug" ? "What did you do, what did you expect, and what happened instead?" : "Tell us what you have in mind"}
+                  />
+                  <AppText variant="monoSm" className="self-end text-on-surface-variant">
+                    {`${message.length} / ${MESSAGE_LIMIT - 20}`}
+                  </AppText>
+                </View>
+                <Button size="lg" className="w-full" onPress={submit} loading={submitting} disabled={submitting || !message.trim()}>
+                  Send feedback
+                </Button>
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

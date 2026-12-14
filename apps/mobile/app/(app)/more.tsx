@@ -2,6 +2,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
 import Constants from "expo-constants";
+import { PAID_TIER_ENABLED } from "@repo/shared/config";
 import {
   BarChart3,
   BookOpen,
@@ -103,6 +104,7 @@ interface TierPill {
 }
 
 function tierPill(tier: string, trialDaysRemaining: number | null, theme: ResolvedTheme): TierPill {
+  if (!PAID_TIER_ENABLED) return { label: "All features", bg: theme.mintTint, fg: "#102A12" };
   if (tier === "trial") {
     const days = trialDaysRemaining ?? 0;
     return { label: `Trial · ${days} ${days === 1 ? "day" : "days"} left`, bg: theme.secondaryContainer, fg: theme.onSecondaryContainer };

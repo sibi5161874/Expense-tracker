@@ -1,62 +1,51 @@
-import { View, Linking } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Coffee, Heart } from "lucide-react-native";
-import { PageHeader } from "@/components/common/PageHeader";
+import { Heart } from "lucide-react-native";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Card } from "@/components/common/Card";
-import { Button } from "@/components/common/Button";
 import { AppText } from "@/components/common/AppText";
+import { Button } from "@/components/common/Button";
+import { WEB_APP_URL } from "@/lib/webApi";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/**
- * Material 3 Donate Screen
- */
+const POINTS = ["No ads and no selling of your data", "Server, database and price-feed costs", "New features and Indian bank and broker formats"];
+
+/** Donations are taken on the web page (UPI QR and Buy Me a Coffee) so payment details live in one place. */
 export default function DonateScreen() {
   const { theme } = useTheme();
-
-  function handleDonate() {
-    Linking.openURL("https://buymeacoffee.com");
-  }
-
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      edges={["top"]}
-    >
-      <AppHeader showBack />
-      <View className="p-4 gap-4">
-        <PageHeader
-          title="Support KashMap"
-          description="Help sustain open-source development and cloud infrastructure"
-        />
-
-        <Card variant="elevated" className="p-6 gap-4 border border-outline-variant/50">
-          <View className="size-12 rounded-2xl bg-amber-500/15 items-center justify-center">
-            <Coffee size={24} color="#f59e0b" />
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
+      <AppHeader showBack title="Donate" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} showsVerticalScrollIndicator={false}>
+        <View className="gap-5 rounded-card border border-outline-variant bg-surface-container-lowest p-5">
+          <View className="size-12 items-center justify-center rounded-icon-badge" style={{ backgroundColor: theme.secondaryContainer }}>
+            <Heart size={22} color={theme.onSecondaryContainer} />
           </View>
-
           <View className="gap-1.5">
-            <AppText className="text-xl font-bold text-foreground">
-              Buy Us a Coffee
+            <AppText variant="headlineMd" accessibilityRole="header">
+              Support KashMap
             </AppText>
-            <AppText className="text-sm text-muted-foreground leading-5">
-              KashMap is built for Indian investors with zero ads, zero data tracking, and direct local storage privacy.
+            <AppText variant="bodyLg" className="text-on-surface-variant">
+              KashMap is built and run by one developer. A donation of any size goes to:
             </AppText>
           </View>
-
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full flex-row items-center justify-center gap-2 mt-2"
-            onPress={handleDonate}
-          >
-            <Heart size={18} color={theme.onPrimary} />
-            <AppText className="font-semibold text-primary-foreground">
-              Donate via Buy Me a Coffee
-            </AppText>
+          <View className="gap-2.5">
+            {POINTS.map((p) => (
+              <View key={p} className="flex-row items-start gap-3">
+                <View className="mt-2 size-1.5 rounded-full" style={{ backgroundColor: theme.primary }} />
+                <AppText variant="bodyLg" className="flex-1">
+                  {p}
+                </AppText>
+              </View>
+            ))}
+          </View>
+          <Button size="lg" className="w-full" onPress={() => Linking.openURL(`${WEB_APP_URL}/donate`)}>
+            Donate by UPI or card
           </Button>
-        </Card>
-      </View>
+          <AppText variant="bodyMd" className="text-center text-on-surface-variant">
+            Opens the donate page in your browser, with a UPI QR code and Buy Me a Coffee.
+          </AppText>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
