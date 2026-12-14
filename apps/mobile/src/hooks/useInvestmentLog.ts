@@ -4,6 +4,7 @@ import { useSupabaseClient } from '@/hooks/useSupabaseClient';
 import {
   getInvestmentLog,
   getAllInvestmentLog,
+  getInvestmentLogById,
   createInvestmentLog,
   updateInvestmentLog,
   deleteInvestmentLog,
@@ -169,5 +170,21 @@ export function useAllInvestmentLog() {
     },
     enabled: !!userId,
     staleTime: 30_000,
+  });
+}
+
+/** One full entry (every column), for the edit sheet; the all-entries list selects a subset. */
+export function useInvestmentLogEntry(id: string | null) {
+  const { user } = useAuth();
+  const userId = user?.id;
+  const supabase = useSupabaseClient();
+
+  return useQuery({
+    queryKey: ['investmentLogEntry', userId, id],
+    queryFn: () => {
+      if (!userId || !id) throw new Error('User not authenticated');
+      return getInvestmentLogById(supabase, userId, id);
+    },
+    enabled: !!userId && !!id,
   });
 }

@@ -1,196 +1,266 @@
-import { useState, useMemo } from "react";
-import { View, FlatList } from "react-native";
+import { Fragment, useMemo, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, TrendingUp } from "lucide-react-native";
-import { useInvestmentLog, useAllInvestmentLog } from "@/hooks/useInvestmentLog";
+import { router } from "expo-router";
+import { ArrowDownLeft, ArrowUpRight, Gift, Plus, Search } from "lucide-react-native";
+import type { InvestmentLogInput } from "@repo/shared/schemas";
+import type { InvestmentLogEntry } from "@repo/shared/types";
 import { useAccounts } from "@/hooks/useAccounts";
-import { AppText } from "@/components/common/AppText";
+import { useAllInvestmentLog, useInvestmentLog, useInvestmentLogEntry } from "@/hooks/useInvestmentLog";
 import { AppHeader } from "@/components/common/AppHeader";
-import {
-  PaginationControl,
-  PaginationHeader,
-} from "@/components/common/PaginationControl";
-import { EmptyTableRows } from "@/components/common/EmptyTableRows";
+import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
-import {
-  InvestmentLogListItem,
-  type InvestmentLogListItemData,
-} from "@/components/investments/InvestmentLogListItem";
-import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
+import { Chip } from "@/components/common/Chip";
 import { Dialog } from "@/components/common/Dialog";
-import { useTheme } from "@/theme/ThemeProvider";
+import { EmptyState } from "@/components/common/EmptyState";
+import { InlineAlert } from "@/components/common/InlineAlert";
+import { SkeletonList } from "@/components/common/Skeleton";
+import { TextField } from "@/components/common/TextField";
+import { useMoneyFormatter } from "@/components/common/AmountText";
+import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
+import { formatShortDate, monthLabel } from "@/lib/cashflowReports";
+import { describeLogEntry, filterLog, groupLogByMonth, LOG_FILTERS, type CashDirection, type LogFilter } from "@/lib/investmentLogView";
+import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
+
+const PAGE = 40;
+
+type SheetState = { kind: "closed" } | { kind: "new" } | { kind: "edit"; id: string; symbol: string };
+
+type ListEntry = NonNullable<ReturnType<typeof useAllInvestmentLog>["data"]>[number];
+
+function toInput(e: InvestmentLogEntry): InvestmentLogInput {
+  const corporate = e.action === "BONUS" || e.action === "SPLIT";
+  return {
+    date: e.date,
+    symbol: e.symbol,
+    exchange: e.exchange,
+    action: e.action,
+    quantity: corporate ? (e.bonus_split_extra_units ?? e.quantity) : e.quantity,
+    price: e.price,
+    fees: e.fees,
+    asset_type: e.asset_type as InvestmentLogInput["asset_type"],
+    linked_account_id: e.linked_account_id,
+    notes: e.notes,
+  };
+}
+
+function directionStyle(direction: CashDirection, theme: ResolvedTheme) {
+  const map: Record<CashDirection, { Icon: typeof ArrowUpRight; bg: string; fg: string; sign: string; amount: string }> = {
+    out: { Icon: ArrowUpRight, bg: theme.primaryContainer, fg: theme.onPrimaryContainer, sign: "", amount: theme.foreground },
+    in: { Icon: ArrowDownLeft, bg: theme.successSubtle, fg: theme.success, sign: "+", amount: theme.success },
+    none: { Icon: Gift, bg: theme.surfaceContainer, fg: theme.foreground, sign: "", amount: theme.onSurfaceVariant },
+  };
+  return map[direction];
+}
+
+function LogRow({ entry, onPress }: { entry: ListEntry; onPress: () => void }) {
+  const { theme } = useTheme();
+  const money = useMoneyFormatter();
+  const view = describeLogEntry(entry, money);
+  const style = directionStyle(view.direction, theme);
+  const amountText = view.direction === "none" ? "—" : `${style.sign}${money(view.amount)}`;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.action} ${entry.symbol}, ${view.detail}, ${amountText}, ${formatShortDate(entry.date)}. Edit`}
+      className="min-h-[72px] flex-row items-center gap-3 px-5 py-3.5 active:bg-surface-container-low"
+    >
+      <View className="size-10 items-center justify-center rounded-icon-badge" style={{ backgroundColor: style.bg }}>
+        <style.Icon size={18} color={style.fg} />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row items-center gap-2">
+          <AppText variant="titleMd" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {entry.symbol}
+          </AppText>
+          <View className="rounded-full bg-surface-container px-2 py-0.5">
+            <AppText variant="labelSm">{entry.action}</AppText>
+          </View>
+        </View>
+        <AppText variant="bodyMd" className="text-on-surface-variant" numberOfLines={1}>
+          {`${view.detail} · ${formatShortDate(entry.date).replace(/ \d{4}$/, "")}`}
+        </AppText>
+      </View>
+      <AppText variant="monoMd" style={{ color: style.amount }}>
+        {amountText}
+      </AppText>
+    </Pressable>
+  );
+}
 
 export default function InvestmentsScreen() {
   const { theme } = useTheme();
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(5); // Default 5 rows per page
-  const [sheetVisible, setSheetVisible] = useState(false);
-  const [showAdd, setShowAdd] = useState(false);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-
   const { data: accounts } = useAccounts(true);
-  const { data: allLogs } = useAllInvestmentLog();
-  const {
-    data,
-    isLoading,
-    refetch,
-    isRefetching,
-    createInvestmentLog,
-    deleteInvestmentLog,
-  } = useInvestmentLog({ page, pageSize });
+  const all = useAllInvestmentLog();
+  const { createInvestmentLog, updateInvestmentLog, deleteInvestmentLog } = useInvestmentLog();
+  const [filter, setFilter] = useState<LogFilter>("all");
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [sheet, setSheet] = useState<SheetState>({ kind: "closed" });
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; symbol: string } | null>(null);
+  const editing = useInvestmentLogEntry(sheet.kind === "edit" ? sheet.id : null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Use allLogs as authoritative source for robust pagination, fallback to query data
-  const rawLogs = useMemo(() => {
-    return allLogs ?? data ?? [];
-  }, [allLogs, data]);
+  const entries = all.data ?? [];
+  const filtered = useMemo(() => filterLog(entries, filter, query), [entries, filter, query]);
+  const shown = useMemo(() => groupLogByMonth(filtered.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit)), [filtered, limit]);
 
-  const totalCount = rawLogs.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage = Math.min(page, totalPages - 1);
+  function confirmDelete() {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    setSheet({ kind: "closed" });
+    deleteInvestmentLog(target.id, {
+      onError: (err: unknown) => setNotice(`Could not delete the ${target.symbol} entry: ${err instanceof Error ? err.message : String(err)}`),
+    });
+  }
 
-  const paginatedLogs = useMemo(() => {
-    return rawLogs.slice(safePage * pageSize, (safePage + 1) * pageSize);
-  }, [rawLogs, safePage, pageSize]);
-
-  const handleDelete = (id: string) => {
-    setDeleteTargetId(id);
-  };
+  function body() {
+    if (all.isLoading) return <SkeletonList rows={6} />;
+    if (all.error) {
+      return (
+        <InlineAlert tone="error" action={<Button variant="ghost" size="sm" onPress={() => void all.refetch()}>Retry</Button>}>
+          {`Could not load your investment log: ${all.error.message}`}
+        </InlineAlert>
+      );
+    }
+    if (entries.length === 0) {
+      return (
+        <EmptyState
+          illustration="portfolio"
+          title="No investments logged"
+          description="Log a buy, SIP, sell or dividend and your holdings, returns and tax reports are worked out from it."
+          primaryAction={{ label: "Log investment", onPress: () => setSheet({ kind: "new" }) }}
+          secondaryAction={{ label: "Import on web", onPress: () => router.push("/portfolio") }}
+        />
+      );
+    }
+    if (filtered.length === 0) {
+      return (
+        <EmptyState
+          illustration="searchEmpty"
+          compact
+          title="No matching entries"
+          description={query ? `Nothing matches "${query}" in this filter.` : "Nothing logged of this type yet."}
+          primaryAction={{
+            label: "Clear filters",
+            onPress: () => {
+              setFilter("all");
+              setQuery("");
+            },
+          }}
+        />
+      );
+    }
+    return (
+      <>
+        {shown.map((group) => (
+          <Fragment key={group.key}>
+            <AppText variant="labelLg" className="px-1 text-on-surface-variant" accessibilityRole="header">
+              {monthLabel(group.key, true)}
+            </AppText>
+            <View className="overflow-hidden rounded-card border border-outline-variant bg-surface-container-lowest">
+              {group.entries.map((e, i) => (
+                <View key={e.id} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.outlineVariant }}>
+                  <LogRow entry={e} onPress={() => setSheet({ kind: "edit", id: e.id, symbol: e.symbol })} />
+                </View>
+              ))}
+            </View>
+          </Fragment>
+        ))}
+        {filtered.length > limit ? (
+          <Button variant="outline" onPress={() => setLimit((n) => n + PAGE)}>
+            {`Show ${Math.min(PAGE, filtered.length - limit)} more of ${filtered.length - limit}`}
+          </Button>
+        ) : (
+          <AppText variant="bodyMd" className="text-center text-on-surface-variant">
+            {`${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`}
+          </AppText>
+        )}
+      </>
+    );
+  }
 
   return (
-    <SafeAreaView
-      className="flex-1"
-      style={{ backgroundColor: theme.background }}
-      edges={["top"]}
-    >
-      <AppHeader showBack={true} />
-
-      <View className="gap-1 px-4 pb-2 pt-4">
-        <View className="flex-row items-center justify-between">
-          <View>
-            <AppText className="text-2xl font-semibold tracking-tight text-foreground">Investment log</AppText>
-            <AppText className="text-xs text-muted-foreground">{totalCount} trades recorded</AppText>
-          </View>
-          <Button size="sm" variant="primary" className="rounded-full" leadingIcon={<Plus size={16} color={theme.onPrimary} />} onPress={() => setShowAdd(true)}>
-            Add trade
+    <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
+      <AppHeader
+        showBack
+        title="Investment log"
+        actions={
+          <Button size="sm" onPress={() => setSheet({ kind: "new" })} leadingIcon={<Plus size={16} color={theme.onPrimary} />}>
+            Log
           </Button>
-        </View>
-
-        {/* Telemetry Header Row (Showing X–Y of Z and N / page [tune]) */}
-        {totalCount > 0 && (
-          <PaginationHeader
-            page={safePage}
-            pageSize={pageSize}
-            totalCount={totalCount}
-            onOpenSheet={() => setSheetVisible(true)}
-            className="pt-1.5"
-          />
-        )}
-      </View>
-
-      {rawLogs.length === 0 && !isLoading ? (
-        <View className="flex-1 items-center justify-center p-8 gap-3">
-          <View
-            className="size-12 items-center justify-center rounded-xl"
-            style={{ backgroundColor: theme.primaryContainer }}
-          >
-            <TrendingUp size={22} color={theme.primary} />
-          </View>
-          <AppText className="text-base font-semibold text-foreground">
-            No trades yet
-          </AppText>
-          <AppText className="text-center text-xs text-muted-foreground">
-            Log a buy, sell, or SIP to start your history.
-          </AppText>
-        </View>
-      ) : (
-        <FlatList
-          data={paginatedLogs}
-          keyExtractor={(item) => item.id}
-          onRefresh={refetch}
-          refreshing={isRefetching}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 8,
-            paddingBottom: 80,
-          }}
-          renderItem={({ item }) => {
-            const itemData: InvestmentLogListItemData = {
-              id: item.id,
-              date: item.date,
-              symbol: item.symbol,
-              action: item.action,
-              quantity: item.quantity,
-              price: item.price,
-              fees: item.fees,
-              accountName: null,
-            };
-            return (
-              <InvestmentLogListItem
-                investment={itemData}
-                onPress={() => {}}
-                onDelete={handleDelete}
-              />
-            );
-          }}
-          ListFooterComponent={
-            <EmptyTableRows
-              currentCount={paginatedLogs.length}
-              pageSize={pageSize}
-              rowHeight={72}
-            />
-          }
-        />
-      )}
-
-      {/* Fixed Bottom Pagination Dock */}
-      {totalCount > 0 && (
-        <View
-          className="px-4 py-2 border-t"
-          style={{
-            backgroundColor: theme.card,
-            borderColor: theme.border,
-          }}
-        >
-          <PaginationControl
-            page={safePage}
-            pageSize={pageSize}
-            totalCount={totalCount}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[5, 10, 25, 50, 100]}
-            showTelemetry={false}
-            sheetVisible={sheetVisible}
-            onSheetVisibilityChange={setSheetVisible}
-          />
-        </View>
-      )}
-
-      {/* Add Investment Sheet */}
-      <AddInvestmentSheet
-        visible={showAdd}
-        onClose={() => setShowAdd(false)}
-        accounts={accounts ?? []}
-        onSubmit={async (itemData) => {
-          await createInvestmentLog(itemData);
-          setShowAdd(false);
-        }}
+        }
       />
+      {entries.length > 0 ? (
+        <View className="gap-3 border-b border-outline-variant" style={{ paddingTop: 12, paddingBottom: 12 }}>
+          <View style={{ paddingHorizontal: 16 }}>
+            <TextField
+              label="Search by symbol"
+              value={query}
+              onChangeText={(t) => {
+                setQuery(t);
+                setLimit(PAGE);
+              }}
+              placeholder="INFY, NIFTYBEES…"
+              autoCapitalize="characters"
+              leadingIcon={<Search size={16} color={theme.onSurfaceVariant} />}
+            />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+            {LOG_FILTERS.map((f) => (
+              <Chip
+                key={f.value}
+                label={f.label}
+                selected={filter === f.value}
+                onPress={() => {
+                  setFilter(f.value);
+                  setLimit(PAGE);
+                }}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void all.refetch()} tintColor={theme.primary} />}
+      >
+        {notice ? <InlineAlert tone="error">{notice}</InlineAlert> : null}
+        {sheet.kind === "edit" && editing.error ? (
+          <InlineAlert tone="error">{`Could not open the ${sheet.symbol} entry: ${editing.error.message}`}</InlineAlert>
+        ) : null}
+        {body()}
+      </ScrollView>
 
-      {/* React Native Delete Trade Confirmation Dialog */}
+      {sheet.kind === "new" ? (
+        <AddInvestmentSheet visible accounts={accounts ?? []} onClose={() => setSheet({ kind: "closed" })} onSubmit={(input) => createInvestmentLog(input)} />
+      ) : null}
+
+      {sheet.kind === "edit" && editing.data ? (
+        <AddInvestmentSheet
+          key={sheet.id}
+          visible
+          accounts={accounts ?? []}
+          editing={toInput(editing.data)}
+          onClose={() => setSheet({ kind: "closed" })}
+          onSubmit={(input) => updateInvestmentLog({ id: sheet.id, data: input })}
+          onDelete={() => setPendingDelete({ id: sheet.id, symbol: sheet.symbol })}
+        />
+      ) : null}
+
       <Dialog
-        visible={!!deleteTargetId}
-        title="Delete this trade?"
-        description="The trade is removed from your holdings and tax reports. You cannot undo this."
-        confirmLabel="Delete trade"
+        visible={pendingDelete !== null}
+        title={`Delete this ${pendingDelete?.symbol ?? ""} entry?`}
+        description="Holdings, returns and tax reports are recalculated without it. This cannot be undone."
+        confirmLabel="Delete entry"
         cancelLabel="Keep it"
         destructive
-        onConfirm={() => {
-          if (deleteTargetId) {
-            deleteInvestmentLog(deleteTargetId);
-            setDeleteTargetId(null);
-          }
-        }}
-        onCancel={() => setDeleteTargetId(null)}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
       />
     </SafeAreaView>
   );
