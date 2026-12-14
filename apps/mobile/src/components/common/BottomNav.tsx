@@ -3,14 +3,19 @@ import { Animated, View, Pressable } from "react-native";
 import { Tabs } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LayoutDashboard, ReceiptText, PieChart, MoreHorizontal } from "lucide-react-native";
+import { LayoutDashboard, ReceiptText, PieChart, MoreHorizontal, Plus } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/theme/ThemeProvider";
 import { usePressScale } from "@/theme/usePressScale";
 
-export type BottomNavProps = NonNullable<ComponentProps<typeof Tabs>["tabBar"]> extends (props: infer P) => unknown
+type TabsBarProps = NonNullable<ComponentProps<typeof Tabs>["tabBar"]> extends (props: infer P) => unknown
   ? P
   : never;
+
+export interface BottomNavProps extends TabsBarProps {
+  onQuickAddPress?: () => void;
+  onQuickAddLongPress?: () => void;
+}
 
 interface TabItemConfig {
   name: string;
@@ -78,6 +83,54 @@ function NavTabItem({
   );
 }
 
+function CenterQuickAddButton({
+  onPress,
+  onLongPress,
+}: {
+  onPress?: () => void;
+  onLongPress?: () => void;
+}) {
+  const { theme } = useTheme();
+  const { animatedStyle, onPressIn, onPressOut } = usePressScale(0.92);
+
+  return (
+    <View className="flex-1 items-center justify-center">
+      <Animated.View style={animatedStyle}>
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            onPress?.();
+          }}
+          onLongPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            onLongPress?.();
+          }}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          accessibilityRole="button"
+          accessibilityLabel="Quick add"
+          accessibilityHint="Tap to choose an entry type, or long press for your last-used type"
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: theme.primary,
+            alignItems: "center",
+            justifyContent: "center",
+            shadowColor: "#000000",
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: theme.mode === "dark" ? 0.35 : 0.16,
+            shadowRadius: 6,
+            elevation: 4,
+          }}
+        >
+          <Plus size={24} color={theme.onPrimary} strokeWidth={2.4} />
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
 /** Hidden detail routes light up the tab they were opened from; anything else unlisted lives
  * under More (settings, reports, goals, ...). */
 const PARENT_TAB: Record<string, string> = {
@@ -91,11 +144,45 @@ function activeTabName(routeName: string): string {
   return PARENT_TAB[routeName] ?? "more";
 }
 
-/** Stitch bottom nav: 4 tabs on a 90% opaque surface with a hairline top edge. Glass blur
- * is approximated with translucency because expo-blur was dropped to keep the APK small. */
-export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
+/** Stitch bottom nav: 4 tabs + center "+" Quick Add FAB on a 90% opaque surface with hairline top edge. */
+export function BottomNav({ state, descriptors, navigation, onQuickAddPress, onQuickAddLongPress }: BottomNavProps) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+
+  const visibleRoutes = state.routes.filter((route) => {
+    const { options } = descriptors[route.key];
+    const href = (options as { href?: string | null })?.href;
+    return href !== null && Boolean(TAB_CONFIGS[route.name]);
+  });
+
+  const renderTab = (route: (typeof state.routes)[number]) => {
+    const config = TAB_CONFIGS[route.name]!;
+    const isFocused = activeTabName(state.routes[state.index]?.name ?? "") === route.name;
+
+    const onPress = () => {
+      const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (isFocused || event.defaultPrevented) return;
+      Haptics.selectionAsync().catch((error: unknown) => {
+        if (__DEV__) console.warn("Haptics unavailable", error);
+      });
+      navigation.navigate(route.name, route.params);
+    };
+
+    const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
+
+    return (
+      <NavTabItem
+        key={route.key}
+        config={config}
+        isFocused={isFocused}
+        onPress={onPress}
+        onLongPress={onLongPress}
+      />
+    );
+  };
+
+  const leftTabs = visibleRoutes.slice(0, 2);
+  const rightTabs = visibleRoutes.slice(2);
 
   return (
     <View
@@ -110,35 +197,9 @@ export function BottomNav({ state, descriptors, navigation }: BottomNavProps) {
       }}
     >
       <View className="flex-row items-center">
-        {state.routes.map((route) => {
-          const { options } = descriptors[route.key];
-          const href = (options as { href?: string | null })?.href;
-          const config = TAB_CONFIGS[route.name];
-          if (href === null || !config) return null;
-
-          const isFocused = activeTabName(state.routes[state.index]?.name ?? "") === route.name;
-
-          const onPress = () => {
-            const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-            if (isFocused || event.defaultPrevented) return;
-            Haptics.selectionAsync().catch((error: unknown) => {
-              if (__DEV__) console.warn("Haptics unavailable", error);
-            });
-            navigation.navigate(route.name, route.params);
-          };
-
-          const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
-
-          return (
-            <NavTabItem
-              key={route.key}
-              config={config}
-              isFocused={isFocused}
-              onPress={onPress}
-              onLongPress={onLongPress}
-            />
-          );
-        })}
+        {leftTabs.map(renderTab)}
+        <CenterQuickAddButton onPress={onQuickAddPress} onLongPress={onQuickAddLongPress} />
+        {rightTabs.map(renderTab)}
       </View>
     </View>
   );

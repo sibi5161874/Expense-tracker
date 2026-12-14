@@ -6,7 +6,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Settings, Sliders, CreditCard, LogOut, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAiChatContext } from "@/contexts/AiChatContext";
 import { useAvatarUrl } from "@/hooks/useAvatarUrl";
+import { useOrblingPalette } from "@/hooks/useOrblingPalette";
+import { Orbling } from "@/components/orbling";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -26,6 +29,8 @@ import { APP_BRANDING } from "@repo/shared/config";
  */
 export function MobileHeader() {
   const { user, signOut } = useAuth();
+  const { open, mood, isHiddenRoute, hasOpenModal, handleTap, handleClose, handleHover } = useAiChatContext();
+  const palette = useOrblingPalette();
   const router = useRouter();
   const avatarUrl = useAvatarUrl();
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -55,8 +60,20 @@ export function MobileHeader() {
           </span>
         </Link>
 
-        {/* Right: Signature Profile Avatar Dropdown */}
-        <DropdownMenu>
+        {/* Right: Orbling AI Orb + Signature Profile Avatar Dropdown */}
+        <div className="flex items-center gap-2">
+          {!isHiddenRoute && !hasOpenModal && (
+            <button
+              type="button"
+              onClick={open ? handleClose : handleTap}
+              onMouseEnter={handleHover}
+              aria-label={open ? "Close KashMap Assistant" : "Open KashMap Assistant"}
+              className="flex size-9 items-center justify-center rounded-full outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Orbling mood={mood} size={32} palette={palette} heat label="KashMap Assistant" />
+            </button>
+          )}
+          <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="User Profile Menu"
             className="flex size-9 items-center justify-center transition-transform active:scale-95 outline-none"
@@ -104,6 +121,7 @@ export function MobileHeader() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </header>
 
       <ConfirmDialog

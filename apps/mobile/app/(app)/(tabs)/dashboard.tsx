@@ -3,7 +3,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Percent, PiggyBank, Plus, ReceiptText, Sparkles } from "lucide-react-native";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Percent, PiggyBank, ReceiptText, Sparkles } from "lucide-react-native";
 import { useMonthlyOverview, useTransactions } from "@/hooks/useTransactions";
 import { useMonthlyTrend } from "@/hooks/useMonthlyTrend";
 import { useNetWorth } from "@/hooks/useNetWorth";
@@ -16,7 +16,6 @@ import { getFinancialYear } from "@repo/shared/logic";
 import { AppText } from "@/components/common/AppText";
 import { AmountText, useMoneyFormatter } from "@/components/common/AmountText";
 import { AppHeader } from "@/components/common/AppHeader";
-import { Fab } from "@/components/common/Fab";
 import { InlineAlert } from "@/components/common/InlineAlert";
 import { Skeleton, SkeletonCard } from "@/components/common/Skeleton";
 import { NetWorthHero, type SummaryKey } from "@/components/dashboard/NetWorthHero";
@@ -265,15 +264,6 @@ export default function DashboardScreen() {
           </>
         ) : null}
       </ScrollView>
-
-      <View pointerEvents="box-none" style={{ position: "absolute", right: 16, bottom: 20 }}>
-        <Fab
-          icon={<Plus size={24} color={theme.onPrimary} />}
-          onPress={() => router.push("/quick-add")}
-          accessibilityLabel="Quick add a transaction"
-          style={{ height: 56, minWidth: 56 }}
-        />
-      </View>
     </SafeAreaView>
   );
 }

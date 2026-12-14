@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useOrblingMood } from '@/hooks/useOrblingMood';
+import { useAiChatContext } from '@/contexts/AiChatContext';
 import { getStoredGroqKey, getStoredGroqModel } from '@/lib/groqStorage';
 import { loadChatHistory, saveChatHistory } from '@/lib/aiChatStorage';
 import { estimatePromptTokens, shouldWarnTokenLimit, type GroqRateLimitUsage } from '@repo/shared/logic';
@@ -53,9 +52,7 @@ async function* readChatStream(body: ReadableStream<Uint8Array>): AsyncGenerator
  * (what the assistant actually checked this turn — real tool calls, never a fixed list).
  */
 export function AiChatWidget() {
-  const pathname = usePathname();
-  const [hasOpenModal, setHasOpenModal] = useState(false);
-  const [open, setOpen] = useState(false);
+  const { open, mood, isHiddenRoute, hasOpenModal, act, handleTap, handleClose, handleHover } = useAiChatContext();
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory());
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +61,6 @@ export function AiChatWidget() {
   const [usage, setUsage] = useState<GroqRateLimitUsage | null>(null);
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
   const [pendingTokenWarningText, setPendingTokenWarningText] = useState<string | null>(null);
-  const [mood, act] = useOrblingMood('idle');
 
   useEffect(() => {
     saveChatHistory(messages);
@@ -96,48 +92,11 @@ export function AiChatWidget() {
     };
   }, [open]);
 
-  useEffect(() => {
-    const checkModal = () => {
-      const dialog = document.querySelector('[role="dialog"]:not([data-chat-panel="true"]), [data-slot="dialog-content"]');
-      setHasOpenModal(!!dialog);
-    };
-    checkModal();
-    const observer = new MutationObserver(checkModal);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
-    return () => observer.disconnect();
-  }, []);
-
-  const isHiddenRoute =
-    pathname?.startsWith('/settings') ||
-    pathname?.startsWith('/config') ||
-    pathname?.startsWith('/auth') ||
-    pathname === '/login' ||
-    pathname === '/signup' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password';
-
   if (isHiddenRoute || hasOpenModal) {
     return null;
   }
 
   const isBusy = mood === 'thinking' || mood === 'reading';
-
-  function handleHover() {
-    act({ type: 'HOVERED' });
-  }
-
-  function handleTap() {
-    act({ type: 'TAP' });
-    setTimeout(() => {
-      setOpen(true);
-      act({ type: 'OPENED' });
-    }, 400);
-  }
-
-  function handleClose() {
-    setOpen(false);
-    act({ type: 'CLOSED' });
-  }
 
   function handleInputChange(value: string) {
     setInput(value);
