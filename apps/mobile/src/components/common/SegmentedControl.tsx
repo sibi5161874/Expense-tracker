@@ -84,7 +84,8 @@ export function SegmentedControl({
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            className="h-full flex-1 items-center justify-center rounded-full px-3"
+            className="h-full flex-1 items-center justify-center rounded-full"
+            style={{ paddingHorizontal: size === "sm" ? 4 : 12 }}
           >
             <AppText
               className={active ? "text-sm font-semibold" : "text-sm font-medium"}
