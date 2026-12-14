@@ -1,5 +1,5 @@
 import { Linking, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heart } from "lucide-react-native";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
@@ -12,10 +12,11 @@ const POINTS = ["No ads and no selling of your data", "Server, database and pric
 /** Donations are taken on the web page (UPI QR and Buy Me a Coffee) so payment details live in one place. */
 export default function DonateScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack title="Donate" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View className="gap-5 rounded-card border border-outline-variant bg-surface-container-lowest p-5">
           <View className="size-12 items-center justify-center rounded-icon-badge" style={{ backgroundColor: theme.secondaryContainer }}>
             <Heart size={22} color={theme.onSecondaryContainer} />

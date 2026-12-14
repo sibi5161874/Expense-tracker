@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ChevronRight, FileText } from "lucide-react-native";
 import { REPORT_COUNT, REPORT_SECTIONS } from "@/components/reports/reportRegistry";
@@ -13,12 +13,13 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 export default function ReportsHubScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const hero = heroColors(theme);
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack title="Reports" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 24 }} showsVerticalScrollIndicator={false}>
         <View className="gap-4 rounded-card p-5" style={{ backgroundColor: hero.bg, borderWidth: theme.mode === "dark" ? 1 : 0, borderColor: theme.outlineVariant }}>
           <View className="flex-row items-start justify-between gap-3">
             <View className="flex-1 gap-2">

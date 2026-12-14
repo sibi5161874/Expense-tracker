@@ -140,7 +140,7 @@ export default function MoreScreen() {
         actions={version ? <AppText variant="monoSm" className="px-2 text-on-surface-variant">{`v${version}`}</AppText> : null}
       />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40, gap: 24 }} showsVerticalScrollIndicator={false}>
         <View className="gap-4 rounded-card border border-outline-variant bg-surface-container-lowest p-5">
           <Pressable
             onPress={() => router.push(isAnonymous ? "/settings" : "/billing")}

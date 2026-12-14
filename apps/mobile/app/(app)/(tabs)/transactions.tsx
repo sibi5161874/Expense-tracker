@@ -25,6 +25,7 @@ import { TransactionsCalendarView } from "@/components/transactions/Transactions
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
 import { BankStatementImportSheet } from "@/components/shared/BankStatementImportSheet";
 import { useEntitlements } from "@/hooks/useEntitlements";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type FilterKey = "All" | "Expense" | "Income" | "Transfer";
@@ -61,6 +62,7 @@ export default function TransactionsScreen() {
   const { createTransaction, updateTransaction, deleteTransaction } = useTransactions({ page: 0 });
   const { income, expense, netSavings } = useMonthlyOverview(formatMonth(new Date()));
   const list = useTransactionsList({ type: FILTER_TYPE[filter], search, page, pageSize });
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(list.refetch);
 
   const dayGroups = useMemo(() => groupByDay(list.data), [list.data]);
   const hasQuery = search.trim().length > 0 || filter !== "All";
@@ -190,7 +192,7 @@ export default function TransactionsScreen() {
       </View>
 
       {viewMode === "calendar" ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
+        <ScrollView className="flex-1" bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
           <TransactionsCalendarView />
         </ScrollView>
       ) : (
@@ -199,8 +201,8 @@ export default function TransactionsScreen() {
           error={list.error}
           hasQuery={hasQuery}
           groups={dayGroups}
-          refreshing={list.isFetching && !list.isLoading}
-          onRefresh={list.refetch}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
           onEdit={openEdit}
           onDelete={setDeleteTargetId}
           onAdd={() => setSheet({ mode: "create" })}
@@ -289,7 +291,7 @@ function TransactionList({ isLoading, error, hasQuery, groups, refreshing, onRef
   }
   if (groups.length === 0) {
     return (
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96 }}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {hasQuery ? (
           <EmptyState illustration="searchEmpty" primaryAction={{ label: "Clear search and filters", onPress: onClear }} />
         ) : (

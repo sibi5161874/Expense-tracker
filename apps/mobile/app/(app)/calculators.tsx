@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { calculateLumpsumFutureValue, calculatePnL, calculateSipFutureValue, calculateWAC } from "@repo/shared/logic";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
@@ -198,6 +198,7 @@ const BODY: Record<CalcType, () => ReactNode> = {
 
 export default function CalculatorsScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [active, setActive] = useState<CalcType>("sip");
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
@@ -209,7 +210,7 @@ export default function CalculatorsScreen() {
           ))}
         </ScrollView>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {BODY[active]()}
       </ScrollView>
     </SafeAreaView>

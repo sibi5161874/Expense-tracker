@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Car, HeartPulse, Plus, Shield, ShieldCheck, type LucideIcon } from "lucide-react-native";
 import type { InsurancePolicyInput } from "@repo/shared/schemas";
 import type { InsurancePolicy } from "@repo/shared/types";
 import { useInsurancePolicies } from "@/hooks/useInsurancePolicies";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -85,9 +86,11 @@ function PolicyRow({ policy, today, onPress }: { policy: InsurancePolicy; today:
 
 export default function InsuranceScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const money = useMoneyFormatter();
   const today = isoDaysAgo(0);
   const { data, isLoading, error, refetch, createInsurancePolicy, updateInsurancePolicy, deleteInsurancePolicy } = useInsurancePolicies();
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
   const [sheet, setSheet] = useState<SheetState>({ open: false });
   const [pendingDelete, setPendingDelete] = useState<InsurancePolicy | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -188,9 +191,9 @@ export default function InsuranceScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refetch()} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {notice ? <InlineAlert tone="error">{notice}</InlineAlert> : null}
         {body()}

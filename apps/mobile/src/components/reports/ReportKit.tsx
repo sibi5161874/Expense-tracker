@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, usePathname, type Href } from "expo-router";
 import { ChevronRight, FileSpreadsheet, FileText, Lock } from "lucide-react-native";
 import { useEntitlements } from "@/hooks/useEntitlements";
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { InlineAlert } from "@/components/common/InlineAlert";
 import { SkeletonCard, SkeletonList } from "@/components/common/Skeleton";
 import { REPORT_SWITCHER } from "@/components/reports/reportRegistry";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 export type Tone = "default" | "positive" | "negative" | "muted" | "warning";
@@ -47,6 +48,8 @@ function slugify(title: string): string {
 /** Compact PDF / CSV pills for the header. Pro-gated by the `reportExport` feature, like web. */
 export function ReportExportActions({ title, description, sheets }: { title: string; description: string; sheets: ExcelSheet[] }) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const { hasFeature } = useEntitlements();
   const canExport = hasFeature("reportExport");
   const [busy, setBusy] = useState<"pdf" | "csv" | null>(null);
@@ -179,6 +182,8 @@ export function ReportScaffold({
   children,
 }: ReportScaffoldProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
 
   function body() {
     if (isLoading) {
@@ -231,9 +236,13 @@ export function ReportScaffold({
       />
       <ReportSwitcher />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={theme.primary} /> : undefined}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />
+          ) : undefined
+        }
       >
         {scope ? (
           <AppText variant="bodyMd" className="px-1 text-on-surface-variant">
@@ -277,6 +286,8 @@ interface ReportHeroProps {
 
 export function ReportHero({ eyebrow, value, caption, stats, footer, accessibilityLabel }: ReportHeroProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const c = heroColors(theme);
   const statColor = (tone: Tone | undefined) => {
     if (tone === "positive") return c.positive;
@@ -347,6 +358,8 @@ export interface ReportRowData {
 
 function ReportRowView({ row }: { row: ReportRowData }) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const content = (
     <View className="gap-2.5">
       <View className="flex-row items-center gap-3">
@@ -408,6 +421,8 @@ function ReportRowView({ row }: { row: ReportRowData }) {
 /** Hairline-separated rows in one 24dp card. */
 export function ReportList({ rows, emptyText }: { rows: ReportRowData[]; emptyText?: string }) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   if (rows.length === 0) {
     return emptyText ? (
       <View className="rounded-card border border-outline-variant bg-surface-container-lowest p-5">

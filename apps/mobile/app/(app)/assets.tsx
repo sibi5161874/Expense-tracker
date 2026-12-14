@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,6 +31,7 @@ import { SkeletonList } from "@/components/common/Skeleton";
 import { AssetForm } from "@/components/assets/AssetForm";
 import { useAssetClasses, type AssetClassState } from "@/hooks/useAssetClasses";
 import { useNetWorth } from "@/hooks/useNetWorth";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_COUNT,
@@ -210,19 +211,10 @@ export default function AssetsScreen() {
 
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries());
 
   const editingId = sheet.mode === "edit" ? sheet.id : null;
   const totalAssets = netWorth ? netWorth.netWorth + netWorth.liabilitiesTotal : 0;
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient]);
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
@@ -238,7 +230,7 @@ export default function AssetsScreen() {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 96, gap: 20 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {netWorth ? (
           <View className="gap-4 rounded-card border border-outline-variant bg-surface-container-lowest p-5">

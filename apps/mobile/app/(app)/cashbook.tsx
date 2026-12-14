@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus } from "lucide-react-native";
 import type { CashbookEntry } from "@repo/shared/types";
 import type { CashbookInput } from "@repo/shared/schemas";
 import { useCashbook } from "@/hooks/useCashbook";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useAccounts } from "@/hooks/useAccounts";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
@@ -103,13 +104,14 @@ function netHeadline(net: number, money: (n: number) => string): string {
 
 export default function CashbookScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const money = useMoneyFormatter();
   const { data: accounts } = useAccounts(true);
   const { data: entries, isLoading, error, createCashbook, updateCashbook, deleteCashbook } = useCashbook();
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
   const [confirmDelete, setConfirmDelete] = useState<CashbookEntry | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries());
 
   const allEntries = useMemo(() => entries ?? [], [entries]);
   const people = useMemo(() => buildCashbookPeople(allEntries, isoDaysAgo(0)), [allEntries]);
@@ -122,15 +124,6 @@ export default function CashbookScreen() {
         .filter((e) => e.counterparty.trim().toLowerCase() === openPerson.name.toLowerCase())
         .sort((a, b) => b.date.localeCompare(a.date))
     : [];
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient]);
 
   const editingEntry = sheet.mode === "edit" ? sheet.entry : null;
 
@@ -146,9 +139,9 @@ export default function CashbookScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 20 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {error ? <InlineAlert tone="error">{`Could not load your cashbook: ${error.message}. Pull down to retry.`}</InlineAlert> : null}
 

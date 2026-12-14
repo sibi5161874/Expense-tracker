@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Pencil, Plus } from "lucide-react-native";
 import type { AccountInput, BudgetLimitInput, CategoryInput, RecurringTransactionInput } from "@repo/shared/schemas";
@@ -8,6 +8,7 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
 import { useBudgetLimits } from "@/hooks/useBudgetLimits";
 import { useRecurringTransactions } from "@/hooks/useRecurringTransactions";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { RecurringTransactionSheet } from "@/components/transactions/RecurringTransactionSheet";
 import { formatShortDate } from "@/lib/cashflowReports";
 import { useFxRates } from "@/hooks/useFxRates";
@@ -193,13 +194,18 @@ export default function ConfigScreen() {
   }
 
   function refresh() {
-    void accountsQuery.refetch();
-    void categoriesQuery.refetch();
-    void budgetsQuery.refetch();
-    void recurringQuery.refetch();
-    void allTransactions.refetch();
-    void monthTransactions.refetch();
+    return Promise.all([
+      accountsQuery.refetch(),
+      categoriesQuery.refetch(),
+      budgetsQuery.refetch(),
+      recurringQuery.refetch(),
+      allTransactions.refetch(),
+      monthTransactions.refetch(),
+    ]);
   }
+
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh } = usePullToRefresh(refresh);
 
   function confirmDelete() {
     if (!pendingDelete) return;
@@ -391,9 +397,9 @@ export default function ConfigScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {notice ? <InlineAlert tone="error">{notice}</InlineAlert> : null}
         {loadError ? (

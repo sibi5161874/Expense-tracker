@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Check, Download, Trash2, Database, LogOut } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
@@ -196,6 +196,7 @@ function GroqKeyRow({ onNotice }: { onNotice: (notice: Notice) => void }) {
 
 export default function SettingsScreen() {
   const { theme, setAmoled } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user, isAnonymous, signOut } = useAuth();
   const { preference, setPreference } = useThemePreference();
   const { maskByDefault, setMaskByDefault } = usePrivacy();
@@ -258,7 +259,13 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack title="Settings" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        bounces={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
         {notice ? <InlineAlert tone={notice.tone}>{notice.text}</InlineAlert> : null}
         {isAnonymous ? <AnonymousUpgradeCard /> : null}
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CheckCircle2 } from "lucide-react-native";
 import { feedbackSchema } from "@repo/shared/schemas";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,6 +20,7 @@ const MESSAGE_LIMIT = 5000;
 
 export default function FeedbackScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { user, session, isAnonymous } = useAuth();
   const [kind, setKind] = useState<Kind>("Bug");
   const fullName: unknown = user?.user_metadata?.full_name;
@@ -59,8 +60,8 @@ export default function FeedbackScreen() {
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack title="Feedback" />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+        <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {sent ? (
             <View className="items-center gap-3 rounded-card border border-outline-variant bg-surface-container-lowest p-6">
               <View className="size-12 items-center justify-center rounded-full" style={{ backgroundColor: theme.successSubtle }}>

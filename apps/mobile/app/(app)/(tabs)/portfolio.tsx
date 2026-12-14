@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -35,6 +35,7 @@ import {
 import { WEB_APP_URL } from "@/lib/webApi";
 import { BrokerImportSheet } from "@/components/shared/BrokerImportSheet";
 import { useEntitlements } from "@/hooks/useEntitlements";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useTheme, type ResolvedTheme } from "@/theme/ThemeProvider";
 
 type Panel = "none" | "passive" | "tax" | "heatmap";
@@ -143,7 +144,7 @@ export default function PortfolioScreen() {
   const [showImport, setShowImport] = useState(false);
   const { hasFeature } = useEntitlements();
   const openImport = () => (hasFeature("brokerImport") ? setShowImport(true) : router.push("/billing"));
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries());
 
   const { data: accounts } = useAccounts(true);
   const { data: allInvestments, isLoading, error } = useAllInvestmentLog();
@@ -173,15 +174,6 @@ export default function PortfolioScreen() {
   const visible = filterAndSortHoldings(holdings, filters.includes(filter) ? filter : "All", sort);
   const togglePanel = (next: Panel) => setPanel(panel === next ? "none" : next);
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient]);
-
   const pnlClass = signClass(summary.totalPnl, "text-on-surface");
 
   return (
@@ -202,9 +194,9 @@ export default function PortfolioScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40, gap: 20 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {error ? <InlineAlert tone="error">{`Could not load your investments: ${error.message}. Pull down to retry.`}</InlineAlert> : null}
 

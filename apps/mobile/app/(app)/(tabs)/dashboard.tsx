@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -10,6 +10,7 @@ import { useNetWorth } from "@/hooks/useNetWorth";
 import { useNetWorthSnapshots } from "@/hooks/useNetWorthSnapshots";
 import { useAllInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useGoals } from "@/hooks/useGoals";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { formatMonth } from "@repo/shared/utils";
 import { getFinancialYear } from "@repo/shared/logic";
 
@@ -66,7 +67,7 @@ export default function DashboardScreen() {
   const queryClient = useQueryClient();
   const money = useMoneyFormatter();
   const currentMonth = formatMonth(new Date());
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries());
 
   const {
     income: monthlyIncome,
@@ -111,15 +112,6 @@ export default function DashboardScreen() {
   const isLoading = (overviewLoading || netWorthLoading) && !netWorth;
   const error = overviewError ?? netWorthError;
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient]);
-
   const toTransactions = () => router.push("/transactions");
   const kpiItems: KpiStatItem[] = [
     { label: "Income", icon: ArrowDownLeft, valueTone: monthlyIncome > 0 ? "primary" : "neutral", badgeTone: "primary", value: monthlyIncome, onPress: toTransactions },
@@ -160,9 +152,9 @@ export default function DashboardScreen() {
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack={false} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 120, gap: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40, gap: 20 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {error ? (
           <InlineAlert tone="error">

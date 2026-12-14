@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
@@ -8,6 +8,7 @@ import type { Goal } from "@repo/shared/types";
 import { canAddGoal } from "@repo/shared/logic";
 import { useGoals } from "@/hooks/useGoals";
 import { useEntitlements } from "@/hooks/useEntitlements";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -41,7 +42,6 @@ export default function GoalsScreen() {
   const { data: goals, isLoading, error, createGoal, updateGoal, deleteGoal } = useGoals();
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const ordered = useMemo(() => orderGoals(goals ?? []), [goals]);
   const featured = ordered[0];
@@ -57,14 +57,8 @@ export default function GoalsScreen() {
     setSheet({ mode: "create" });
   };
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries({ queryKey: ["goals"] });
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient]);
+  const insets = useSafeAreaInsets();
+  const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries({ queryKey: ["goals"] }));
 
   const editingGoal = sheet.mode === "edit" ? sheet.goal : null;
 
@@ -80,9 +74,9 @@ export default function GoalsScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 20 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {error ? <InlineAlert tone="error">{`Could not load your goals: ${error.message}. Pull down to retry.`}</InlineAlert> : null}
         {isLoading ? <GoalsSkeleton /> : null}

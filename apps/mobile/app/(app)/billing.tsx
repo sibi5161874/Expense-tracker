@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { AppState, Linking, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check } from "lucide-react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { PAID_TIER_ENABLED, PRICING } from "@repo/shared/config";
@@ -43,6 +43,7 @@ function planCopy(tier: string, trialDaysRemaining: number | null): PlanCopy {
 
 export default function BillingScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { tier, isPro, isLoading, trialDaysRemaining } = useEntitlements();
   const copy = planCopy(tier, trialDaysRemaining);
@@ -60,7 +61,7 @@ export default function BillingScreen() {
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <AppHeader showBack title="Plan & billing" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 96, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
         {isLoading ? (
           <SkeletonCard lines={2} />
         ) : (

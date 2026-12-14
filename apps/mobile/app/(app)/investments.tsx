@@ -1,12 +1,13 @@
 import { Fragment, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ArrowDownLeft, ArrowUpRight, Gift, Plus, Search } from "lucide-react-native";
 import type { InvestmentLogInput } from "@repo/shared/schemas";
 import type { InvestmentLogEntry } from "@repo/shared/types";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useAllInvestmentLog, useInvestmentLog, useInvestmentLogEntry } from "@/hooks/useInvestmentLog";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
@@ -91,8 +92,10 @@ function LogRow({ entry, onPress }: { entry: ListEntry; onPress: () => void }) {
 
 export default function InvestmentsScreen() {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { data: accounts } = useAccounts(true);
   const all = useAllInvestmentLog();
+  const { refreshing, onRefresh } = usePullToRefresh(all.refetch);
   const { createInvestmentLog, updateInvestmentLog, deleteInvestmentLog } = useInvestmentLog();
   const [filter, setFilter] = useState<LogFilter>("all");
   const [query, setQuery] = useState("");
@@ -224,10 +227,10 @@ export default function InvestmentsScreen() {
         </View>
       ) : null}
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: Math.max(insets.bottom, 16) + 32, gap: 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void all.refetch()} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} progressViewOffset={8} />}
       >
         {notice ? <InlineAlert tone="error">{notice}</InlineAlert> : null}
         {sheet.kind === "edit" && editing.error ? (
