@@ -6,8 +6,9 @@ commands and architecture; this file covers what's specific to the mobile app.
 ## APK size budget
 
 **Target: 35–40 MB** release APK/AAB (down from an unoptimized ~120 MB universal build).
-CI enforces a **42 MB** hard ceiling — [`android-build.yml`](../../.github/workflows/android-build.yml)
-fails the build if the assembled release APK exceeds it.
+CI enforces a **40 MB** hard ceiling — [`android-build.yml`](../../.github/workflows/android-build.yml)
+and [`android-develop.yml`](../../.github/workflows/android-develop.yml) fail the build if the
+assembled release APK exceeds it.
 
 What keeps it in budget, enforced by `app.json` / `eas.json`:
 
@@ -41,7 +42,7 @@ What keeps it in budget, enforced by `app.json` / `eas.json`:
    cd apps/mobile/android
    ./gradlew assembleRelease
    ```
-   then compare `app/build/outputs/apk/release/app-release.apk`'s size against 42 MB.
+   then compare `app/build/outputs/apk/release/app-release.apk`'s size against 40 MB.
 
 See `MOBILE_APK_PLAN.md` at the repo root for the full phased history of how the app got to this
 budget, and the root `MOBILE_ROADMAP.md` for current feature-parity status against `apps/web`.

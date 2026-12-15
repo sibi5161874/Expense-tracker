@@ -286,10 +286,11 @@ current plan.
   `quick-add.tsx` with the right preset) is still outstanding before shipping.
 - **Phase 7 (CI size gate + docs) — DONE.** `.github/workflows/android-build.yml` (the
   workflow that actually assembles a signed release APK — not `ci.yml`, which doesn't build
-  Android) now fails the build if the APK exceeds 42 MB. Budget + bloat-diagnosis steps
-  documented in `apps/mobile/README.md`. Note: this workflow only runs on push to
-  `main`/`master` and on `v*` tags, not on pull requests, so the gate currently catches bloat
-  before a release, not before a PR merges — extending it to PRs would mean every PR triggers
+  Android) now fails the build if the APK exceeds 40 MB; `android-develop.yml` enforces the
+  same 35–40 MB budget on pushes to `develop`. Budget + bloat-diagnosis steps documented in
+  `apps/mobile/README.md`. Note: these workflows only run on push (`main`/`master`/`develop`/
+  `ui/ocean-slate-minimal` and `v*` tags), not on pull requests, so the gate currently catches
+  bloat before a release, not before a PR merges — extending it to PRs would mean every PR triggers
   a full signed Gradle build, a CI-cost tradeoff left for a separate decision.
 - **Phase 8 (CLAUDE.md update) — DONE.** See root `CLAUDE.md`'s Commands/Mobile parity
   sections.

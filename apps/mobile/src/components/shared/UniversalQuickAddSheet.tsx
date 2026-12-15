@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
@@ -19,6 +19,8 @@ import { useInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useCashbook } from "@/hooks/useCashbook";
 import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
+import { buildCashbookPeople } from "@/lib/cashbookPeople";
+import { isoDaysAgo } from "@/lib/transactionSheet";
 
 export type QuickAddOptionType = "transaction" | "investment" | "cashbook" | "quick-type";
 
@@ -108,7 +110,8 @@ export function UniversalQuickAddSheet({
   const { data: categories } = useCategories();
   const { createTransaction } = useTransactions({ page: 0 });
   const { createInvestmentLog } = useInvestmentLog({});
-  const { createCashbook, names } = useCashbook({});
+  const { data: cashbookEntries, createCashbook } = useCashbook({});
+  const names = useMemo(() => buildCashbookPeople(cashbookEntries ?? [], isoDaysAgo(0)).map((p) => p.name), [cashbookEntries]);
   const [error, setError] = useState<string | null>(null);
 
   async function notifySuccess() {

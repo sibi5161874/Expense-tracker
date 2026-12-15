@@ -48,8 +48,6 @@ function slugify(title: string): string {
 /** Compact PDF / CSV pills for the header. Pro-gated by the `reportExport` feature, like web. */
 export function ReportExportActions({ title, description, sheets }: { title: string; description: string; sheets: ExcelSheet[] }) {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const { hasFeature } = useEntitlements();
   const canExport = hasFeature("reportExport");
   const [busy, setBusy] = useState<"pdf" | "csv" | null>(null);
@@ -286,8 +284,6 @@ interface ReportHeroProps {
 
 export function ReportHero({ eyebrow, value, caption, stats, footer, accessibilityLabel }: ReportHeroProps) {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const c = heroColors(theme);
   const statColor = (tone: Tone | undefined) => {
     if (tone === "positive") return c.positive;
@@ -358,8 +354,6 @@ export interface ReportRowData {
 
 function ReportRowView({ row }: { row: ReportRowData }) {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   const content = (
     <View className="gap-2.5">
       <View className="flex-row items-center gap-3">
@@ -421,8 +415,6 @@ function ReportRowView({ row }: { row: ReportRowData }) {
 /** Hairline-separated rows in one 24dp card. */
 export function ReportList({ rows, emptyText }: { rows: ReportRowData[]; emptyText?: string }) {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(onRefresh);
   if (rows.length === 0) {
     return emptyText ? (
       <View className="rounded-card border border-outline-variant bg-surface-container-lowest p-5">

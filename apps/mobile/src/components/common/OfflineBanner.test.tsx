@@ -153,7 +153,9 @@ describe("OfflineBanner", () => {
       screen.getByText("Offline • Changes will sync automatically")
     ).toBeOnTheScreen();
 
-    fireEvent.press(screen.getByLabelText("Dismiss notice"));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Dismiss notice"));
+    });
     expect(
       screen.queryByText("Offline • Changes will sync automatically")
     ).toBeNull();

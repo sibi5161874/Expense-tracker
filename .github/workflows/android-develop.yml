@@ -1,0 +1,169 @@
+name: Android Develop Build & Release
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-develop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    name: Build & Release Android APK (develop)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.11.0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck shared + mobile (fail fast)
+        run: |
+          pnpm --filter shared typecheck
+          pnpm --filter mobile typecheck
+
+      - name: Set up Java JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Accept Android SDK Licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Expo Prebuild (Generate Android native project)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --clean
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://wkfyfslgfpcybyajjndl.supabase.co' }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZnlmc2xnZnBjeWJ5YWpqbmRsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2OTQ1NzEsImV4cCI6MjA5OTI3MDU3MX0.grButg-0T-WfoPVwYDqxzaGejz_pmb2nzDk6fdj6Q4s' }}
+          EXPO_PUBLIC_WEB_APP_URL: ${{ secrets.EXPO_PUBLIC_WEB_APP_URL || 'https://web-six-beta-34.vercel.app' }}
+
+      - name: Prepare Signing Keystore
+        id: keystore
+        run: |
+          mkdir -p apps/mobile/android/app
+          KEYSTORE_FILE="$GITHUB_WORKSPACE/apps/mobile/android/app/release.keystore"
+
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "Using custom KEYSTORE_BASE64 from GitHub Secrets..."
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_FILE"
+            echo "STORE_PASS=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+            echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
+            echo "KEY_PASS=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+          else
+            echo "No custom keystore found in secrets. Auto-generating CI release signing keystore..."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -alias kashmap-release \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "kashmap_ci_pass_123" \
+              -keypass "kashmap_ci_pass_123" \
+              -dname "CN=KashMap, OU=Mobile, O=KashMap, L=SanFrancisco, S=CA, C=US"
+            echo "STORE_PASS=kashmap_ci_pass_123" >> $GITHUB_ENV
+            echo "KEY_ALIAS=kashmap-release" >> $GITHUB_ENV
+            echo "KEY_PASS=kashmap_ci_pass_123" >> $GITHUB_ENV
+          fi
+
+      - name: Configure Gradle Wrapper permissions
+        run: chmod +x apps/mobile/android/gradlew
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Release APK with Gradle
+        working-directory: apps/mobile/android
+        run: |
+          KEYSTORE_PATH="$GITHUB_WORKSPACE/apps/mobile/android/app/release.keystore"
+          ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=512m" \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
+            -Pandroid.injected.signing.store.password="$STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS" \
+            -Pandroid.injected.signing.v1-signing-enabled=true \
+            -Pandroid.injected.signing.v2-signing-enabled=true
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://wkfyfslgfpcybyajjndl.supabase.co' }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZnlmc2xnZnBjeWJ5YWpqbmRsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2OTQ1NzEsImV4cCI6MjA5OTI3MDU3MX0.grButg-0T-WfoPVwYDqxzaGejz_pmb2nzDk6fdj6Q4s' }}
+          EXPO_PUBLIC_WEB_APP_URL: ${{ secrets.EXPO_PUBLIC_WEB_APP_URL || 'https://web-six-beta-34.vercel.app' }}
+
+      - name: Determine Release Metadata & Prepare APK
+        id: release_meta
+        run: |
+          VERSION=$(node -p "require('./apps/mobile/app.json').expo.version")
+          SHORT_SHA="${GITHUB_SHA::7}"
+          APK_RAW=$(find apps/mobile/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+
+          if [ -z "$APK_RAW" ]; then
+            echo "::error::No APK file generated!"
+            exit 1
+          fi
+
+          DIST_DIR="apps/mobile/android/app/build/outputs/dist"
+          mkdir -p "$DIST_DIR"
+          OUTPUT_APK="$DIST_DIR/kashmap-develop-${SHORT_SHA}.apk"
+          cp "$APK_RAW" "$OUTPUT_APK"
+
+          echo "apk_path=$OUTPUT_APK" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+          echo "Prepared APK at: $OUTPUT_APK"
+
+      - name: Enforce APK size budget (35-40 MB)
+        run: |
+          APK_PATH="${{ steps.release_meta.outputs.apk_path }}"
+          MIN_BYTES=$((35 * 1024 * 1024))
+          MAX_BYTES=$((40 * 1024 * 1024))
+          ACTUAL_BYTES=$(stat -c%s "$APK_PATH")
+          ACTUAL_MB=$(awk "BEGIN { printf \"%.1f\", $ACTUAL_BYTES / 1024 / 1024 }")
+          echo "Develop APK: ${ACTUAL_MB} MB (budget: 35-40 MB)"
+          echo "### Develop APK size: ${ACTUAL_MB} MB" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ACTUAL_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "::error::Develop APK is ${ACTUAL_MB} MB, over the 40 MB ceiling. See apps/mobile/README.md (APK size budget) for how to diagnose bloat."
+            exit 1
+          fi
+          if [ "$ACTUAL_BYTES" -lt "$MIN_BYTES" ]; then
+            echo "::warning::Develop APK is ${ACTUAL_MB} MB, under the 35 MB target. Not failing: a smaller APK is not a defect."
+          fi
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kashmap-develop-apk-${{ github.sha }}
+          path: ${{ steps.release_meta.outputs.apk_path }}
+          retention-days: 30
+
+      - name: Publish Pre-Release on GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: develop-${{ github.run_number }}
+          name: Develop Build #${{ github.run_number }} (${{ steps.release_meta.outputs.short_sha }})
+          files: ${{ steps.release_meta.outputs.apk_path }}
+          draft: false
+          prerelease: true
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
