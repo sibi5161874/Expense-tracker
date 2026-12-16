@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Image, Pressable, ScrollView, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
   ArrowLeft,
@@ -8,7 +8,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  IndianRupee,
   LogOut,
   MessageSquare,
   Settings,
@@ -22,6 +21,8 @@ import { BottomSheet } from "@/components/common/BottomSheet";
 import { Dialog } from "@/components/common/Dialog";
 import { IconButton } from "@/components/common/IconButton";
 import { usePrivacy } from "@/lib/privacy";
+
+const BRAND_LOGO = require("../../../assets/logo.webp");
 
 interface AppHeaderProps {
   /** Page title. Omit on the dashboard to show the KashMap brand lockup. */
@@ -104,13 +105,12 @@ export function AppHeader({ title, subtitle, showBack, onBack, actions }: AppHea
             <IconButton onPress={handleBack} accessibilityLabel="Go back" icon={<ArrowLeft size={22} color={theme.onSurface} />} />
           )}
           {isBrand && (
-            <View
-              className="h-8 w-8 items-center justify-center rounded-md"
-              style={{ backgroundColor: theme.primary }}
+            <Image
+              source={BRAND_LOGO}
+              className="h-8 w-8 rounded-md"
+              accessibilityIgnoresInvertColors
               importantForAccessibility="no-hide-descendants"
-            >
-              <IndianRupee size={18} color={theme.onPrimary} strokeWidth={2.25} />
-            </View>
+            />
           )}
           <View className="min-w-0 flex-1">
             <AppText variant="titleMd" numberOfLines={1}>

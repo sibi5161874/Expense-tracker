@@ -11,6 +11,27 @@ import {
 } from '@repo/shared/queries/investmentLog';
 import type { InvestmentLogInput } from '@repo/shared/schemas';
 import { invalidateBalanceSensitiveQueries } from '@/lib/invalidateBalanceSensitiveQueries';
+import { insertIntoMatchingListCaches } from '@/lib/optimisticListCache';
+
+/** Decides whether a newly-created investment-log entry belongs in one cached
+ * `['investmentLog'|'allInvestmentLog', userId, ...]` query, from that query's own key — see
+ * optimisticListCache.ts. `['allInvestmentLog', userId]` carries no page/filter, so it always
+ * belongs there (it's meant to show everything); `['investmentLog', userId, opts]` and its
+ * `'list'`-suffixed variant only accept the new row on page 0 of a matching (or unset) type. */
+export function investmentLogBelongsInCachedQuery(key: readonly unknown[], newEntry: InvestmentLogInput): boolean {
+  if (key[0] === 'allInvestmentLog') return true;
+  if (key[2] === 'list') {
+    const filters = key[3] as { action?: string; asset_type?: string; search?: string } | undefined;
+    const page = key[4] as number | undefined;
+    if ((page ?? 0) !== 0) return false;
+    if (filters?.search) return false;
+    if (filters?.action && filters.action !== newEntry.action) return false;
+    if (filters?.asset_type && filters.asset_type !== newEntry.asset_type) return false;
+    return true;
+  }
+  const opts = key[2] as { page?: number } | undefined;
+  return (opts?.page ?? 0) === 0;
+}
 
 /** Mirrors apps/web/src/hooks/useInvestmentLog.ts. */
 export function useInvestmentLog(opts: { page?: number; pageSize?: number } = {}) {
@@ -55,14 +76,12 @@ export function useInvestmentLog(opts: { page?: number; pageSize?: number } = {}
         ...newEntry,
       };
 
-      queryClient.setQueriesData({ queryKey: ['investmentLog', userId] }, (old: unknown) => {
-        if (!Array.isArray(old)) return old;
-        return [optimisticItem, ...old];
-      });
-      queryClient.setQueriesData({ queryKey: ['allInvestmentLog', userId] }, (old: unknown) => {
-        if (!Array.isArray(old)) return old;
-        return [optimisticItem, ...old];
-      });
+      insertIntoMatchingListCaches(queryClient, ['investmentLog', userId], optimisticItem, (key) =>
+        investmentLogBelongsInCachedQuery(key, newEntry)
+      );
+      insertIntoMatchingListCaches(queryClient, ['allInvestmentLog', userId], optimisticItem, (key) =>
+        investmentLogBelongsInCachedQuery(key, newEntry)
+      );
 
       return { prevLog, prevAll };
     },

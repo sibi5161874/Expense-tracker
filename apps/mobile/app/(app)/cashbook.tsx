@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus } from "lucide-react-native";
 import type { CashbookEntry } from "@repo/shared/types";
 import type { CashbookInput } from "@repo/shared/schemas";
-import { useCashbook } from "@/hooks/useCashbook";
+import { useAllCashbook, useCashbook } from "@/hooks/useCashbook";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useToast } from "@/contexts/ToastContext";
 import { useAccounts } from "@/hooks/useAccounts";
@@ -110,7 +110,8 @@ export default function CashbookScreen() {
   const queryClient = useQueryClient();
   const money = useMoneyFormatter();
   const { data: accounts } = useAccounts(true);
-  const { data: entries, isLoading, error, createCashbook, updateCashbook, deleteCashbook } = useCashbook();
+  const { data: entries, isLoading, error } = useAllCashbook();
+  const { createCashbook, updateCashbook, deleteCashbook } = useCashbook();
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
   const [confirmDelete, setConfirmDelete] = useState<CashbookEntry | null>(null);
   const { refreshing, onRefresh } = usePullToRefresh(() => queryClient.invalidateQueries());

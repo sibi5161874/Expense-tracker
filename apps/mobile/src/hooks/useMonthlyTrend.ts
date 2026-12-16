@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSupabaseClient } from '@/hooks/useSupabaseClient';
@@ -20,12 +21,19 @@ export function useMonthlyTrend(n = 6) {
     staleTime: 60_000,
   });
 
-  const data = (query.data ?? []).map((row) => ({
-    month: row.month,
-    label: new Date(`${row.month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short' }),
-    income: row.income,
-    expense: row.expense,
-  }));
+  // Memoized on query.data itself (not just its presence) so consumers like CashFlowBars,
+  // whose entry animation re-triggers whenever this array's reference changes, don't replay
+  // their "grow in" animation on every unrelated re-render of the screen that calls this hook.
+  const data = useMemo(
+    () =>
+      (query.data ?? []).map((row) => ({
+        month: row.month,
+        label: new Date(`${row.month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short' }),
+        income: row.income,
+        expense: row.expense,
+      })),
+    [query.data]
+  );
 
   return { data, isLoading: query.isLoading };
 }

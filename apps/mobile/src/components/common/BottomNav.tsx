@@ -160,6 +160,9 @@ export function BottomNav({ state, descriptors, navigation, onQuickAddPress, onQ
     const isFocused = activeTabName(state.routes[state.index]?.name ?? "") === route.name;
 
     const onPress = () => {
+      // Dev-only timing for the reported "More tab goes black briefly" symptom — pairs with
+      // the render/mount timing log in more.tsx. Remove once that's diagnosed.
+      if (__DEV__ && route.name === "more") console.log(`[more-tab-timing] tapped @ ${Date.now()}`);
       const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
       if (isFocused || event.defaultPrevented) return;
       Haptics.selectionAsync().catch((error: unknown) => {

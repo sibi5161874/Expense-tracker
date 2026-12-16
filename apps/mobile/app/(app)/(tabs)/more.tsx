@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
@@ -10,6 +11,7 @@ import {
   ChevronRight,
   Flag,
   Heart,
+  LayoutGrid,
   MessageSquare,
   ReceiptText,
   Settings,
@@ -56,6 +58,7 @@ const GROUPS: Array<{ title: string; items: MenuItem[] }> = [
     title: "Workspace & app",
     items: [
       { href: "/config", label: "Accounts & budgets", description: "Bank accounts, categories & limits", icon: SlidersHorizontal },
+      { href: "/widget-settings", label: "Home screen widgets", description: "Add the Quick Log widget & set default accounts", icon: LayoutGrid },
       { href: "/settings", label: "Settings & data export", description: "CSV/JSON backup, privacy & account", icon: Settings },
       { href: "/donate", label: "Donate", description: "Support KashMap development", icon: Heart },
       { href: "/feedback", label: "Feedback", description: "Report a bug or suggest a feature", icon: MessageSquare },
@@ -121,6 +124,17 @@ export default function MoreScreen() {
   const name = displayName(user?.user_metadata);
   const pill = tierPill(tier, trialDaysRemaining, theme);
   const version = Constants.expoConfig?.version;
+
+  // Temporary dev-only timing to track down the reported "More tab goes black for a few
+  // seconds" symptom — no confirmed cause yet (see the production-readiness plan's Bug 6).
+  // Remove once that's diagnosed. __renderedAt is set on every render (cheap); the effect
+  // only fires once this screen has actually committed and painted, so the gap between the
+  // two timestamps (plus how long after the tap this first render log appears) is the number
+  // that matters, not either one alone.
+  if (__DEV__) console.log(`[more-tab-timing] render @ ${Date.now()}`);
+  useEffect(() => {
+    if (__DEV__) console.log(`[more-tab-timing] mounted/committed @ ${Date.now()}`);
+  }, []);
 
   async function handleAppearanceChange(value: string) {
     if (value === "light") {

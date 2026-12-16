@@ -9,7 +9,7 @@ import { useBudgetLimits } from "@/hooks/useBudgetLimits";
 import { useCategories } from "@/hooks/useCategories";
 import { useTransactionsInRange } from "@/hooks/useReportsData";
 import { useGoals } from "@/hooks/useGoals";
-import { useCashbook } from "@/hooks/useCashbook";
+import { useAllCashbook } from "@/hooks/useCashbook";
 import { useMoneyFormatter } from "@/components/common/AmountText";
 import { REPORT_SECTIONS, type ReportHref } from "@/components/reports/reportRegistry";
 import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle, signTone } from "@/components/reports/ReportKit";
@@ -34,7 +34,7 @@ export default function OverallReportScreen() {
   const categories = useCategories();
   const monthTxns = useTransactionsInRange(bounds.from, bounds.to);
   const goals = useGoals();
-  const cashbook = useCashbook();
+  const cashbook = useAllCashbook();
 
   const holdingsSummary = useMemo(() => summarizeHoldings(portfolio.holdings), [portfolio.holdings]);
   const budgets = useMemo(() => buildBudgetRows(limits.data ?? [], categories.data ?? [], monthTxns.data ?? []), [limits.data, categories.data, monthTxns.data]);

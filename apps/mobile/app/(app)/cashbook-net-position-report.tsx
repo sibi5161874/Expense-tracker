@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { router } from "expo-router";
-import { useCashbook } from "@/hooks/useCashbook";
+import { useAllCashbook } from "@/hooks/useCashbook";
 import { useMoneyFormatter } from "@/components/common/AmountText";
 import { ReportHero, ReportList, ReportScaffold, ReportSectionTitle, signTone, type ReportRowData } from "@/components/reports/ReportKit";
 import { buildCashbookPeople, cashbookTotals, type CashbookPerson } from "@/lib/cashbookPeople";
@@ -15,7 +15,7 @@ function personDetail(person: CashbookPerson): string {
 
 export default function CashbookNetPositionReportScreen() {
   const money = useMoneyFormatter();
-  const { data, isLoading, error, refetch } = useCashbook();
+  const { data, isLoading, error, refetch } = useAllCashbook();
   const people = useMemo(() => buildCashbookPeople(data ?? [], isoDaysAgo(0)), [data]);
   const totals = cashbookTotals(people);
   const owesYou = people.filter((p) => p.net > 0);

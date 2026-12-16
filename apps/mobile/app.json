@@ -53,7 +53,7 @@
             {
               "name": "QuickAdd",
               "label": "KashMap Quick Add",
-              "description": "Log an expense or income without opening the app.",
+              "description": "Jump straight into quick-add without opening the app first.",
               "minWidth": "180dp",
               "minHeight": "80dp",
               "targetCellWidth": 3,

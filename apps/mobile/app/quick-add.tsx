@@ -23,6 +23,7 @@ import { useInvestmentLog } from "@/hooks/useInvestmentLog";
 import { useCashbook } from "@/hooks/useCashbook";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { getGroqKey } from "@/lib/quickAddKey";
+import { getWidgetDefaultAccounts, type WidgetDefaultAccounts } from "@/lib/widgetDefaultsStorage";
 import { toTransactionDefaults, toInvestmentDefaults, toCashbookDefaults } from "@/lib/quickAddDefaults";
 import { AppText } from "@/components/common/AppText";
 import { Chip } from "@/components/common/Chip";
@@ -31,6 +32,7 @@ import { Button } from "@/components/common/Button";
 import { AddTransactionSheet } from "@/components/transactions/AddTransactionSheet";
 import { AddInvestmentSheet } from "@/components/investments/AddInvestmentSheet";
 import { AddCashbookSheet } from "@/components/cashbook/AddCashbookSheet";
+import { UniversalQuickAddSheet, type QuickAddOptionType } from "@/components/shared/UniversalQuickAddSheet";
 import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -54,7 +56,7 @@ export default function QuickAddScreen() {
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const { type: presetType } = useLocalSearchParams<{ type?: string }>();
+  const { type: presetType, mode } = useLocalSearchParams<{ type?: string; mode?: string }>();
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
   const { createTransaction } = useTransactions({});
@@ -65,9 +67,12 @@ export default function QuickAddScreen() {
   const [input, setInput] = useState("");
   const [apiKey, setApiKey] = useState<string | undefined>(undefined);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [pickerForm, setPickerForm] = useState<Exclude<QuickAddOptionType, "quick-type"> | null>(null);
+  const [widgetDefaults, setWidgetDefaults] = useState<WidgetDefaultAccounts>({});
 
   useEffect(() => {
     getGroqKey().then(setApiKey);
+    getWidgetDefaultAccounts().then(setWidgetDefaults);
   }, []);
 
   const { parse, result, reset } = useQuickAdd({
@@ -111,7 +116,7 @@ export default function QuickAddScreen() {
     await createTransaction({
       ...data,
       type: isIncomePreset ? "Income" : data.type,
-      from_account_id: data.from_account_id || defaultAccount?.id || "",
+      from_account_id: data.from_account_id || widgetDefaults.transactionAccountId || defaultAccount?.id || "",
     });
     await notifySuccess();
     showToast("Transaction added");
@@ -121,7 +126,7 @@ export default function QuickAddScreen() {
   async function handleSaveInvestment(data: InvestmentLogInput) {
     await createInvestmentLog({
       ...data,
-      linked_account_id: data.linked_account_id ?? defaultAccount?.id ?? null,
+      linked_account_id: data.linked_account_id ?? widgetDefaults.investmentAccountId ?? defaultAccount?.id ?? null,
     });
     await notifySuccess();
     showToast("Investment logged");
@@ -129,7 +134,10 @@ export default function QuickAddScreen() {
   }
 
   async function handleSaveCashbook(data: CashbookInput) {
-    await createCashbook(data);
+    await createCashbook({
+      ...data,
+      account_used_id: data.account_used_id ?? widgetDefaults.cashbookAccountId ?? defaultAccount?.id ?? null,
+    });
     await notifySuccess();
     showToast("Cashbook entry added");
     handleClose();
@@ -143,6 +151,27 @@ export default function QuickAddScreen() {
         reasoning: result.reasoning,
       }
     : undefined;
+
+  // The widget's "+" button opens straight into the same category picker the dashboard's
+  // center FAB uses (UniversalQuickAddSheet), rather than this screen's own text-parse flow —
+  // reused as-is, not rebuilt, since it already is the picker the widget redesign calls for.
+  if (mode === "picker") {
+    return (
+      <UniversalQuickAddSheet
+        visible
+        activeForm={pickerForm}
+        onClosePicker={() => router.back()}
+        onSelectType={(type) => {
+          if (type === "quick-type") {
+            router.replace("/quick-add");
+            return;
+          }
+          setPickerForm(type);
+        }}
+        onCloseForm={() => router.back()}
+      />
+    );
+  }
 
   return (
     <>

@@ -15,9 +15,29 @@ import {
 } from '@repo/shared/queries/transactions';
 import type { TransactionInput } from '@repo/shared/schemas';
 import { invalidateBalanceSensitiveQueries } from '@/lib/invalidateBalanceSensitiveQueries';
+import { insertIntoMatchingListCaches } from '@/lib/optimisticListCache';
 import { isoDaysAgo } from '@/lib/transactionSheet';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Decides whether a newly-created transaction belongs in one cached `['transactions', ...]`
+ * query, from that query's own key — see optimisticListCache.ts. Covers both key shapes this
+ * hook family produces: `['transactions', userId, opts]` (this hook, `opts.page`/`opts.month`)
+ * and `['transactions', userId, 'list', filters, page, pageSize]` (useTransactionsList.ts). */
+export function transactionBelongsInCachedQuery(key: readonly unknown[], newTx: TransactionInput): boolean {
+  if (key[2] === 'list') {
+    const filters = key[3] as { type?: string; search?: string } | undefined;
+    const page = key[4] as number | undefined;
+    if ((page ?? 0) !== 0) return false;
+    if (filters?.search) return false;
+    if (filters?.type && filters.type !== newTx.type) return false;
+    return true;
+  }
+  const opts = key[2] as { page?: number; month?: string } | undefined;
+  if ((opts?.page ?? 0) !== 0) return false;
+  if (opts?.month && newTx.date && !newTx.date.startsWith(opts.month)) return false;
+  return true;
+}
 
 /** Mirrors apps/web/src/hooks/useTransactions.ts. */
 export function useTransactions(opts: { month?: string; page?: number } = {}) {
@@ -60,10 +80,9 @@ export function useTransactions(opts: { month?: string; page?: number } = {}) {
         to_account: null,
       };
 
-      queryClient.setQueriesData({ queryKey: ['transactions', userId] }, (old: unknown) => {
-        if (!Array.isArray(old)) return old;
-        return [optimisticItem, ...old];
-      });
+      insertIntoMatchingListCaches(queryClient, ['transactions', userId], optimisticItem, (key) =>
+        transactionBelongsInCachedQuery(key, newTx)
+      );
 
       return { previousData };
     },

@@ -122,6 +122,45 @@ export async function getCashbookCount(
   return count ?? 0;
 }
 
+const ALL_CASHBOOK_BATCH_SIZE = 1000;
+
+/**
+ * Unpaginated fetch for the Cashbook screen's per-person ledger (net balance, overdue flag,
+ * contact count) — never for a flat paginated list. A person's balance depends on every one
+ * of their entries, not just the most recent page, so this exists for the same reason
+ * `getAllInvestmentLog` does: a fixed page size would silently truncate (and therefore
+ * silently corrupt) the aggregation for any user whose cashbook grows past one page, with no
+ * error to signal it happened. Pages through the table in batches rather than a single
+ * `.limit()` call so it never does that regardless of how large the cashbook gets.
+ */
+export async function getAllCashbook(supabase: SupabaseClient<Database>, userId: string) {
+  const all: NonNullable<Awaited<ReturnType<typeof fetchCashbookBatch>>> = [];
+
+  for (let from = 0; ; from += ALL_CASHBOOK_BATCH_SIZE) {
+    const batch = await fetchCashbookBatch(supabase, userId, from, from + ALL_CASHBOOK_BATCH_SIZE - 1);
+    all.push(...batch);
+    if (batch.length < ALL_CASHBOOK_BATCH_SIZE) break;
+  }
+
+  return all;
+}
+
+function fetchCashbookBatch(supabase: SupabaseClient<Database>, userId: string, from: number, to: number) {
+  return supabase
+    .from('cashbook')
+    .select(`
+      *,
+      account_used:accounts!cashbook_account_used_id_fkey(id, name, type)
+    `)
+    .eq('user_id', userId)
+    .order('date', { ascending: false })
+    .range(from, to)
+    .then(({ data, error }) => {
+      if (error) throw error;
+      return data ?? [];
+    });
+}
+
 export async function getCashbookById(
   supabase: SupabaseClient<Database>,
   userId: string,
