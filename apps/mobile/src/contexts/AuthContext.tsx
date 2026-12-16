@@ -3,6 +3,14 @@ import { Linking } from "react-native";
 import * as ExpoLinking from "expo-linking";
 import type { AuthError, Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { withTimeout } from "@/lib/withTimeout";
+
+/** Bounds the initial session lookup so a cold, offline launch can never hang the splash
+ * screen forever — see withTimeout.ts. getSession() can try to refresh an expired token
+ * over the network; offline, that either rejects (unhandled, previously) or just never
+ * resolves. Either way, after this many ms we fall through to "no session yet" and let
+ * onAuthStateChange correct it later if connectivity returns and a session does arrive. */
+const SESSION_LOOKUP_TIMEOUT_MS = 6_000;
 
 interface AuthContextType {
   user: User | null;
@@ -49,11 +57,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [callbackError, setCallbackError] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    withTimeout(supabase.auth.getSession(), SESSION_LOOKUP_TIMEOUT_MS, { data: { session: null }, error: null }).then(
+      ({ data: { session } }) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      }
+    );
 
     const {
       data: { subscription },

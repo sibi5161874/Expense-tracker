@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, ScrollView, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -61,7 +61,9 @@ export default function TransactionsScreen() {
 
   const { data: accounts } = useAccounts(true);
   const { data: categories } = useCategories();
-  const { createTransaction, updateTransaction, deleteTransaction } = useTransactions({ page: 0 });
+  const { createTransaction, updateTransaction, deleteTransaction, isCreatePaused, isUpdatePaused } = useTransactions({
+    page: 0,
+  });
   const { income, expense, netSavings } = useMonthlyOverview(formatMonth(new Date()));
   const list = useTransactionsList({ type: FILTER_TYPE[filter], search, page, pageSize });
   const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(list.refetch);
@@ -93,6 +95,22 @@ export default function TransactionsScreen() {
       },
     });
   };
+
+  // Shows a calm "saved locally" toast the moment a write gets queued offline, rather than
+  // going quiet until it eventually syncs (or stays silent for a long time if it stays
+  // offline) — mutateAsync's own promise only settles once the write finally succeeds or
+  // permanently fails, so it can't signal "queued" on its own; isPaused is the live state
+  // that can. wasPaused prevents re-toasting on every render while still paused.
+  const wasCreatePaused = useRef(false);
+  const wasUpdatePaused = useRef(false);
+  useEffect(() => {
+    if (isCreatePaused && !wasCreatePaused.current) showToast("Saved locally — will sync when you're back online", { tone: "info" });
+    wasCreatePaused.current = isCreatePaused;
+  }, [isCreatePaused, showToast]);
+  useEffect(() => {
+    if (isUpdatePaused && !wasUpdatePaused.current) showToast("Saved locally — will sync when you're back online", { tone: "info" });
+    wasUpdatePaused.current = isUpdatePaused;
+  }, [isUpdatePaused, showToast]);
 
   const reportFailure = (action: string) => (err: unknown) => {
     const reason = err instanceof Error ? err.message : "the server rejected the change";

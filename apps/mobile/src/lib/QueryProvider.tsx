@@ -6,6 +6,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { AppState, type AppStateStatus } from "react-native";
 import { registerOfflineMutationDefaults } from "@/lib/mutationDefaults";
+import { isRetryableMutationError } from "@/lib/retryableMutationError";
+
+// TanStack Query's mutation retry defaults to 0 — with `networkMode: "offlineFirst"`, a
+// mutation always attempts once regardless of connectivity, but the "paused while offline,
+// resumes automatically" behaviour described below only ever engages *inside a retry*: before
+// each retry it checks onlineManager and pauses instead of attempting if offline. With no
+// retries, a first attempt that fails offline (or in the few seconds right after reconnecting,
+// before DNS/the radio path is actually usable) rejects immediately and permanently — the
+// mutation never reaches a paused state to resume from. A small retry budget is what makes the
+// pause/resume machinery below reachable at all, not an unrelated reliability tweak.
+const MUTATION_RETRY_LIMIT = 3;
+function mutationRetry(failureCount: number, error: unknown): boolean {
+  return failureCount < MUTATION_RETRY_LIMIT && isRetryableMutationError(error);
+}
 
 // React Query's `onlineManager` defaults to browser `online`/`offline` events, which don't
 // exist in React Native — without this, the app never learns connectivity changed, so
@@ -53,6 +67,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
             // entities' offline writes still resume within the same app session, just not
             // across a cold restart, until they're added there too.
             networkMode: "offlineFirst",
+            retry: mutationRetry,
           },
         },
       })

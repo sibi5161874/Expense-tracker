@@ -139,6 +139,10 @@ export function useTransactions(opts: { month?: string; page?: number } = {}) {
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isDeleting: deleteMutation.isPending,
+    // True while the mutation is queued offline (see QueryProvider.tsx's mutation retry/
+    // pause config) — lets the UI say "saved locally, will sync" instead of going quiet.
+    isCreatePaused: createMutation.isPaused,
+    isUpdatePaused: updateMutation.isPaused,
   };
 }
 
