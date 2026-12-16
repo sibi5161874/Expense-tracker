@@ -14,6 +14,7 @@ import { InlineAlert } from "@/components/common/InlineAlert";
 import { NumberField } from "@/components/common/NumberField";
 import { QuickAddParseHints, type QuickAddParseHintsProps } from "@/components/common/QuickAddParseHints";
 import { TextField } from "@/components/common/TextField";
+import { MutualFundPicker } from "@/components/investments/MutualFundPicker";
 import { isoDaysAgo } from "@/lib/transactionSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -146,24 +147,41 @@ export function AddInvestmentSheet({ visible, onClose, onSubmit, accounts, editi
             </View>
           </View>
 
-          <View className="flex-row gap-3">
-            <View style={{ flex: 2 }}>
-              <Controller
-                control={form.control}
-                name="symbol"
-                render={({ field, fieldState }) => (
-                  <TextField label={isFund ? "Fund or code" : "Symbol"} value={field.value} onChangeText={field.onChange} autoCapitalize="characters" placeholder={isFund ? "PPFAS Flexi Cap" : "INFY"} error={fieldState.error?.message} />
-                )}
-              />
+          {isFund ? (
+            <Controller
+              control={form.control}
+              name="symbol"
+              render={({ field }) => (
+                <MutualFundPicker
+                  value={field.value}
+                  onSelect={(scheme) => {
+                    field.onChange(scheme.schemeCode);
+                    form.setValue("exchange", "AMFI");
+                  }}
+                  onClear={() => field.onChange("")}
+                />
+              )}
+            />
+          ) : (
+            <View className="flex-row gap-3">
+              <View style={{ flex: 2 }}>
+                <Controller
+                  control={form.control}
+                  name="symbol"
+                  render={({ field, fieldState }) => (
+                    <TextField label="Symbol" value={field.value} onChangeText={field.onChange} autoCapitalize="characters" placeholder="INFY" error={fieldState.error?.message} />
+                  )}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Controller
+                  control={form.control}
+                  name="exchange"
+                  render={({ field, fieldState }) => <TextField label="Exchange" value={field.value} onChangeText={field.onChange} autoCapitalize="characters" placeholder="NSE" error={fieldState.error?.message} />}
+                />
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Controller
-                control={form.control}
-                name="exchange"
-                render={({ field, fieldState }) => <TextField label="Exchange" value={field.value} onChangeText={field.onChange} autoCapitalize="characters" placeholder="NSE" error={fieldState.error?.message} />}
-              />
-            </View>
-          </View>
+          )}
 
           {isTrade ? (
             <View className="flex-row gap-3">

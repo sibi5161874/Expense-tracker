@@ -77,6 +77,7 @@ export function AddTransactionSheet({
       type: initialValues?.type ?? "Expense",
       amount: initialValues?.amount,
       category_id: initialValues?.category_id,
+      sub_category: initialValues?.sub_category,
       from_account_id: initialValues?.from_account_id ?? accounts[0]?.id,
       notes: initialValues?.notes,
       date: initialValues?.date ?? isoDaysAgo(0),
@@ -280,6 +281,14 @@ export function AddTransactionSheet({
               )}
             />
           ) : null}
+
+          <Controller
+            control={form.control}
+            name="sub_category"
+            render={({ field }) => (
+              <TextField label="Sub category" value={field.value ?? ""} onChangeText={field.onChange} placeholder="Optional sub category" />
+            )}
+          />
 
           <View className="flex-row gap-3">
             <View className="flex-1">
