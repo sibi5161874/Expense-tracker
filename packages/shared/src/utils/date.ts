@@ -1,3 +1,32 @@
+/**
+ * YYYY-MM-DD for `date` in the device's local timezone. `toISOString().slice(0, 10)` gives the
+ * UTC day instead, which for India (UTC+5:30) is still yesterday between 00:00 and 05:30.
+ */
+export function toLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/** Today's local calendar date as YYYY-MM-DD. */
+export function todayIso(now: Date = new Date()): string {
+  return toLocalIsoDate(now);
+}
+
+/**
+ * Adds whole years to a YYYY-MM-DD date without timezone math, clamping 29 Feb to 28 Feb when
+ * the target year is not a leap year.
+ */
+export function addYearsIso(isoDate: string, years: number): string {
+  const [yearPart, monthPart, dayPart] = isoDate.slice(0, 10).split("-");
+  const year = Number(yearPart) + years;
+  const month = Number(monthPart);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const day = Math.min(Number(dayPart), lastDay);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 /** YYYY-MM-01 for the calendar month containing `date`. */
 export function monthStart(date: Date): string {
   const year = date.getFullYear();

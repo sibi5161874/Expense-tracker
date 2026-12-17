@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isoDate } from "./isoDate";
 
 export const assetUlipSchema = z.object({
   insurer: z.string().min(1, "Insurer is required"),
@@ -7,7 +8,7 @@ export const assetUlipSchema = z.object({
   current_fund_value: z.number().nonnegative(),
   premium_amount: z.number().nonnegative(),
   premium_frequency: z.enum(["Monthly", "Quarterly", "Half-Yearly", "Yearly"]),
-  maturity_date: z.string().min(1, "Maturity date is required"),
+  maturity_date: isoDate("Maturity date is required"),
 });
 
 export type AssetUlipInput = z.infer<typeof assetUlipSchema>;

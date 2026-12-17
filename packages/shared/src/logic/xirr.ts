@@ -4,6 +4,8 @@
  * to solve for annualized returns on irregular cash flows.
  */
 
+import { todayIso } from '../utils/date';
+
 export interface XirrCashFlow {
   date: string;
   amount: number;
@@ -128,7 +130,7 @@ export function calculateXirr(
 export function buildHoldingCashFlows(
   logs: Array<{ date: string; action: string; quantity: number; price: number; fees?: number }>,
   currentValue: number,
-  asOfDate: string = new Date().toISOString().slice(0, 10)
+  asOfDate: string = todayIso()
 ): XirrCashFlow[] {
   const flows: XirrCashFlow[] = [];
 
@@ -172,7 +174,7 @@ export function computePortfolioXirr(
     shares?: number;
     current_price?: number;
   }>,
-  asOfDate: string = new Date().toISOString().slice(0, 10)
+  asOfDate: string = todayIso()
 ): PortfolioXirrReportResult {
   const logsBySymbol = new Map<string, typeof logs>();
   const allPortfolioFlows: XirrCashFlow[] = [];

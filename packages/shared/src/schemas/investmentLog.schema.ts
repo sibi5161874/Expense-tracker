@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { isoDate } from "./isoDate";
 
 export const investmentLogSchema = z.object({
-  date: z.string().min(1, "Date is required"),
+  date: isoDate("Date is required"),
   symbol: z.string().min(1, "Symbol is required"),
   exchange: z.string().min(1, "Exchange is required"),
   action: z.enum(["BUY", "SELL", "SIP", "DIVIDEND", "BONUS", "SPLIT", "FEE"]),

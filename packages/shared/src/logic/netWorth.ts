@@ -5,6 +5,7 @@
  */
 
 import { convertToBaseCurrency, type FxRates } from './fx';
+import { toLocalIsoDate } from '../utils/date';
 
 export interface AccountBalance {
   accountId: string;
@@ -211,7 +212,7 @@ export function filterSnapshotsByRange<T extends { snapshot_date: string }>(
   if (range === 'All') return snapshots;
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - RANGE_DAYS[range]);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = toLocalIsoDate(cutoff);
   return snapshots.filter((s) => s.snapshot_date >= cutoffStr);
 }
 

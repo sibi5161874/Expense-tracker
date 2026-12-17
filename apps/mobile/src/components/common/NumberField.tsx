@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TextField } from "@/components/common/TextField";
+import { displayDecimalText, parseDecimalText, sanitizeDecimalText } from "@/lib/decimalInput";
 
 interface NumberFieldProps {
   label: string;
@@ -12,24 +13,23 @@ interface NumberFieldProps {
 
 /** Numeric input that keeps the raw text while typing, so "7." and "0.0" survive until the
  * next digit. The reported value is the parsed number, or undefined when the field is blank.
- * Parsing on every keystroke and echoing the number back (the previous pattern) dropped the
- * trailing "." and made decimals impossible to type. */
+ * A value set from outside (form reset, quick-add prefill) replaces the typed text. */
 export function NumberField({ label, value, onChange, error, placeholder = "0", helperText }: NumberFieldProps) {
-  const [text, setText] = useState(typeof value === "number" && Number.isFinite(value) ? String(value) : "");
+  const numericValue = typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  const [text, setText] = useState(numericValue === undefined ? "" : String(numericValue));
   return (
     <TextField
       label={label}
       mono
       keyboardType="decimal-pad"
-      value={text}
+      value={displayDecimalText(text, numericValue)}
       placeholder={placeholder}
       error={error}
       helperText={helperText}
       onChangeText={(next) => {
-        const cleaned = next.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+        const cleaned = sanitizeDecimalText(next);
         setText(cleaned);
-        const parsed = Number.parseFloat(cleaned);
-        onChange(Number.isFinite(parsed) ? parsed : undefined);
+        onChange(parseDecimalText(cleaned));
       }}
     />
   );

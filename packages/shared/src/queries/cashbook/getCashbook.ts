@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types';
+import { todayIso } from '../../utils/date';
 
 export const CASHBOOK_PAGE_SIZE = 10;
 const PAGE_SIZE = CASHBOOK_PAGE_SIZE;
@@ -194,7 +195,7 @@ export async function getCashbookSummary(supabase: SupabaseClient<Database>, use
     { totalGiven: number; totalReceived: number; netBalance: number; hasOverdue: boolean; transactionCount: number }
   > = {};
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
 
   for (const entry of data) {
     if (!summary[entry.counterparty]) {

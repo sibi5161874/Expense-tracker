@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isoDate } from "./isoDate";
 
 export const assetRealEstateSchema = z.object({
   description: z.string().min(1, "Description is required"),
@@ -6,7 +7,7 @@ export const assetRealEstateSchema = z.object({
   location: z.string().optional(),
   purchase_value: z.number().nonnegative(),
   current_value: z.number().nonnegative(),
-  purchase_date: z.string().min(1, "Purchase date is required"),
+  purchase_date: isoDate("Purchase date is required"),
 });
 
 export type AssetRealEstateInput = z.infer<typeof assetRealEstateSchema>;

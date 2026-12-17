@@ -17,6 +17,7 @@ import { QueryProvider } from "@/lib/QueryProvider";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
 import { OfflineBanner } from "@/components/common/OfflineBanner";
+import { RestoredWriteFailureNotifier } from "@/components/common/RestoredWriteFailureNotifier";
 import { loadThemePreference } from "@/lib/themePreference";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { PrivacyProvider } from "@/lib/privacy";
@@ -64,6 +65,7 @@ function AppContent() {
         />
       </Stack>
       <OfflineBanner />
+      <RestoredWriteFailureNotifier />
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
     </View>
   );

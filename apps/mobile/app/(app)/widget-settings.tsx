@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { requestPinWidget } from "react-native-android-widget";
-import { CheckCircle2, LayoutGrid, Mic, Plus, Sparkles } from "lucide-react-native";
+import { CheckCircle2, LayoutGrid, Plus, Sparkles } from "lucide-react-native";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useToast } from "@/contexts/ToastContext";
 import { getWidgetDefaultAccounts, setWidgetDefaultAccounts, type WidgetDefaultAccounts } from "@/lib/widgetDefaultsStorage";
@@ -10,6 +10,7 @@ import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
+import { Skeleton } from "@/components/common/Skeleton";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const WIDGET_NAME = "QuickAdd";
@@ -18,12 +19,14 @@ function AccountPicker({
   label,
   description,
   accounts,
+  loading,
   value,
   onChange,
 }: {
   label: string;
   description: string;
   accounts: Array<{ id: string; name: string }>;
+  loading: boolean;
   value: string | undefined;
   onChange: (id: string | undefined) => void;
 }) {
@@ -35,18 +38,20 @@ function AccountPicker({
           {description}
         </AppText>
       </View>
-      {accounts.length > 0 ? (
+      {loading ? <Skeleton className="h-9 w-full rounded-full" /> : null}
+      {!loading && accounts.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           <Chip label="No default" selected={!value} onPress={() => onChange(undefined)} />
           {accounts.map((account) => (
             <Chip key={account.id} label={account.name} selected={value === account.id} onPress={() => onChange(account.id)} />
           ))}
         </ScrollView>
-      ) : (
+      ) : null}
+      {!loading && accounts.length === 0 ? (
         <AppText variant="bodyMd" className="text-on-surface-variant">
           Add an account first in Accounts & budgets.
         </AppText>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -55,15 +60,20 @@ export default function WidgetSettingsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
-  const { data: accounts } = useAccounts(true);
+  const { data: accounts, isLoading: accountsLoading } = useAccounts(true);
   const [defaults, setDefaults] = useState<WidgetDefaultAccounts>({});
   const [pinned, setPinned] = useState(false);
   const [pinning, setPinning] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    getWidgetDefaultAccounts().then(setDefaults);
-  }, []);
+    getWidgetDefaultAccounts()
+      .then(setDefaults)
+      .catch((err: unknown) => {
+        const reason = err instanceof Error ? err.message : "storage is unavailable";
+        showToast(`Could not load your saved widget accounts: ${reason}`, { tone: "error" });
+      });
+  }, [showToast]);
 
   const accountOptions = (accounts ?? []).map((a) => ({ id: a.id, name: a.name }));
 
@@ -77,6 +87,9 @@ export default function WidgetSettingsScreen() {
       } else {
         showToast("Your launcher doesn't support adding widgets this way — long-press your home screen and add it from there.", { tone: "error" });
       }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "the launcher refused the request";
+      showToast(`Could not add the widget: ${reason}. Long-press your home screen and add it from there.`, { tone: "error" });
     } finally {
       setPinning(false);
     }
@@ -87,6 +100,9 @@ export default function WidgetSettingsScreen() {
     try {
       await setWidgetDefaultAccounts(defaults);
       showToast("Widget preferences saved");
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "storage is unavailable";
+      showToast(`Could not save widget preferences: ${reason}`, { tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -115,11 +131,6 @@ export default function WidgetSettingsScreen() {
                 <AppText variant="titleMd">Quick Log</AppText>
                 <AppText variant="labelSm" className="text-on-surface-variant">
                   4×1 widget · instant expense entry
-                </AppText>
-              </View>
-              <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: theme.primaryContainer }}>
-                <AppText variant="labelSm" style={{ color: theme.onPrimaryContainer }}>
-                  Popular
                 </AppText>
               </View>
             </View>
@@ -164,6 +175,7 @@ export default function WidgetSettingsScreen() {
               label="Transactions"
               description="Used for the Quick Log widget's expense/income entries"
               accounts={accountOptions}
+              loading={accountsLoading}
               value={defaults.transactionAccountId}
               onChange={(id) => setDefaults((d) => ({ ...d, transactionAccountId: id }))}
             />
@@ -171,6 +183,7 @@ export default function WidgetSettingsScreen() {
               label="Investments"
               description="Used for stock, mutual fund and SIP quick entries"
               accounts={accountOptions}
+              loading={accountsLoading}
               value={defaults.investmentAccountId}
               onChange={(id) => setDefaults((d) => ({ ...d, investmentAccountId: id }))}
             />
@@ -178,6 +191,7 @@ export default function WidgetSettingsScreen() {
               label="Cashbook"
               description="Used for Gave / Got split entries"
               accounts={accountOptions}
+              loading={accountsLoading}
               value={defaults.cashbookAccountId}
               onChange={(id) => setDefaults((d) => ({ ...d, cashbookAccountId: id }))}
             />

@@ -18,6 +18,7 @@ import { QuickAddParseHints, type QuickAddParseHintsProps } from "@/components/c
 import { useRecurringTransactions } from "@/hooks/useRecurringTransactions";
 import { categoryIcon } from "@/lib/categoryIcon";
 import { toTransactionDefaults } from "@/lib/quickAddDefaults";
+import { displayDecimalText, parseDecimalText, sanitizeDecimalText } from "@/lib/decimalInput";
 import { addMonthsIso, isoDaysAgo, matchAccountByText } from "@/lib/transactionSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -42,9 +43,8 @@ const AMOUNT_CHAR_WIDTH = 27;
 
 /** The web TextInput defaults to ~20 characters wide; size it to the digits so the ₹ prefix
  * stays beside the number at any length. */
-function amountInputWidth(value: number | undefined | null): number {
-  const chars = value === undefined || value === null ? 1 : String(value).length;
-  return Math.min(Math.max(chars, 1), 10) * AMOUNT_CHAR_WIDTH + 12;
+function amountInputWidth(text: string): number {
+  return Math.min(Math.max(text.length, 1), 10) * AMOUNT_CHAR_WIDTH + 12;
 }
 
 /**
@@ -70,6 +70,7 @@ export function AddTransactionSheet({
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [amountText, setAmountText] = useState("");
 
   const form = useForm<TransactionInput>({
     resolver: zodResolver(transactionSchema),
@@ -124,6 +125,7 @@ export function AddTransactionSheet({
     }
     onSubmit(data);
     form.reset();
+    setAmountText("");
     setParseText("");
     setRepeatMonthly(false);
   }
@@ -202,10 +204,11 @@ export function AddTransactionSheet({
                 >
                   <AppText variant="headlineMd" className="text-on-surface-variant">₹</AppText>
                   <TextInput
-                    value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
+                    value={displayDecimalText(amountText, field.value)}
                     onChangeText={(text) => {
-                      const cleaned = text.replace(/[^0-9.]/g, "");
-                      field.onChange(cleaned ? Number(cleaned) : undefined);
+                      const cleaned = sanitizeDecimalText(text);
+                      setAmountText(cleaned);
+                      field.onChange(parseDecimalText(cleaned));
                     }}
                     keyboardType="decimal-pad"
                     placeholder="0"
@@ -213,7 +216,7 @@ export function AddTransactionSheet({
                     accessibilityLabel="Amount in rupees"
                     className="text-center text-foreground"
                     style={{
-                      width: amountInputWidth(field.value),
+                      width: amountInputWidth(displayDecimalText(amountText, field.value)),
                       fontFamily: "SourceCodePro_600SemiBold",
                       fontSize: 44,
                       lineHeight: 52,

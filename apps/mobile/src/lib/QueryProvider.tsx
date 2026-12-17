@@ -91,18 +91,15 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         maxAge: 7 * 24 * 60 * 60 * 1000,
       }}
       onSuccess={() => {
-        // A mutation with no registered default (see mutationDefaults.ts) that got orphaned
-        // by a cold restart has no mutationFn to resume with and rejects — .catch() here so
-        // that one unresumable write doesn't stop every other paused write, or the refetch
-        // below, from happening.
+        // resumePausedMutations settles each paused write on its own, so one that fails (or
+        // has no registered default in mutationDefaults.ts) never blocks the rest or the
+        // refetch below. A restored write the server rejects is reported by
+        // RestoredWriteFailureNotifier, since no screen is left to show it.
         //
         // Pull-sync: don't just trust the rehydrated cache forever — refetch everything
         // that's actually stale (per its own staleTime) as soon as we're back online, so
         // changes made on another device while this one was offline aren't missed.
-        queryClient
-          .resumePausedMutations()
-          .catch(() => {})
-          .then(() => queryClient.invalidateQueries());
+        void queryClient.resumePausedMutations().then(() => queryClient.invalidateQueries());
       }}
     >
       {children}

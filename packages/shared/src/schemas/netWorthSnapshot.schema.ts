@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { isoDate } from "./isoDate";
 
 export const netWorthSnapshotSchema = z.object({
-  snapshot_date: z.string().min(1, "Date is required"),
+  snapshot_date: isoDate("Date is required"),
   cash_and_bank_total: z.number(),
   fixed_deposits_total: z.number(),
   gold_total: z.number(),
