@@ -164,13 +164,16 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done.
   deleting the FD cancels it. Scheduler tests cover the 60-day window.
 - **Effort:** medium.
 
-### 8. [ ] Accent colour / themes
+### 8. [ ] Accent colour / themes: expand from 3 accents to 6
 
 - **Who has it:** FinFlow (8 palettes + custom), Expend (6), Masrofy (6), Tally (Material
   You).
+- **Today:** partly done. `apps/mobile/src/theme/tokens.ts` defines three accents (Emerald,
+  the default, plus Plum and Mint), and Settings already has a picker for them.
 - **Plan:**
-  1. Six presets plus the current green as the default. Settings → Appearance shows swatches
-     for each, in light and dark.
+  1. Add three more presets alongside the existing three, each with tuned light and dark
+     hexes in `tokens.ts`, using the same `AccentDefinition` shape. Keep Emerald as the
+     default.
   2. `ThemeProvider` derives `primary`, `primaryContainer`, `onPrimary` and the chart seed
      from one accent hex. Reuse `generatePalette` from
      `packages/shared/src/logic/colorPalette.ts` (already seeded from `theme.primary`), so
