@@ -23,6 +23,9 @@ import { IconButton } from "@/components/common/IconButton";
 import { usePrivacy } from "@/lib/privacy";
 
 const BRAND_LOGO = require("../../../assets/logo.webp");
+/** Sized with `style`, not className: NativeWind's className isn't applied to a core <Image>
+ * here, so the logo rendered at its 750px intrinsic size and covered the dashboard hero. */
+const BRAND_LOGO_STYLE = { width: 32, height: 32, borderRadius: 6 } as const;
 
 interface AppHeaderProps {
   /** Page title. Omit on the dashboard to show the KashMap brand lockup. */
@@ -107,7 +110,8 @@ export function AppHeader({ title, subtitle, showBack, onBack, actions }: AppHea
           {isBrand && (
             <Image
               source={BRAND_LOGO}
-              className="h-8 w-8 rounded-md"
+              resizeMode="cover"
+              style={BRAND_LOGO_STYLE}
               accessibilityIgnoresInvertColors
               importantForAccessibility="no-hide-descendants"
             />
