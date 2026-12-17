@@ -86,7 +86,6 @@ export default function DashboardScreen() {
   const { data: allInvestments } = useAllInvestmentLog();
   const { data: goals } = useGoals();
 
-  const palette = chartPalette(theme);
   const currentFY = useMemo(() => getFinancialYear(isoDaysAgo(0)), []);
   const feesThisFY = useMemo(
     () =>
@@ -100,14 +99,15 @@ export default function DashboardScreen() {
     [netWorth, snapshots]
   );
   const allocation = useMemo(() => (netWorth ? allocationFromBreakdown(netWorth) : []), [netWorth]);
+  const allocationPalette = chartPalette(theme, allocation.length);
   const allocationSegments: RingSegment[] = allocation.map((group, index) => ({
     key: group.key,
     label: group.label,
     pct: group.pct,
-    color: palette[index % palette.length]!,
+    color: allocationPalette[index]!,
   }));
   const grossAssets = allocation.reduce((sum, group) => sum + group.value, 0);
-  const expenseSegments = categorySegments(categoryBreakdown ?? [], palette);
+  const expenseSegments = categorySegments(categoryBreakdown ?? [], theme);
 
   const isLoading = (overviewLoading || netWorthLoading) && !netWorth;
   const error = overviewError ?? netWorthError;

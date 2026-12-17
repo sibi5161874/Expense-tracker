@@ -6,7 +6,7 @@ import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
 import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
-import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { DEFAULT_TOP_CATEGORIES, categorySegments, chartPalette } from "@/lib/chartPalette";
 import { formatPct, monthLabel } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -17,8 +17,8 @@ export default function CategoryBreakdownReportScreen() {
   const monthName = monthLabel(month, true);
   const { categoryBreakdown, expense, isLoading, error } = useMonthlyOverview(month);
   const sorted = useMemo(() => [...categoryBreakdown].filter((c) => c.value > 0).sort((a, b) => b.value - a.value), [categoryBreakdown]);
-  const palette = chartPalette(theme);
-  const segments = categorySegments(sorted, palette);
+  const palette = chartPalette(theme, Math.min(sorted.length, DEFAULT_TOP_CATEGORIES));
+  const segments = categorySegments(sorted, theme);
   const top = sorted[0];
 
   const sheets = useMemo(
@@ -66,7 +66,7 @@ export default function CategoryBreakdownReportScreen() {
           value: money(c.value),
           valueDetail: formatPct((c.value / expense) * 100),
           progress: c.value / (top?.value ?? 1),
-          progressColor: i < 4 ? palette[i] : theme.outline,
+          progressColor: palette[i] ?? theme.outline,
         }))}
       />
     </ReportScaffold>

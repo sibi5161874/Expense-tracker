@@ -6,7 +6,7 @@ import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
 import { ReportCard, ReportHero, ReportScaffold, signTone } from "@/components/reports/ReportKit";
-import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { categorySegments } from "@/lib/chartPalette";
 import { formatPct, monthLabel, savingsRate } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -17,7 +17,7 @@ export default function MonthlySummaryReportScreen() {
   const monthName = monthLabel(month, true);
   const { income, expense, netSavings, categoryBreakdown, isLoading, error } = useMonthlyOverview(month);
   const rate = savingsRate(income, expense);
-  const segments = categorySegments(categoryBreakdown, chartPalette(theme));
+  const segments = categorySegments(categoryBreakdown, theme);
 
   const sheets = useMemo(
     () => [

@@ -42,6 +42,7 @@ export * from './aiRateLimit';
 export * from './quickAddParser';
 export * from './quickAddLLM';
 export * from './quickAddPipeline';
+export * from './colorPalette';
 
 
 

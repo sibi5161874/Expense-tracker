@@ -5,7 +5,7 @@ import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
 import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
-import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { categorySegments } from "@/lib/chartPalette";
 import { formatPct } from "@/lib/cashflowReports";
 import { ASSET_FILTER_LABEL, type AssetFilter } from "@/lib/portfolioView";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -20,7 +20,6 @@ export default function AssetAllocationReportScreen() {
   const { holdings, isLoading, error, refetch } = usePortfolioHoldings();
   const open = useMemo(() => holdings.filter((h) => h.unitsHeld > 0 && h.currentValue > 0), [holdings]);
   const total = open.reduce((sum, h) => sum + h.currentValue, 0);
-  const palette = chartPalette(theme);
 
   const byType = useMemo(() => {
     const totals = new Map<string, number>();
@@ -62,7 +61,7 @@ export default function AssetAllocationReportScreen() {
         ]}
       />
       <ReportCard title="By asset type">
-        <RingBreakdown segments={categorySegments(byType, palette)} center={<AppText variant="monoSm">{money(total, true)}</AppText>} />
+        <RingBreakdown segments={categorySegments(byType, theme, Infinity)} center={<AppText variant="monoSm">{money(total, true)}</AppText>} />
       </ReportCard>
       <ReportSectionTitle>{`By holding (${byHolding.length})`}</ReportSectionTitle>
       <ReportList
