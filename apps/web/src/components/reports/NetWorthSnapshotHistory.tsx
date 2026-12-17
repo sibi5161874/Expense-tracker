@@ -13,7 +13,7 @@ import {
   canAddSnapshotThisMonth,
   type NetWorthBreakdown,
 } from '@repo/shared/logic';
-import { formatMonth } from '@repo/shared/utils';
+import { formatMonth, todayIso } from '@repo/shared/utils';
 import { formatINR } from '@repo/shared/utils/currency';
 import { Button } from '@/components/ui/button';
 import { ProLockedButton } from '@/components/shared/ProGate';
@@ -59,7 +59,7 @@ export function NetWorthSnapshotHistory({ currentBreakdown }: NetWorthSnapshotHi
   async function handleTakeSnapshot() {
     setError(null);
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIso();
       await takeSnapshot(buildSnapshotFromBreakdown(currentBreakdown, today));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save snapshot');

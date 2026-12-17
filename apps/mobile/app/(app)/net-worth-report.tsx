@@ -6,8 +6,9 @@ import { useMoneyFormatter } from "@/components/common/AmountText";
 import { AppText } from "@/components/common/AppText";
 import { InlineAlert } from "@/components/common/InlineAlert";
 import { RingBreakdown } from "@/components/dashboard/RingBreakdown";
+import { NetWorthSnapshotCard } from "@/components/reports/NetWorthSnapshotCard";
 import { ReportCard, ReportHero, ReportList, ReportScaffold, ReportSectionTitle } from "@/components/reports/ReportKit";
-import { categorySegments, chartPalette } from "@/lib/chartPalette";
+import { categorySegments } from "@/lib/chartPalette";
 import { formatPct } from "@/lib/cashflowReports";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -43,7 +44,7 @@ export default function NetWorthReportScreen() {
   const gross = lines.reduce((sum, l) => sum + l.value, 0);
   const liabilities = data?.liabilitiesTotal ?? 0;
   const netWorth = data?.netWorth ?? 0;
-  const segments = categorySegments(lines.map((l) => ({ name: l.label, value: l.value })), chartPalette(theme));
+  const segments = categorySegments(lines.map((l) => ({ name: l.label, value: l.value })), theme, Infinity);
 
   const sheets = useMemo(
     () => [
@@ -87,6 +88,7 @@ export default function NetWorthReportScreen() {
       {unconvertedCurrencies.length > 0 ? (
         <InlineAlert tone="warning">{`${unconvertedCurrencies.join(", ")} account balances are not counted until exchange rates load.`}</InlineAlert>
       ) : null}
+      {data ? <NetWorthSnapshotCard breakdown={data} /> : null}
       {segments.length > 0 ? (
         <ReportCard title="What it's made of">
           <RingBreakdown segments={segments} center={<AppText variant="monoSm">{money(gross, true)}</AppText>} />

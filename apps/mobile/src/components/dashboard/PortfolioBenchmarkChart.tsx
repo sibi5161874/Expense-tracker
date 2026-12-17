@@ -6,6 +6,7 @@ import { useEntitlements } from "@/hooks/useEntitlements";
 import { useNetWorthSnapshots } from "@/hooks/useNetWorthSnapshots";
 import { useBenchmarkHistory, type BenchmarkRange } from "@/hooks/useBenchmarkHistory";
 import { buildBenchmarkSeries, type BenchmarkPoint } from "@repo/shared/logic";
+import { formatDisplayDate } from "@repo/shared/utils";
 import { AppText } from "@/components/common/AppText";
 import { Button } from "@/components/common/Button";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
@@ -161,16 +162,20 @@ function LiveBenchmarkChart({ footer }: { footer?: ReactNode }) {
       <Shell footer={footer}>
         <Notice
           title="No net worth snapshots yet"
-          body="Comparison starts from your first snapshot. Take one now to begin tracking against Nifty 50."
-          action={<Button size="sm" onPress={() => router.push("/net-worth-report")}>Take a snapshot</Button>}
+          body="The comparison starts from your first snapshot. Open Net worth and tap Take snapshot to begin."
+          action={<Button size="sm" onPress={() => router.push("/net-worth-report")}>Open Net worth</Button>}
         />
       </Shell>
     );
   }
   if (series.length < 2) {
+    const firstSnapshotDate = snapshots?.[0]?.snapshot_date;
+    const body = firstSnapshotDate
+      ? `The comparison starts at your first snapshot (${formatDisplayDate(firstSnapshotDate)}) and needs at least two market days after it. Nifty 50 trades Monday to Friday.`
+      : "Pick a longer range or check back after a few market days.";
     return (
       <Shell footer={footer}>
-        <Notice title="Not enough history in this range" body="Pick a longer range or check back after a few market days." />
+        <Notice title="Not enough history yet" body={body} />
         {rangePicker}
       </Shell>
     );
