@@ -1,333 +1,192 @@
-# Finance Tracker SaaS
+<div align="center">
 
-![E2E](https://img.shields.io/badge/E2E-50%2F50%20passing-brightgreen)
+<img src="apps/mobile/assets/logo.webp" width="120" alt="KashMap logo" />
 
-A comprehensive personal finance and investment tracking application built with Next.js, Supabase, and TypeScript.
+# KashMap
+
+Privacy-first net worth tracking, built for how Indians actually invest.
+
+[![CI](https://github.com/sibi5161874/Expense-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/sibi5161874/Expense-tracker/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+![Next.js 16](https://img.shields.io/badge/web-Next.js%2016-000000?logo=nextdotjs)
+![Expo SDK 57](https://img.shields.io/badge/mobile-Expo%20SDK%2057-000020?logo=expo)
+![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase&logoColor=white)
+
+</div>
+
+## What it is
+
+KashMap tracks income, spending, investments and every other asset you own in one place,
+then rolls them up into a single net worth figure in INR. It ships as a Next.js web app and
+an Expo (React Native) app that share their types, validation schemas, database queries and
+business logic through one package, `packages/shared`.
+
+Data is stored in Supabase Postgres, isolated per user by row-level security. Bank and
+broker statements are imported from files you download yourself: KashMap never asks for
+bank credentials.
 
 ## Features
 
-- **Transaction Management**: Income/expense/transfer tracking, categories, budgets, recurring transactions, calendar view (web)
-- **Investment Portfolio**: Log and monitor stock/mutual fund investments, live price refresh, weighted-average-cost, stock fundamentals (P/E, margins, market cap, beta, dividend yield), portfolio-vs-Nifty-50 benchmark, passive income tracker, tax-loss harvesting (web)
-- **13 asset classes**: Fixed Deposits, Recurring Deposits, PPF, NPS, SSY, SGB, NSC, Gold, ULIP, Real Estate, Vehicles, EPF, Loans/Liabilities
-- **14 reports** (+ a combined Overall Report), exported as PDF/Excel — table-driven via `jspdf-autotable`, never a DOM screenshot
-- **Goal Tracking**: Set and track financial goals with progress visualization
-- **Cashbook**: Manage personal loans and informal lending/borrowing
-- **Bank/broker CSV import**: confidence-tiered institution registry with balance self-reconciliation
-- **Multi-currency**: FX-converted account balances, INR base
-- **Financial calculator suite**: Basic, SIP, Stock Averaging, Lumpsum, P&L
-- **Monetization**: Free / 30-day trial / lifetime tiers via Razorpay, gated through a single feature-flag config
-- **Authentication**: Email/password and Google OAuth authentication
+- **Transactions** — income, expenses and transfers across accounts, with categories,
+  sub-categories, budgets, recurring transactions and a calendar view.
+- **Quick add** — type a line like `spent 450 on lunch` and it pre-fills the right form.
+  Parsing runs locally and offline; with your own Groq API key it can also be refined by an
+  LLM. Nothing is saved until you submit the form.
+- **Investments** — a buy/sell/dividend log rolled up into holdings with weighted-average
+  cost, live prices (AMFI for mutual funds, Yahoo Finance for stocks and ETFs), stock
+  fundamentals, a portfolio-vs-Nifty-50 benchmark, XIRR, passive-income tracking and
+  tax-loss harvesting.
+- **14 asset classes** — Fixed Deposits, Recurring Deposits, PPF, NPS, SSY, SGB, NSC, Gold,
+  ULIP, Real Estate, Vehicles, EPF, Crypto, and Loans/Liabilities, each with its own
+  maturity or valuation logic.
+- **18 reports plus a combined Overall Report** — cash flow, portfolio, capital gains,
+  charges and fees, XIRR, net worth, goals and more. Exported as table-driven PDFs (built
+  with `jspdf-autotable`, not page screenshots) or as Excel (web) and CSV (mobile).
+- **Statement import** — CSV import for HDFC Bank, SBI, ICICI, Axis, Kotak, IDFC FIRST,
+  Zerodha and Upstox. Each institution is tagged `verified`, `partial` or `heuristic` by
+  how well its column layout is known, and bank imports are checked against the
+  statement's own running balance.
+- **Goals, cashbook and insurance** — savings goals with progress tracking, informal
+  lending and borrowing with due dates, and insurance policies.
+- **Multi-currency** — foreign-currency accounts converted to an INR base.
+- **Calculators** — basic, SIP, lumpsum, stock averaging and P&L.
+- **Plans** — free, 30-day trial and lifetime tiers via Razorpay, controlled from one config
+  file (`packages/shared/src/config/tierConfig.ts`). The paid tier is currently switched
+  off (`PAID_TIER_ENABLED = false`).
 
-Mobile trails web significantly — see [`MOBILE_ROADMAP.md`](./MOBILE_ROADMAP.md) for the gap
-and a phased plan to close it.
+### Mobile app
 
-## Tech Stack
+The mobile app covers the same features as web, with these differences:
 
-- **Web**: Next.js 16 (App Router), React, TypeScript
-- **Mobile**: Expo (React Native) + Expo Router — feature screens are being ported over from the web app module by module
-- **UI**: TailwindCSS, shadcn/ui components, Recharts
-- **Backend**: Supabase (PostgreSQL, Auth via `@supabase/ssr`, RLS)
-- **State Management**: TanStack Query
-- **Forms**: React Hook Form with Zod validation
-- **Payments**: Razorpay
-- **Email**: Resend
-- **Monorepo**: Turborepo + pnpm workspaces, shared package at `packages/shared`
+- **Links out to the web app** for payments, AI chat, Google sign-in and live-price
+  refresh, to keep the Android build within its 35–40 MB size budget.
+- **CSV instead of Excel** for report data export; PDF export works on device.
+- **Works offline** — writes to transactions, accounts, categories, every asset class,
+  budgets, net-worth snapshots and recurring transactions are queued and survive a cold
+  restart, then sync when you reconnect. The two server-computed dashboard aggregates
+  (monthly overview and trend) still need a connection.
+- **Android extras** — long-press app shortcuts for "Add expense" / "Add income" and a
+  2×2 home-screen quick-add widget.
 
-## Project Structure
+[`MOBILE_ROADMAP.md`](./MOBILE_ROADMAP.md) records what shipped on mobile and how.
 
-```
-expense_tracker/
-├── apps/
-│   ├── web/                 # Next.js web application
-│   │   ├── src/
-│   │   │   ├── app/         # Next.js App Router pages
-│   │   │   ├── components/  # React components
-│   │   │   ├── contexts/    # React contexts (Auth)
-│   │   │   ├── hooks/       # Custom React hooks
-│   │   │   └── lib/         # Supabase clients (browser/server/middleware), providers
-│   │   └── .env.local       # Environment variables (not committed)
-│   └── mobile/               # Expo app (Expo Router)
-│       ├── app/              # File-based routes: (auth)/, (app)/
-│       └── src/               # components/common, hooks, lib
-├── packages/
-│   └── shared/              # Shared package for monorepo
-│       ├── src/
-│       │   ├── types/       # Database types (regenerate via supabase gen types)
-│       │   ├── queries/     # Database query functions (take a Supabase client param)
-│       │   ├── schemas/     # Zod validation schemas
-│       │   ├── logic/       # Business logic calculations (no DATA_MODEL.md exists yet — known gap)
-│       │   └── utils/       # Utility functions (formatINR, date helpers)
-│       └── package.json
-├── supabase/
-│   └── migrations/          # Database schema migrations — the only source of schema truth
-└── package.json            # Root package.json
-```
+## Screenshots
 
-## Getting Started
+<!--
+  Mobile shots come from the Expo web target (`pnpm --filter mobile web`) at a 375×812
+  viewport, not a device. Swap them for real Android/iOS captures later.
+
+  In-app screens (web: dashboard, transactions, portfolio, reports; mobile: dashboard,
+  add-transaction sheet, assets) are not captured yet: they need a signed-in test account
+  seeded with the demo-data feature (Settings → Data, dev builds only). Add them under
+  docs/screenshots/web/ and docs/screenshots/mobile/ and extend the tables below.
+-->
+
+| Web — statement import walkthrough | Mobile — sign in |
+| :---: | :---: |
+| <img src="docs/screenshots/web/how-it-works.png" width="560" alt="KashMap web: how statement import works" /> | <img src="docs/screenshots/mobile/sign-in.png" width="240" alt="KashMap mobile: sign-in screen" /> |
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Web | Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, shadcn/ui, Recharts |
+| Mobile | Expo SDK 57, Expo Router, React Native 0.86, NativeWind |
+| Shared | TypeScript, Zod 4 schemas, TanStack Query 5, Supabase query functions |
+| Backend | Supabase — Postgres with row-level security, Auth via `@supabase/ssr` |
+| Payments | Razorpay (order creation and webhook share one idempotent capture path) |
+| Email | Resend (monthly summary) |
+| Exports | `jsPDF` + `jspdf-autotable` |
+| Tests | Vitest (`packages/shared`, web), Jest (mobile), Playwright (end-to-end) |
+| Tooling | pnpm workspaces, Turborepo, GitHub Actions |
+
+## Getting started
 
 ### Prerequisites
 
-- Node.js 18+ 
-- pnpm package manager
-- Supabase account and project
+- Node.js 22.13 or later
+- pnpm 11 (`corepack enable` picks up the version pinned in `package.json`)
+- A Supabase project
 
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/expense_tracker.git
-   cd expense_tracker
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pnpm install
-   ```
-
-3. **Set up environment variables**
-   
-   Copy the example environment file:
-   ```bash
-   cp .env.example apps/web/.env.local
-   ```
-   
-   Add your Supabase credentials to `apps/web/.env.local`:
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-   ```
-
-   Get these values from your Supabase project dashboard:
-   - Go to Settings → API
-   - Copy Project URL and Anon Public Key
-
-4. **Configure Supabase Authentication**
-   
-   - Enable Email provider in Supabase Dashboard → Authentication → Providers
-   - Enable Google OAuth provider and add OAuth credentials
-   - Set redirect URL: `https://your-project-ref.supabase.co/auth/v1/callback`
-
-5. **Run database migrations**
-   
-   If using Supabase CLI:
-   ```bash
-   supabase db push
-   ```
-
-   Or apply migrations manually from the Supabase dashboard.
-
-6. **Start the development server**
-   ```bash
-   pnpm dev
-   ```
-
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-## Running the Apps
-
-This is a Turborepo monorepo with two frontends (`apps/web` and `apps/mobile`) sharing
-business logic/types from `packages/shared`. Install once at the repo root (`pnpm install`)
-before running either app.
-
-### Web app (Next.js)
-
-Requires `apps/web/.env.local` — see [Environment Variables](#environment-variables) above.
+### Install and configure
 
 ```bash
-# from the repo root — runs every app/package's dev script via Turborepo
-pnpm dev
-
-# or just the web app on its own
-pnpm --filter web dev
+git clone https://github.com/sibi5161874/Expense-tracker.git
+cd Expense-tracker
+pnpm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Other useful commands (repo root or
-`--filter web`): `pnpm build`, `pnpm lint`, `pnpm typecheck`.
+Copy the keys you need from [`.env.example`](./.env.example) into `apps/web/.env.local`,
+and from [`apps/mobile/.env.example`](./apps/mobile/.env.example) into
+`apps/mobile/.env.local`. Both apps point at the same Supabase project; at minimum each
+needs the project URL and anon key.
 
-### Mobile app (Expo / React Native)
-
-The mobile app is a separate Expo project at `apps/mobile` — screens are being ported
-over module by module, matching the web app's design system and feature set.
-
-1. **Set up environment variables** — create `apps/mobile/.env.local` (see
-   `apps/mobile/.env.example`) with your Supabase project's client-safe values:
-   ```env
-   EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-   ```
-   (Same Supabase project as the web app — these are the public URL/anon key, safe to
-   share between both frontends.)
-
-2. **Start the Expo dev server**
-   ```bash
-   pnpm --filter mobile start
-   ```
-   This opens the Expo Dev Tools in your terminal with a QR code.
-
-3. **Open the app** — pick whichever matches your setup:
-   ```bash
-   pnpm --filter mobile android   # Android emulator or connected device
-   pnpm --filter mobile ios       # iOS simulator (macOS only)
-   pnpm --filter mobile web       # runs the Expo app in a browser tab
-   ```
-   Or scan the QR code from `pnpm --filter mobile start` with the **Expo Go** app on
-   your phone (fastest way to try it on a real device, no emulator/simulator needed).
-
-   Running an emulator/simulator requires Android Studio (Android) or Xcode (iOS,
-   macOS-only) installed separately — Expo Go on a physical phone avoids that entirely.
-
-## Database Schema
-
-27 tables across 23 migrations. Every table has RLS enabled with select/insert/update/delete
-policies scoped to `auth.uid() = user_id` (see `RULES.md` §1) — audit-only tables like
-`payment_events`/`monthly_email_logs` omit update/delete since they're never user-editable.
-
-- `accounts`, `categories`, `budget_limits` — core config
-- `transactions`, `recurring_transactions`, `cashbook` — cash flow
-- `investment_log`, `holdings` — portfolio (`total_cashflow` on `investment_log` is a generated column; `holdings.live_price` is the manual/refreshed price override per symbol)
-- `goals`, `insurance_policies`, `net_worth_snapshots`
-- 13 asset tables — `assets_fixed_deposits`, `assets_recurring_deposits`, `assets_ppf`, `assets_nps`, `assets_ssy`, `assets_sgb`, `assets_nsc`, `assets_gold`, `assets_ulip`, `assets_real_estate`, `assets_vehicles`, `assets_epf`, `assets_loans_liabilities`
-- `user_profiles` — onboarding + subscription tier fields
-- `payment_events`, `monthly_email_logs` — payment idempotency and email-cron audit logs
-
-`supabase/migrations/` is the only source of schema truth — apply changes via a new
-migration file, never a manual dashboard edit. See `RULES.md` §1 for the migration-drift
-check to run before every `db push`.
-
-## Environment Variables
-
-### Required for Web App (`apps/web/.env.local`)
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-### Optional for Development (`.env`)
-
-```env
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-SUPABASE_DB_PASSWORD=your-database-password
-```
-
-## Available Scripts
-
-Run from the repo root (Turborepo fans these out to every app/package):
-
-- `pnpm dev` - Start development server (web + mobile, wherever a `dev`/`start` script exists)
-- `pnpm build` - Build for production
-- `pnpm lint` - Run ESLint
-- `pnpm typecheck` - Run TypeScript type checking
-- `pnpm test` - Run unit tests (packages/shared)
-
-Scope any script to a single app with `--filter`, e.g. `pnpm --filter web dev` or
-`pnpm --filter mobile start` — see [Running the Apps](#running-the-apps) above.
-
-## Authentication
-
-The application supports two authentication methods:
-
-1. **Email/Password**: Traditional signup and login
-2. **Google OAuth**: Sign in with Google account
-
-Protected routes automatically redirect to `/auth/login` if user is not authenticated.
-
-## Key Features in Detail
-
-### Transactions
-- Add income and expense records
-- Categorize transactions
-- View transaction history with pagination
-- Edit and delete transactions
-
-### Investment Log
-- Log BUY/SELL/DIVIDEND transactions
-- Track quantity, price, and fees
-- View portfolio holdings summary
-- Calculate P&L per holding
-
-### Goals
-- Set financial goals with target amounts
-- Track progress with visual progress bars
-- Set target dates and priorities
-- View goal status (on track, behind, achieved)
-
-### Cashbook
-- Track informal lending/borrowing
-- Record due dates and amounts
-- Link to loans from Assets
-- View receivables and payables summary
-
-### Assets
-13 classes: Fixed Deposits, Recurring Deposits, PPF, NPS, SSY, SGB, NSC, Gold, ULIP, Real
-Estate, Vehicles, EPF, and Loans/Liabilities — each with its own maturity/valuation tracking.
-
-### Portfolio
-- Group investments by symbol, weighted-average cost basis
-- Live price refresh (AMFI for mutual funds, Yahoo Finance for stocks/ETFs)
-- Stock fundamentals (P/E, 52-week range, margins, market cap, beta, dividend yield)
-- Portfolio-vs-Nifty-50 benchmark chart, passive income projection, tax-loss harvesting
-- Show current value and P&L, display recent transactions
-
-### Dashboard
-- Monthly income/expense summary
-- Net savings and savings rate
-- Portfolio P&L overview
-- Goals progress
-- Recent activity
-
-## Development Guidelines
-
-### Code Style
-- Use TypeScript for type safety
-- Follow existing component patterns
-- Use TailwindCSS for styling
-- Implement proper error handling
-- Add loading states for async operations
-
-### Adding New Features
-1. Add database migration in `supabase/migrations/`
-2. Create Zod schema in `packages/shared/src/schemas/`
-3. Add query functions in `packages/shared/src/queries/`
-4. Create React hook in `apps/web/src/hooks/`
-5. Build UI components in `apps/web/src/components/`
-6. Create page in `apps/web/src/app/`
-
-### Monorepo Usage
-- Shared code goes in `packages/shared/`
-- Import shared code using `@repo/shared`
-- Web app imports use `@/` alias for `apps/web/src/`
-
-## Deployment
-
-### Vercel (Recommended)
-1. Connect your GitHub repository to Vercel
-2. Add environment variables in Vercel dashboard
-3. Deploy automatically on push to main branch
-
-### Manual Deployment
+Apply the database migrations:
 
 ```bash
-pnpm build
-# Output in apps/web/.next
+npx supabase link --project-ref <ref> --password <db password>
+npx supabase migration list     # compare local and remote before pushing
+npx supabase db push
 ```
 
-Deploy the `.next` folder to your hosting provider.
+`supabase/migrations/` is the only source of schema truth: change the schema with a new
+migration file, never a dashboard edit.
+
+### Run
+
+```bash
+pnpm dev                        # every workspace with a dev/start script
+pnpm --filter web dev           # web app only, http://localhost:4000
+```
+
+```bash
+pnpm --filter mobile start      # Expo dev server and QR code
+pnpm --filter mobile android    # Android emulator or device
+pnpm --filter mobile ios        # iOS simulator (macOS only)
+pnpm --filter mobile web        # Expo app in a browser tab
+```
+
+### Check
+
+```bash
+pnpm typecheck                  # all three workspaces
+pnpm lint                       # web
+pnpm test                       # packages/shared (Vitest) and mobile (Jest)
+pnpm --filter web build         # production build, the authoritative check
+pnpm --filter web verify:rls    # cross-user RLS isolation test, against a dedicated test project only
+```
+
+## Project structure
+
+```
+.
+├── apps/
+│   ├── web/                # Next.js app: App Router pages, API routes, components, hooks
+│   └── mobile/             # Expo Router app: (auth)/ and (app)/ routes, Android widget
+├── packages/
+│   └── shared/             # Types, Zod schemas, Supabase queries, business logic, tier config
+├── supabase/
+│   └── migrations/         # Database schema, one file per change
+├── e2e/                    # Playwright end-to-end tests
+├── scripts/                # RLS verification, asset optimisation and other tooling
+└── docs/                   # Supporting docs and README screenshots
+```
+
+`packages/shared` exposes each folder as a subpath export (`@repo/shared/queries/*`,
+`@repo/shared/logic/*` and so on). A new query module only needs an `index.ts` barrel in
+its own folder.
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and linting
-5. Submit a pull request
+Issues and pull requests are welcome. Before opening a pull request:
 
-## License
+1. Read [`RULES.md`](./RULES.md) for the enforced conventions: RLS policy shape,
+   `service_role` scoping, tests next to the logic they cover, rate limiting and error
+   logging, and the order of verification steps.
+2. For web UI work, follow [`UI_SPEC.md`](./UI_SPEC.md) (start with §11, which lists what
+   changed).
+3. Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm --filter web build`.
 
-MIT License - see LICENSE file for details
+## Licence
 
-## Support
-
-For issues and questions, please open an issue on GitHub.
-
-second test
+KashMap is released under the [MIT License](./LICENSE).
