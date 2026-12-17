@@ -36,9 +36,9 @@ bank credentials.
   cost, live prices (AMFI for mutual funds, Yahoo Finance for stocks and ETFs), stock
   fundamentals, a portfolio-vs-Nifty-50 benchmark, XIRR, passive-income tracking and
   tax-loss harvesting.
-- **14 asset classes** — Fixed Deposits, Recurring Deposits, PPF, NPS, SSY, SGB, NSC, Gold,
-  ULIP, Real Estate, Vehicles, EPF, Crypto, and Loans/Liabilities, each with its own
-  maturity or valuation logic.
+- **13 asset classes plus liabilities** — Fixed Deposits, Recurring Deposits, PPF, NPS,
+  SSY, SGB, NSC, Gold, ULIP, Real Estate, Vehicles, EPF and Crypto, each with its own
+  maturity or valuation logic, plus Loans/Liabilities netted off in net worth.
 - **18 reports plus a combined Overall Report** — cash flow, portfolio, capital gains,
   charges and fees, XIRR, net worth, goals and more. Exported as table-driven PDFs (built
   with `jspdf-autotable`, not page screenshots) or as Excel (web) and CSV (mobile).
@@ -76,15 +76,24 @@ The mobile app covers the same features as web, with these differences:
   Mobile shots come from the Expo web target (`pnpm --filter mobile web`) at a 375×812
   viewport, not a device. Swap them for real Android/iOS captures later.
 
-  In-app screens (web: dashboard, transactions, portfolio, reports; mobile: dashboard,
-  add-transaction sheet, assets) are not captured yet: they need a signed-in test account
-  seeded with the demo-data feature (Settings → Data, dev builds only). Add them under
-  docs/screenshots/web/ and docs/screenshots/mobile/ and extend the tables below.
+  All in-app screens show the app's own demo data (Settings → Data, dev builds only),
+  loaded into a dedicated test account on a test Supabase project. The account's email
+  is replaced with "Demo account" in the web sidebar.
 -->
 
-| Web — statement import walkthrough | Mobile — sign in |
+### Web
+
+| Dashboard | Transactions |
 | :---: | :---: |
-| <img src="docs/screenshots/web/how-it-works.png" width="560" alt="KashMap web: how statement import works" /> | <img src="docs/screenshots/mobile/sign-in.png" width="240" alt="KashMap mobile: sign-in screen" /> |
+| <img src="docs/screenshots/web/dashboard.png" width="420" alt="KashMap web dashboard: net worth, monthly income and expense, cash-flow chart" /> | <img src="docs/screenshots/web/transactions.png" width="420" alt="KashMap web transactions table with filters and import buttons" /> |
+| **Portfolio** | **Reports** |
+| <img src="docs/screenshots/web/portfolio.png" width="420" alt="KashMap web portfolio: holdings, P&L and asset-class breakdown" /> | <img src="docs/screenshots/web/reports.png" width="420" alt="KashMap web reports index with the Overall Report" /> |
+
+### Mobile
+
+| Dashboard | Add transaction | Assets |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile/dashboard.png" width="220" alt="KashMap mobile dashboard" /> | <img src="docs/screenshots/mobile/add-transaction.png" width="220" alt="KashMap mobile add-transaction sheet" /> | <img src="docs/screenshots/mobile/assets.png" width="220" alt="KashMap mobile assets screen showing fixed deposits" /> |
 
 ## Tech stack
 
