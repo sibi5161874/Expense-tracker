@@ -29,6 +29,13 @@ function prevMonthDay(monthsBack: number, day: number): string {
 }
 
 export async function POST(req: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { error: 'Demo data is only available in development builds.' },
+      { status: 403 }
+    );
+  }
+
   const { supabase, user } = await resolveRequestUser(req);
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 

@@ -334,13 +334,15 @@ export default function SettingsScreen() {
             disabled={busy !== "idle"}
             trailing={<Download size={20} color={theme.primary} />}
           />
-          <SettingsRow
-            label="Add demo data"
-            description="Sample transactions, holdings, assets and goals"
-            onPress={() => setConfirmSeed(true)}
-            disabled={busy !== "idle"}
-            trailing={<Database size={20} color={theme.onSurfaceVariant} />}
-          />
+          {__DEV__ ? (
+            <SettingsRow
+              label="Add demo data"
+              description="Sample transactions, holdings, assets and goals"
+              onPress={() => setConfirmSeed(true)}
+              disabled={busy !== "idle"}
+              trailing={<Database size={20} color={theme.onSurfaceVariant} />}
+            />
+          ) : null}
           {!isAnonymous ? (
             <SettingsRow label="Delete account" destructive onPress={() => setShowDelete(true)} trailing={<Trash2 size={20} color={theme.destructive} />} />
           ) : null}
@@ -351,15 +353,17 @@ export default function SettingsScreen() {
         </SettingsSection>
       </ScrollView>
 
-      <Dialog
-        visible={confirmSeed}
-        title="Add demo data?"
-        description="Sample records are added alongside anything you already have. You can delete them one by one later."
-        confirmLabel="Add demo data"
-        cancelLabel="Cancel"
-        onConfirm={handleSeed}
-        onCancel={() => setConfirmSeed(false)}
-      />
+      {__DEV__ ? (
+        <Dialog
+          visible={confirmSeed}
+          title="Add demo data?"
+          description="Sample records are added alongside anything you already have. You can delete them one by one later."
+          confirmLabel="Add demo data"
+          cancelLabel="Cancel"
+          onConfirm={handleSeed}
+          onCancel={() => setConfirmSeed(false)}
+        />
+      ) : null}
 
       <Dialog
         visible={confirmSignOut}

@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 // click-through (e.g. pausing between clicks to verify) with zero visible feedback.
 const EASTER_EGG_SEQUENCE = ['in', 'it', 'in', 'it'];
 
+const DEMO_DATA_ENABLED = process.env.NODE_ENV !== 'production';
+
 export function DataTab() {
   const { user, signOut } = useAuth();
   const router = useRouter();
@@ -93,25 +95,27 @@ export function DataTab() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-card border-border/60 rounded-2xl border p-5">
-        <div className="flex items-center gap-2">
-          <Database className="text-primary size-4" />
-          <h2 className="text-sm font-semibold">Populate demo data</h2>
+      {DEMO_DATA_ENABLED ? (
+        <div className="bg-card border-border/60 rounded-2xl border p-5">
+          <div className="flex items-center gap-2">
+            <Database className="text-primary size-4" />
+            <h2 className="text-sm font-semibold">Populate demo data</h2>
+          </div>
+          <p className="text-muted-foreground mt-1 mb-4 text-sm">
+            Seed realistic Indian transactions, budgets, stocks &amp; ETFs, goals, cashbook entries,
+            fixed deposits, gold, EPF/PPF/NPS/SGB, loans, and insurance policies so you can explore
+            every dashboard, chart, and report.
+          </p>
+          <AsyncButton
+            variant="outline"
+            action={handleSeedDemo}
+            loadingLabel="Populating demo data…"
+            successLabel="Demo data loaded!"
+          >
+            Load demo data
+          </AsyncButton>
         </div>
-        <p className="text-muted-foreground mt-1 mb-4 text-sm">
-          Seed realistic Indian transactions, budgets, stocks &amp; ETFs, goals, cashbook entries,
-          fixed deposits, gold, EPF/PPF/NPS/SGB, loans, and insurance policies so you can explore
-          every dashboard, chart, and report.
-        </p>
-        <AsyncButton
-          variant="outline"
-          action={handleSeedDemo}
-          loadingLabel="Populating demo data…"
-          successLabel="Demo data loaded!"
-        >
-          Load demo data
-        </AsyncButton>
-      </div>
+      ) : null}
 
       {/* 
       <div className="bg-card border-border/60 rounded-2xl border p-5 shadow-sm">
