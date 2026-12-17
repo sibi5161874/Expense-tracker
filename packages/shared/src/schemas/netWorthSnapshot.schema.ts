@@ -16,6 +16,7 @@ export const netWorthSnapshotSchema = z.object({
   recurring_deposits_total: z.number(),
   nsc_total: z.number(),
   vehicles_total: z.number(),
+  crypto_total: z.number().optional(),
   portfolio_value: z.number(),
   liabilities_total: z.number(),
   net_worth: z.number(),

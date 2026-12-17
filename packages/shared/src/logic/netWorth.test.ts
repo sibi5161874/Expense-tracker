@@ -7,6 +7,7 @@ import {
   convertAccountBalancesToBase,
   filterSnapshotsByRange,
 } from './netWorth';
+import { netWorthSnapshotSchema } from '../schemas/netWorthSnapshot.schema';
 
 describe('calculateAccountBalances', () => {
   it('applies opening balance with no transactions', () => {
@@ -156,6 +157,22 @@ describe('buildSnapshotFromBreakdown', () => {
     expect(snapshot.real_estate_total).toBe(5_000_000);
     expect(snapshot.ppf_total).toBe(300_000);
     expect(snapshot.liabilities_total).toBe(1500);
+  });
+
+  it('only sends fields the snapshot schema (and so the table) knows about', () => {
+    // PostgREST rejects an upsert carrying an unknown column, so a field added to the builder
+    // without a migration breaks "Take snapshot" outright. crypto_total did exactly that.
+    const breakdown = calculateNetWorth({
+      accountBalances: [1],
+      activeFixedDeposits: [],
+      goldHoldings: [],
+      portfolioCurrentValue: 0,
+      liabilities: [],
+    });
+    const snapshot = buildSnapshotFromBreakdown(breakdown, '2026-12-17');
+    const schemaKeys = Object.keys(netWorthSnapshotSchema.shape);
+
+    expect(Object.keys(snapshot).filter((key) => !schemaKeys.includes(key))).toEqual([]);
   });
 });
 

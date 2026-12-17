@@ -643,6 +643,7 @@ export interface Database {
           recurring_deposits_total: number;
           nsc_total: number;
           vehicles_total: number;
+          crypto_total: number;
           portfolio_value: number;
           liabilities_total: number;
           net_worth: number;
@@ -667,6 +668,7 @@ export interface Database {
           recurring_deposits_total?: number;
           nsc_total?: number;
           vehicles_total?: number;
+          crypto_total?: number;
           portfolio_value?: number;
           liabilities_total?: number;
           net_worth: number;
