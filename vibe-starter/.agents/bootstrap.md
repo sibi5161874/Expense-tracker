@@ -2,14 +2,24 @@
 
 ## Phase A — Read the manifest
 
-Read `vibe-starter/.agents/manifest.json`. Note `readingOrder`,
+Read `vibe-starter/.agents/manifest.json`. Note `readingOrder`, `uiSkills`,
 `skillsAlreadyDefined`, `verification`, and `constraints`.
 
 ## Phase B — Read every file in `readingOrder`, in order
 
-Includes the real root `CLAUDE.md` and `RULES.md` (§1–§19) — don't
-skip them because this manifest already summarizes a few points; the
+Includes root `AGENTS.md`, `CLAUDE.md`, `DESIGN.md`, and `UI_SPEC.md` —
+don't skip them because this manifest already summarizes a few points; the
 summary is a pointer, not a substitute.
+
+**For any task that builds, modifies, or audits UI (web or mobile):**
+1. Read `AGENTS.md` and `DESIGN.md` (authoritative tokens, glass, motion).
+2. Load the UI skill stack in order:
+   - `.agents/skills/ui-design/SKILL.md`
+   - `.agents/skills/ui-states/SKILL.md`
+   - `.agents/skills/ui-cards/SKILL.md` (when touching cards, grids, tiles, or pricing)
+3. For a new feature, draft or check `docs/features/<name>.md` using
+   `docs/features/_TEMPLATE.md` before writing UI components.
+4. Use `vibe-starter/prompts/ui-task.md` as the per-task execution/audit template.
 
 ## Phase C — Read where things left off
 
@@ -22,9 +32,10 @@ not have to repeat this in chat.
 Unlike a from-scratch build, this is a live app — don't gate on
 approval before every session. Just state, in a few lines:
 1. What you're being asked to do this session.
-2. Which rule sections (RULES.md) are relevant to it.
-3. Whether it's covered by an existing skill in `.claude/skills/` —
-   use that skill's workflow if so, rather than inventing one.
+2. Which rule sections / UI skills are relevant to it.
+3. Whether it's covered by an existing skill in `.claude/skills/` or
+   `.agents/skills/ui-*` — use that skill's workflow if so, rather than
+   inventing one.
 4. Anything in `_session.md` that changes your plan.
 
 ## Phase E — Work, then update `_session.md`
@@ -41,14 +52,14 @@ fast to read, so there's no separate "crash resume" path.
 
 ## Hard rules
 
-- Never skip reading the real `RULES.md` because the manifest's
-  `constraints` field looks sufficient — that field is a quick-reference,
-  not the full rule text.
+- Never skip reading the real `AGENTS.md` / `DESIGN.md` / `RULES.md`
+  because the manifest's `constraints` field looks sufficient — that
+  field is a quick-reference, not the full rule text.
 - Never mark a feature done without its `verification` checks in the manifest.
 - Never assume mobile lacks a feature without checking `MOBILE_ROADMAP.md` first.
 
 ## Anti-patterns
 
-- Re-deriving a workflow that `.claude/skills/` already defines.
+- Re-deriving a workflow that `.claude/skills/` or `.agents/skills/` already defines.
 - Leaving `_session.md` stale after a session that changed real state.
 - Treating this as a from-scratch build and proposing a 12-phase plan — it isn't one.

@@ -18,13 +18,14 @@
     "auth": "Supabase Auth",
     "payments": "Razorpay — create-order (user session) + webhook (service_role) both funnel through apps/web/src/lib/applyPaymentCapture.ts so a payment is never applied twice",
     "pdf_export": "jsPDF + jspdf-autotable, table-driven — never a DOM screenshot (RULES.md §4)",
-    "mobile_export": "expo-print / xlsx (not jsPDF)",
-    "tests": "Vitest (packages/shared), Playwright (apps/web e2e)",
+    "mobile_export": "expo-print / csv (papaparse)",
+    "tests": "Vitest (packages/shared), Jest (apps/mobile), Playwright (apps/web e2e)",
     "hosting": "Vercel (web) — see root README.md for mobile distribution"
   },
   "readingOrder": [
+    "../AGENTS.md",
     "../CLAUDE.md",
-    "../RULES.md",
+    "../DESIGN.md",
     "../UI_SPEC.md",
     "docs/ARCHITECTURE.md",
     "docs/DATA_MODEL.md",
@@ -32,6 +33,16 @@
     "docs/GLOSSARY.md",
     "../MOBILE_ROADMAP.md"
   ],
+  "uiSkills": {
+    "authoritativeTokens": "../DESIGN.md",
+    "featureSpecTemplate": "../docs/features/_TEMPLATE.md",
+    "taskPrompt": "prompts/ui-task.md",
+    "stack": [
+      "../.agents/skills/ui-design/SKILL.md — conventions, shortest flow, spacing, Gestalt, hierarchy, split-road",
+      "../.agents/skills/ui-states/SKILL.md — five mandatory states (loading/empty/error/overflow/loaded), validation, optimistic updates, formatting fallbacks",
+      "../.agents/skills/ui-cards/SKILL.md — cards, grids, pricing tiers, media overlays, card-vs-row"
+    ]
+  },
   "skillsAlreadyDefined": {
     "location": ".claude/skills/",
     "list": [
@@ -50,6 +61,7 @@
       "new input validated with a Zod schema in packages/shared/src/schemas",
       "Pro-gated feature checked via FEATURE_GATES in tierConfig.ts, enforced server-side",
       "pnpm --filter web verify:rls passes if RLS changed",
+      "UI work passes self-checks in ui-design §10, ui-states §7, and ui-cards §7",
       "CHANGELOG-equivalent: update .agents/_session.md with what shipped"
     ]
   },
@@ -59,10 +71,12 @@
       "use the service_role key outside a webhook/admin server context — see RULES.md §2",
       "screenshot-based PDF export — see RULES.md §4",
       "hardcode a price, limit, or feature gate outside tierConfig.ts — see root CLAUDE.md",
+      "initialize async UI collections as [] to mean loading — use null (loading) vs [] (empty) vs error",
       "commit directly without running pnpm typecheck first"
     ],
     "always": [
       "cite a RULES.md section number (§1–§19) when a rule is in tension with a request",
+      "follow AGENTS.md, DESIGN.md, and .agents/skills/ui-{design,states,cards}/SKILL.md for any UI work",
       "check MOBILE_ROADMAP.md before assuming a feature is 'web-only' or 'missing on mobile' — most parity gaps are already closed",
       "update .agents/_session.md at the end of a work session"
     ]
