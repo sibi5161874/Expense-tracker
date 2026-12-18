@@ -1,4 +1,4 @@
-# UI Task Prompt (4-Layer Stack)
+# UI Task Prompt (4-Layer UI Stack + Anti-Slop)
 
 Use this prompt when building, refining, or auditing any KashMap UI screen,
 component, card, form, chart, or modal (web or mobile).
@@ -6,7 +6,7 @@ component, card, form, chart, or modal (web or mobile).
 ```text
 Use these skills in order: .agents/skills/ui-design/SKILL.md,
 .agents/skills/ui-states/SKILL.md, .agents/skills/ui-cards/SKILL.md,
-plus DESIGN.md tokens.
+.agents/skills/anti-slop/SKILL.md, plus DESIGN.md tokens.
 If this is a new feature, first draft/check docs/features/<name>.md
 using docs/features/_TEMPLATE.md.
 
@@ -35,10 +35,14 @@ Do:
    truthful fallbacks for missing media/price/date; no nested <button> in <a>;
    a11y labels; tap targets; focus rings; trust microcopy next to money CTAs
    (one-time vs subscription honest, from tierConfig.ts).
-5. Use realistic Indian finance data (long names, ₹1,00,000.59, 1.23 L,
+5. anti-slop: run the 21-pattern + 8-copy-tell checklist (no em dash in UI
+   copy, no uppercase eyebrows, no purple gradients, no glass on static cards,
+   no "✨" sparkles on AI features, no fake stats/testimonials, no emoji
+   icons).
+6. Use realistic Indian finance data (long names, ₹1,00,000.59, 1.23 L,
    dates, long symbols/UPI IDs).
-6. Self-check against each skill's checklist (ui-design §10, ui-states §7,
-   ui-cards §7); list any remaining issues.
+7. Self-check against each skill's checklist (ui-design §10, ui-states §7,
+   ui-cards §7, anti-slop checklist); list any remaining issues.
 
 If Mode = audit: output the evidence tables from each skill's audit section
 only, no code edits.

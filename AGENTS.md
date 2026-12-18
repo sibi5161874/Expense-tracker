@@ -11,7 +11,8 @@
 3. `.agents/skills/ui-design/SKILL.md` — conventions, shortest flow, spacing, Gestalt, hierarchy, split-road.
 4. `.agents/skills/ui-states/SKILL.md` — five mandatory states, validation, optimistic updates, formatting fallbacks.
 5. `.agents/skills/ui-cards/SKILL.md` — cards, grids, pricing tiers, media overlays, card-vs-row.
-6. `docs/features/<name>.md` — user flow + decision signals + state checklist (draft this BEFORE writing UI components).
+6. `.agents/skills/anti-slop/SKILL.md` — hard bans on 21 AI-slop patterns + 8 copy tells (never ship 2+ together).
+7. `docs/features/<name>.md` — user flow + decision signals + state checklist (draft this BEFORE writing UI components).
 
 ## Global UI Rules
 - Before building, modifying, or reviewing ANY UI component/page, follow `.agents/skills/ui-design/SKILL.md`.
@@ -37,3 +38,8 @@
 
 ## UI Cards & Grids
 - For cards, grids, pricing/comparison blocks, media overlays, and card-vs-row decisions, follow `.agents/skills/ui-cards/SKILL.md` (alongside `ui-design` and `ui-states`).
+
+## Anti-Slop (non-negotiable)
+- Before any UI/marketing page, read `.agents/skills/anti-slop/SKILL.md` and run its audit checklist. Never ship 2+ slop patterns together (colored stripes, border-on-every-block, uppercase eyebrows, purple gradients, glass static cards, emoji icons, fake stats/testimonials, identical card grids, motion with no state, light-gray body text, em dash in UI copy, `"✨"` sparkles on AI features).
+- Never invent proof (stats, testimonials, logos, user counts). Missing real material → remove the element, leave a `TODO`.
+- Brand decisions in `DESIGN.md` win over this list where they are deliberate (e.g., fixed `1rem` radius, brand purple as SOLID accent, glass on allowed overlays, Orbling mascot).

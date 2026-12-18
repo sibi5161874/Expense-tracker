@@ -40,7 +40,8 @@
     "stack": [
       "../.agents/skills/ui-design/SKILL.md — conventions, shortest flow, spacing, Gestalt, hierarchy, split-road",
       "../.agents/skills/ui-states/SKILL.md — five mandatory states (loading/empty/error/overflow/loaded), validation, optimistic updates, formatting fallbacks",
-      "../.agents/skills/ui-cards/SKILL.md — cards, grids, pricing tiers, media overlays, card-vs-row"
+      "../.agents/skills/ui-cards/SKILL.md — cards, grids, pricing tiers, media overlays, card-vs-row",
+      "../.agents/skills/anti-slop/SKILL.md — hard bans on 21 AI-slop patterns + 8 copy tells"
     ]
   },
   "skillsAlreadyDefined": {
@@ -61,7 +62,7 @@
       "new input validated with a Zod schema in packages/shared/src/schemas",
       "Pro-gated feature checked via FEATURE_GATES in tierConfig.ts, enforced server-side",
       "pnpm --filter web verify:rls passes if RLS changed",
-      "UI work passes self-checks in ui-design §10, ui-states §7, and ui-cards §7",
+      "UI work passes self-checks in ui-design §10, ui-states §7, ui-cards §7, and anti-slop checklist",
       "CHANGELOG-equivalent: update .agents/_session.md with what shipped"
     ]
   },
@@ -72,11 +73,12 @@
       "screenshot-based PDF export — see RULES.md §4",
       "hardcode a price, limit, or feature gate outside tierConfig.ts — see root CLAUDE.md",
       "initialize async UI collections as [] to mean loading — use null (loading) vs [] (empty) vs error",
+      "ship 2+ AI-slop patterns (purple gradients, em dashes in UI, sparkles on AI, fake stats, uppercase eyebrows) — see .agents/skills/anti-slop/SKILL.md",
       "commit directly without running pnpm typecheck first"
     ],
     "always": [
       "cite a RULES.md section number (§1–§19) when a rule is in tension with a request",
-      "follow AGENTS.md, DESIGN.md, and .agents/skills/ui-{design,states,cards}/SKILL.md for any UI work",
+      "follow AGENTS.md, DESIGN.md, and .agents/skills/{ui-design,ui-states,ui-cards,anti-slop}/SKILL.md for any UI work",
       "check MOBILE_ROADMAP.md before assuming a feature is 'web-only' or 'missing on mobile' — most parity gaps are already closed",
       "update .agents/_session.md at the end of a work session"
     ]

@@ -10,6 +10,7 @@ description: Design, build, and review low-friction, scannable, minimalist UIs u
 **Companion skills:**
 - `.agents/skills/ui-states/SKILL.md` — five mandatory states, validation, formatting fallbacks (apply to any data-driven screen; design loading first, then empty, error, overflow, loaded).
 - `.agents/skills/ui-cards/SKILL.md` — cards, grids, pricing tiers, media overlays, card-vs-row decisions (apply to any card/grid/tile).
+- `.agents/skills/anti-slop/SKILL.md` — hard bans on AI-slop patterns and copy tells (run its checklist before finishing any UI).
 
 ## 0. Workflow for every UI task
 1. **State the one job** of this screen/component in one sentence.

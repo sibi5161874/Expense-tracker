@@ -17,6 +17,7 @@ summary is a pointer, not a substitute.
    - `.agents/skills/ui-design/SKILL.md`
    - `.agents/skills/ui-states/SKILL.md`
    - `.agents/skills/ui-cards/SKILL.md` (when touching cards, grids, tiles, or pricing)
+   - `.agents/skills/anti-slop/SKILL.md` (hard bans on AI-slop patterns & copy tells)
 3. For a new feature, draft or check `docs/features/<name>.md` using
    `docs/features/_TEMPLATE.md` before writing UI components.
 4. Use `vibe-starter/prompts/ui-task.md` as the per-task execution/audit template.
@@ -34,7 +35,7 @@ approval before every session. Just state, in a few lines:
 1. What you're being asked to do this session.
 2. Which rule sections / UI skills are relevant to it.
 3. Whether it's covered by an existing skill in `.claude/skills/` or
-   `.agents/skills/ui-*` — use that skill's workflow if so, rather than
+   `.agents/skills/` — use that skill's workflow if so, rather than
    inventing one.
 4. Anything in `_session.md` that changes your plan.
 
