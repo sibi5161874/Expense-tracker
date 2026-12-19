@@ -12,7 +12,8 @@
 4. `.agents/skills/ui-states/SKILL.md` — five mandatory states, validation, optimistic updates, formatting fallbacks.
 5. `.agents/skills/ui-cards/SKILL.md` — cards, grids, pricing tiers, media overlays, card-vs-row.
 6. `.agents/skills/anti-slop/SKILL.md` — hard bans on 21 AI-slop patterns + 8 copy tells (never ship 2+ together).
-7. `docs/features/<name>.md` — user flow + decision signals + state checklist (draft this BEFORE writing UI components).
+7. `.agents/skills/ui-audit/SKILL.md` — full 8-phase UI/UX, Product/R&D, WCAG 2.2 AA, formatting, and persona audit.
+8. `docs/features/<name>.md` — user flow + decision signals + state checklist (draft this BEFORE writing UI components).
 
 ## Global UI Rules
 - Before building, modifying, or reviewing ANY UI component/page, follow `.agents/skills/ui-design/SKILL.md`.
@@ -41,5 +42,10 @@
 
 ## Anti-Slop (non-negotiable)
 - Before any UI/marketing page, read `.agents/skills/anti-slop/SKILL.md` and run its audit checklist. Never ship 2+ slop patterns together (colored stripes, border-on-every-block, uppercase eyebrows, purple gradients, glass static cards, emoji icons, fake stats/testimonials, identical card grids, motion with no state, light-gray body text, em dash in UI copy, `"✨"` sparkles on AI features).
+7. `.agents/skills/ui-audit/SKILL.md` — full 8-phase UI/UX, Product/R&D, WCAG 2.2 AA, formatting, and persona audit.
 - Never invent proof (stats, testimonials, logos, user counts). Missing real material → remove the element, leave a `TODO`.
 - Brand decisions in `DESIGN.md` win over this list where they are deliberate (e.g., fixed `1rem` radius, brand purple as SOLID accent, glass on allowed overlays, Orbling mascot).
+
+## UI Audit & User-Testing
+- For comprehensive or pre-release UI/UX, Product/R&D, WCAG 2.2 AA, i18n, and formatting audits, follow `.agents/skills/ui-audit/SKILL.md` (or `vibe-starter/prompts/ui-audit.md`).
+- Audits are strictly read-only during Phases 0–5; never edit code until `audit/05_fix_plan.md` is approved. Every finding requires screenshot, measured px, contrast ratio, or `file:line` evidence.

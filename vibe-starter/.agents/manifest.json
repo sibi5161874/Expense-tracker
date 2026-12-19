@@ -37,11 +37,13 @@
     "authoritativeTokens": "../DESIGN.md",
     "featureSpecTemplate": "../docs/features/_TEMPLATE.md",
     "taskPrompt": "prompts/ui-task.md",
+    "auditPrompt": "prompts/ui-audit.md",
     "stack": [
       "../.agents/skills/ui-design/SKILL.md — conventions, shortest flow, spacing, Gestalt, hierarchy, split-road",
       "../.agents/skills/ui-states/SKILL.md — five mandatory states (loading/empty/error/overflow/loaded), validation, optimistic updates, formatting fallbacks",
       "../.agents/skills/ui-cards/SKILL.md — cards, grids, pricing tiers, media overlays, card-vs-row",
-      "../.agents/skills/anti-slop/SKILL.md — hard bans on 21 AI-slop patterns + 8 copy tells"
+      "../.agents/skills/anti-slop/SKILL.md — hard bans on 21 AI-slop patterns + 8 copy tells",
+      "../.agents/skills/ui-audit/SKILL.md — 8-phase UI/UX, Product/R&D, WCAG 2.2 AA, formatting, and persona audit"
     ]
   },
   "skillsAlreadyDefined": {
@@ -74,6 +76,7 @@
       "hardcode a price, limit, or feature gate outside tierConfig.ts — see root CLAUDE.md",
       "initialize async UI collections as [] to mean loading — use null (loading) vs [] (empty) vs error",
       "ship 2+ AI-slop patterns (purple gradients, em dashes in UI, sparkles on AI, fake stats, uppercase eyebrows) — see .agents/skills/anti-slop/SKILL.md",
+      "modify runtime code during Phases 0–5 of a UI audit — see .agents/skills/ui-audit/SKILL.md",
       "commit directly without running pnpm typecheck first"
     ],
     "always": [

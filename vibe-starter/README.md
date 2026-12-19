@@ -37,4 +37,4 @@ understood before touching code.
 | `docs/DATA_MODEL.md`    | Real entities, real RLS model (per-user, not multi-tenant)                |
 | `docs/STATUS.md`        | What's shipped, what's mid-flight, what's next                            |
 | `docs/GLOSSARY.md`      | App-specific terms (XIRR, incognito mode, solo mode, essentials score, …) |
-| `prompts/*.md`          | Short task prompts (`ui-task.md` for the 4-layer UI skill stack)          |
+| `prompts/*.md`          | Short task prompts (`ui-task.md` for UI builds/refines; `ui-audit.md` for full UI/UX audits)          |

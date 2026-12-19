@@ -21,6 +21,7 @@ summary is a pointer, not a substitute.
 3. For a new feature, draft or check `docs/features/<name>.md` using
    `docs/features/_TEMPLATE.md` before writing UI components.
 4. Use `vibe-starter/prompts/ui-task.md` as the per-task execution/audit template.
+5. For full/targeted UI/UX, WCAG 2.2 AA, formatting, and persona audits, follow `.agents/skills/ui-audit/SKILL.md` and `vibe-starter/prompts/ui-audit.md` (read-only during Phases 0–5).
 
 ## Phase C — Read where things left off
 
