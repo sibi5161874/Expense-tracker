@@ -1,14 +1,7 @@
 # prompts/bug-fix.md — Fix a Bug
 
-If it's an import/statement-parsing bug, use the `fix-import-bug` skill
-(`.claude/skills/fix-import-bug`) directly — it already covers the
-column-heuristics / confidence-tier / self-reconciliation failure modes
-specific to this codebase.
-
-For anything else:
-1. Reproduce with a failing test first (`RULES.md §18`).
-2. Check whether the same pattern is wrong elsewhere (e.g. a missing
-   `user_id` filter copy-pasted into more than one query function).
-3. Fix the minimum needed; re-run `pnpm --filter web verify:rls` if the
-   fix touched RLS or a query filter.
-4. Note the fix in `vibe-starter/.agents/_session.md`.
+1. If it's a bank/broker CSV import bug, inspect `packages/shared/src/logic/institutions.ts`, `columnHeuristics.ts`, `bankStatementImport.ts`, and `brokerImport.ts` (`RULES.md §9`).
+2. Reproduce with a failing unit/integration test first (`RULES.md §18`).
+3. Check whether the same bug exists elsewhere (e.g., missing `user_id` filter, wrong `formatINR` usage, IST/UTC date shift).
+4. Fix the minimum needed; run `RULES.md §8` verification gates (`pnpm --filter web verify:rls` if RLS/query filters changed).
+5. Note the fix in `vibe-starter/.agents/_session.md`.

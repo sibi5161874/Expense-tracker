@@ -1,18 +1,11 @@
 # prompts/code-review.md — Review Against RULES.md
 
-Before considering anything complete, also run through the
-`review-before-merge` skill (`.claude/skills/review-before-merge`) —
-it's this repo's actual pre-merge checklist (verification, RLS,
-entitlement gating, secrets).
-
-For a code-quality pass specifically, check the diff against:
-1. §1/§10 — RLS present and tested for any new/changed table.
-2. §2 — `service_role` only where the rules explicitly allow it.
-3. §5 — entitlement checks server-side, reading `tierConfig.ts`, never
-   a hardcoded limit in a component.
-4. §6 — error logging shape and rate limiting on any new public endpoint.
-5. §9 — import confidence tiers respected if touching import code.
-6. §12/§13 — component size, derived values computed not stored.
-7. §19 — webhook retry/idempotency if touching payments.
-
-Cite the section number in the review, not a general style opinion.
+Check the diff against `RULES.md` (cite section numbers, not vague style opinions):
+1. `§1` / `§10` — RLS present (`user_id = auth.uid()`) and tested for any new/changed table.
+2. `§2` — `service_role` only where rules explicitly allow it (webhooks/cron).
+3. `§5` — Entitlement checks server-side, reading `tierConfig.ts`, never hardcoded in components.
+4. `§6` — Zod validation, `requestId` error logging, rate limiting on public/external endpoints.
+5. `§8` — `pnpm typecheck`, `lint`, `build`, and tests pass.
+6. `§9` — Import confidence tiers & self-reconciliation respected if touching import code.
+7. `§11` / `§13` — IST/UTC date safety, `DESIGN.md` tokens, 5 UI states (`null` vs `[]`), anti-slop bans.
+8. `§19` — `applyPaymentCapture.ts` idempotency if touching payments.

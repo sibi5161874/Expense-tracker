@@ -85,11 +85,11 @@ until the user submits that form.
 **PDF export**: table-driven via `jsPDF` + `jspdf-autotable`, never a DOM screenshot. See
 RULES.md §4 for why.
 
-**Design system**: `UI_SPEC.md` at the repo root is the literal, section-by-section spec
-this web UI was built from (exact Tailwind classes, spacing, per-screen layout rules,
-including amendments that supersede earlier sections — read §11 first, it lists what
-changed). Read the relevant section before styling a new web screen rather than improvising
-new patterns.
+**Design system**: `DESIGN.md` at the repo root is the authoritative system
+(brand tokens, liquid glass, motion, sentence-case rules — supersedes `UI_SPEC.md`
+where they disagree). `UI_SPEC.md` documents per-screen composition, `AGENTS.md`
+holds always-on UI/state/card/anti-slop rules, and `.agents/skills/{ui-design,ui-states,ui-cards,anti-slop,ui-audit}/SKILL.md`
+govern UI workflow, 5-state handling, card geometry, anti-slop bans, and audits.
 
 **Conventions**: see `RULES.md` for enforced rules (RLS policy shape, `service_role` scoping,
 logic/test co-location, rate limiting + error logging shape, the auth-middleware public-path

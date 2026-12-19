@@ -191,3 +191,16 @@ Measurable examples:
 - **Phase 7 — Final report & session log:** severity counts (found/fixed/
   deferred), before/after table for top 15 issues, remaining backlog, update
   `vibe-starter/.agents/_session.md`.
+
+## 7. Data-Integrity, Timezone, Offline & Scale Checks (mandatory)
+- **IST vs UTC date boundaries (`RULES.md §11`):** verify date-grouped screens
+  (`/transactions/date/[date]`, monthly budgets, maturity calendars) do not
+  shift late-night IST entries (`23:30 IST` = `18:00 UTC`) to the wrong day.
+- **Offline cold-restart & queue idempotency (`RULES.md §14`):** on mobile,
+  verify offline-created transactions/assets/cashbook/budgets survive app kill
+  and sync once without duplicates on reconnect.
+- **Large-dataset scroll (`RULES.md §15`):** verify lists with 1,000+ rows
+  (transactions, holdings, cashbook) paginate or virtualize cleanly without
+  frame drops or layout jumps.
+- **Batching discipline:** never audit all 45+ routes in one shallow pass; run
+  one flow/batch (`Batch 1–4` in `vibe-starter/prompts/ui-audit.md`) per pass.

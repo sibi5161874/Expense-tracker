@@ -22,17 +22,29 @@
     "tests": "Vitest (packages/shared), Jest (apps/mobile), Playwright (apps/web e2e)",
     "hosting": "Vercel (web) — see root README.md for mobile distribution"
   },
-  "readingOrder": [
-    "../AGENTS.md",
-    "../CLAUDE.md",
-    "../DESIGN.md",
-    "../UI_SPEC.md",
-    "docs/ARCHITECTURE.md",
-    "docs/DATA_MODEL.md",
-    "docs/STATUS.md",
-    "docs/GLOSSARY.md",
-    "../MOBILE_ROADMAP.md"
-  ],
+  "readingOrder": {
+    "coreBoot": [
+      "../AGENTS.md",
+      "../CLAUDE.md",
+      "../RULES.md",
+      "docs/GLOSSARY.md",
+      ".agents/_session.md"
+    ],
+    "onDemand": {
+      "architecture_and_status": ["docs/ARCHITECTURE.md", "docs/STATUS.md"],
+      "database_and_queries": ["docs/DATA_MODEL.md"],
+      "mobile_changes": ["../MOBILE_ROADMAP.md", "../MOBILE_APK_PLAN.md"],
+      "ui_changes": [
+        "../DESIGN.md",
+        "../UI_SPEC.md",
+        "../.agents/skills/ui-design/SKILL.md",
+        "../.agents/skills/ui-states/SKILL.md",
+        "../.agents/skills/ui-cards/SKILL.md",
+        "../.agents/skills/anti-slop/SKILL.md"
+      ],
+      "ui_audit": ["../.agents/skills/ui-audit/SKILL.md", "prompts/ui-audit.md"]
+    }
+  },
   "uiSkills": {
     "authoritativeTokens": "../DESIGN.md",
     "featureSpecTemplate": "../docs/features/_TEMPLATE.md",
@@ -46,16 +58,17 @@
       "../.agents/skills/ui-audit/SKILL.md — 8-phase UI/UX, Product/R&D, WCAG 2.2 AA, formatting, and persona audit"
     ]
   },
-  "skillsAlreadyDefined": {
-    "location": ".claude/skills/",
+  "taskPrompts": {
+    "location": "vibe-starter/prompts/",
     "list": [
-      "add-feature — standard workflow for adding any new feature, web or mobile",
-      "add-asset-class — add a new tracked asset type (14th+ asset class)",
-      "fix-import-bug — diagnose/fix a bank/broker CSV import failure or misparse",
-      "plan-large-feature — when/how to use Plan Mode for anything touching >3 files or a new table",
-      "review-before-merge — pre-merge checklist: verification, RLS, entitlement gating, secrets"
-    ],
-    "note": "Use these instead of re-deriving a workflow. vibe-starter/prompts/*.md are short pointers to them, not replacements."
+      "feature-add.md — migration -> Zod schema -> shared query -> web/mobile UI -> gating",
+      "asset-class-add.md — adding a 15th+ tracked asset class end-to-end",
+      "bug-fix.md — failing test first, import/RLS check, minimal fix",
+      "code-review.md — RULES.md §1-§19 verification checklist",
+      "large-feature.md — planning gate for >3 files or new tables",
+      "ui-task.md — 4-layer UI build/refine prompt",
+      "ui-audit.md — batched read-only UI/UX & formatting audit"
+    ]
   },
   "verification": {
     "perCommit": ["pnpm typecheck", "pnpm lint (web only today)"],
